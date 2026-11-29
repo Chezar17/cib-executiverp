@@ -34,18 +34,27 @@ export async function getSessionFromToken(token) {
     .single()
 
   if (!session || new Date(session.expires_at) < new Date()) return null
-  const expiresAt = await touchSession(supabase, token, session.expires_at)
 
+  // select('*') so this keeps working before/after new columns are added
   const { data: user } = await supabase
     .from('users')
-    .select('name, classification')
+    .select('*')
     .eq('badge', session.badge)
     .single()
+
+  // Deactivated accounts lose access immediately
+  if (user && user.is_active === false) {
+    await supabase.from('sessions').delete().eq('badge', session.badge)
+    return null
+  }
+
+  const expiresAt = await touchSession(supabase, token, session.expires_at)
 
   return {
     badge: session.badge,
     name: user?.name || null,
     classification: user?.classification || null,
+    superAdmin: user?.super_admin === true,
     expiresAt: expiresAt.getTime(),
   }
 }

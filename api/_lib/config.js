@@ -12,3 +12,6 @@ export const SESSION_MINS = 120
 export const SESSION_EXTEND_WHEN_LEFT_MINS = 115
 
 export const CLEARANCE_LEVELS = ['top_secret', 'secret', 'confidential']
+
+/** Every classification a user can be given (highest → lowest). Used by User Management. */
+export const ALL_CLASSIFICATIONS = ['top_secret', 'secret', 'confidential', 'classified', 'unclassified']

@@ -52,6 +52,9 @@
     background:rgba(201,168,76,.92);border-color:rgba(201,168,76,.92);color:#1a1406;}
   /* Weekly Report GIU — shown only after verify-token: is_giu + top_secret (see nexus.js) */
   .nx-weekly-giu-gated{display:none!important;}
+  /* User Management link — only for super admins (body class set by nexus.js from verify-token) */
+  .nx-superadmin-gated{display:none!important;}
+  body.nx-superadmin-ok .nx-superadmin-gated{display:block!important;}
   body.nx-weekly-report-giu-ok .nx-nav-item.nx-weekly-giu-gated{display:flex!important;}
   body.nx-weekly-report-giu-ok button.nx-weekly-giu-gated{display:inline-flex!important;align-items:center;justify-content:center;}
   .badge-hvc{background:rgba(231,76,60,0.15);color:#E74C3C;border:1px solid rgba(231,76,60,0.4);}

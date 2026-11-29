@@ -160,6 +160,15 @@
       </div>
     </div>
 
+    <div class="nx-nav-group nx-superadmin-gated">
+      <div class="nx-nav-group-label">Administration</div>
+      <a class="nx-nav-item" href="/portal/users" style="text-decoration:none;">
+        <div class="nx-nav-icon"><svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:#C9A84C;"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 6a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm0 14.2c-2.5-.8-4.62-2.7-5.6-5.2.03-1.86 3.73-2.88 5.6-2.88s5.57 1.02 5.6 2.88c-.98 2.5-3.1 4.4-5.6 5.2z"/></svg></div>
+        <span class="nx-nav-label" style="color:#E8C97A;">User Management</span>
+        <span class="nx-nav-badge" style="background:rgba(201,168,76,0.1);color:#C9A84C;border:1px solid rgba(201,168,76,0.35);">ADMIN</span>
+      </a>
+    </div>
+
     <div class="nx-sidebar-footer">
       <div class="nx-sidebar-footer-text">NEXUS v1.0 · CIB Internal Portal</div>
       <button class="nx-help-btn" onclick="ObSystem.replayGuide()" title="Replay portal guide">
@@ -487,6 +496,27 @@
               </div>
             </div>
 
+          </div>
+        </div>
+
+        <!-- ADMINISTRATION (super admin only — server checks again on the page itself) -->
+        <div class="dash-cat nx-superadmin-gated">
+          <div class="dash-cat-label">Administration</div>
+          <div class="dash-mod-grid cols-3">
+            <a class="dash-mod" href="/portal/users" style="text-decoration:none;border-top:2px solid #C9A84C;background:linear-gradient(135deg,rgba(40,32,10,0.4),transparent);">
+              <div class="dash-mod-top">
+                <div class="dash-mod-icon" style="border-color:rgba(201,168,76,0.3);background:rgba(201,168,76,0.06);">
+                  <svg viewBox="0 0 24 24" style="fill:#C9A84C;"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 6a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm0 14.2c-2.5-.8-4.62-2.7-5.6-5.2.03-1.86 3.73-2.88 5.6-2.88s5.57 1.02 5.6 2.88c-.98 2.5-3.1 4.4-5.6 5.2z"/></svg>
+                </div>
+                <span class="dash-mod-badge" style="background:rgba(201,168,76,0.12);color:#C9A84C;border-color:rgba(201,168,76,0.3);">Super Admin</span>
+              </div>
+              <div class="dash-mod-name" style="color:#C9A84C;">User Management</div>
+              <div class="dash-mod-desc">Register personnel · Edit access &amp; classification · Deactivate accounts · Activity history</div>
+              <div class="dash-mod-footer">
+                <span class="dash-mod-meta">Command · Super Admin Only</span>
+                <span class="dash-mod-arrow" style="color:#C9A84C;">›</span>
+              </div>
+            </a>
           </div>
         </div>
 

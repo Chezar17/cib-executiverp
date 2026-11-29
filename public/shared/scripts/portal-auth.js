@@ -101,6 +101,7 @@
     const map = {
       'unclassified': 'Unclassified',
       'confidential': 'Confidential',
+      'classified': 'Classified',
       'cui': 'CUI',
       'secret': 'Secret',
       'top secret': 'Top Secret',

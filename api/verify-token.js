@@ -59,15 +59,22 @@ export default async function handler(req, res) {
       return res.status(401).json({ error: 'Session expired' })
     }
 
-    // Still active → keep the login alive for another 2 hours
-    const expiresAt = await touchSession(supabase, token, session.expires_at)
-
     // Fetch GIU fields + classification from users table
+    // (select('*') so this keeps working before/after new columns are added)
     const { data: user } = await supabase
       .from('users')
-      .select('is_giu, callsign, classification')
+      .select('*')
       .eq('badge', session.badge)
       .single()
+
+    // Deactivated account → end every session of that user
+    if (user && user.is_active === false) {
+      await supabase.from('sessions').delete().eq('badge', session.badge)
+      return res.status(401).json({ error: 'Account deactivated' })
+    }
+
+    // Still active → keep the login alive for another 2 hours
+    const expiresAt = await touchSession(supabase, token, session.expires_at)
 
     // ✅ Token is valid — return badge + GIU access fields + classification
     return res.status(200).json({
@@ -76,6 +83,7 @@ export default async function handler(req, res) {
       is_giu:         user?.is_giu         || false,
       callsign:       user?.callsign        || null,
       classification: user?.classification  || null,
+      super_admin:    user?.super_admin === true,
       expiresAt:      expiresAt.getTime(),
     })
 

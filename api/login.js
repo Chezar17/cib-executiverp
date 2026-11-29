@@ -5,6 +5,8 @@
 //    POST /api/login                        → login
 //    POST /api/login?action=change-password → change password (Bearer token)
 //    POST /api/logout                       → logout (invalidate session token)
+//    GET/POST /api/login?action=um-*        → User Management (super admin only,
+//                                             see api/_lib/user-management.js)
 //
 //  On Vercel, /api/logout rewrites to this file (?__op=logout).
 //
@@ -39,6 +41,7 @@ import {
   rejectForeignOrigin,
 } from './_lib/http.js'
 import { getSupabase } from './_lib/supabase.js'
+import { handleUserManagement } from './_lib/user-management.js'
 
 const MAX_ATTEMPTS  = 5   // max failed logins before lockout
 const LOCKOUT_MINS  = 5   // how long the lockout lasts
@@ -91,11 +94,21 @@ async function handleLogout(req, res) {
 export default async function handler(req, res) {
 
   applyCors(res, {
-    methods: 'POST, OPTIONS',
+    methods: 'GET, POST, OPTIONS',
     headers: 'Content-Type, Authorization, x-session-token',
   })
   if (handlePreflight(req, res)) return
   if (rejectForeignOrigin(req, res)) return
+
+  // ════════════════════════════════════════════════════════════
+  //  ROUTE: user management (super admin only) — ?action=um-*
+  //  Lives here so no new serverless function is needed.
+  // ════════════════════════════════════════════════════════════
+  const umAction = typeof req.query?.action === 'string' ? req.query.action : ''
+  if (umAction.startsWith('um-')) {
+    return handleUserManagement(req, res, getSupabase(), umAction)
+  }
+
   if (!allowMethods(req, res, ['POST'])) return
 
   if (req.query?.__op === 'logout') {
@@ -152,7 +165,7 @@ async function handleLogin(req, res, supabase) {
 
     const { data: user, error } = await supabase
       .from('users')
-      .select('id, badge, name, rank, division, classification, must_change_password')
+      .select('*')
       .eq('badge', badgeTrimmed)
       .eq('password', passwordHash)
       .single()
@@ -165,6 +178,13 @@ async function handleLogin(req, res, supabase) {
         error: remaining > 0
           ? `Invalid credentials. ${remaining} attempt(s) remaining.`
           : `Too many failed attempts. Try again in ${LOCKOUT_MINS} minutes.`
+      })
+    }
+
+    // ── Deactivated accounts cannot log in ───────────────────
+    if (user.is_active === false) {
+      return res.status(403).json({
+        error: 'This account has been deactivated. Contact CIB Command.'
       })
     }
 
@@ -245,12 +265,12 @@ async function handleChangePassword(req, res, supabase) {
     // ── Verify old password is correct ────────────────────────
     const { data: user, error: userErr } = await supabase
       .from('users')
-      .select('id, badge')
+      .select('*')
       .eq('badge', badgeTrimmed)
       .eq('password', oldPassword)
       .single()
 
-    if (userErr || !user) {
+    if (userErr || !user || user.is_active === false) {
       return res.status(401).json({ error: 'Current password is incorrect.' })
     }
 

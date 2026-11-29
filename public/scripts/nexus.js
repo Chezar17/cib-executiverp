@@ -30,6 +30,7 @@
 
   async function nxWeeklyReportInitGiulGate() {
     document.body.classList.remove('nx-weekly-report-giu-ok')
+    document.body.classList.remove('nx-superadmin-ok')
     sessionStorage.setItem('cib_weekly_giu_allowed', '0')
     const token = sessionStorage.getItem('cib_token')
     if (!token) return
@@ -40,6 +41,9 @@
       })
       if (!res.ok) return
       const data = await res.json()
+      // Super admin → show the User Management link (the page itself checks again on the server)
+      document.body.classList.toggle('nx-superadmin-ok', !!data.success && data.super_admin === true)
+
       const allowed =
         !!data.success && !!data.is_giu && nxIsTopSecretClassification(data.classification)
       sessionStorage.setItem('cib_weekly_giu_allowed', allowed ? '1' : '0')

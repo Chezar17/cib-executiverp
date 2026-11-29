@@ -1,0 +1,698 @@
+// ══════════════════════════════════════════════════════════════
+//  NEXUS — USER MANAGEMENT (super admin only)
+//  Talks to /api/login?action=um-*  (see api/_lib/user-management.js)
+//  The server checks super admin on EVERY request — hiding things
+//  here is only for looks, not for security.
+// ══════════════════════════════════════════════════════════════
+;(function () {
+  'use strict'
+
+  const API = '/api/login'
+
+  // ── Tabs ─────────────────────────────────────────────────────
+  // To add a new tab later, add one line here:
+  //   { id: 'giu', label: 'GIU', kind: 'users', filter: u => u.is_giu === true, cibDefault: true }
+  const TABS = [
+    { id: 'cib',      label: 'CIB Detectives',   kind: 'users',    filter: (u) => u.CIB === true,  cibDefault: true  },
+    { id: 'noncib',   label: 'Non-CIB',          kind: 'users',    filter: (u) => u.CIB !== true,  cibDefault: false },
+    { id: 'activity', label: 'Activity History', kind: 'activity' },
+  ]
+
+  const CLASS_ORDER = ['top_secret', 'secret', 'confidential', 'classified', 'unclassified']
+  const CLASS_LABEL = {
+    top_secret: 'Top Secret', secret: 'Secret', confidential: 'Confidential',
+    classified: 'Classified', unclassified: 'Unclassified',
+  }
+  const FIELD_LABEL = {
+    badge: 'Badge', name: 'Name', rank: 'Rank', division: 'Division', classification: 'Classification',
+    must_change_password: 'Must change password', is_giu: 'GIU', callsign: 'Callsign',
+    has_onboarded: 'Has onboarded', CIB: 'CIB', super_admin: 'Super admin', is_active: 'Active',
+  }
+  const ACTION_LABEL = {
+    create_user: 'Registered', update_user: 'Edited',
+    deactivate_user: 'Deactivated', reactivate_user: 'Reactivated',
+  }
+  const ACCESS_FIELDS = ['classification', 'is_giu', 'must_change_password']
+  const YESNO_FIELDS = ['CIB', 'is_giu', 'must_change_password', 'has_onboarded']
+
+  const state = {
+    users: [],
+    me: null,
+    tab: 'cib',
+    sort: { key: 'classification', dir: 1 },
+    search: '',
+    showInactive: false,
+    act: { items: [], hasMore: false, loaded: false },
+    writing: false,          // true while any change is being saved
+    modal: null,             // { mode: 'create' | 'edit', user }
+    yesno: {},               // current toggle values in the form
+  }
+
+  const $ = (id) => document.getElementById(id)
+
+  // ── Small helpers ────────────────────────────────────────────
+  function esc (s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+  }
+  function toast (msg, type) { PortalAuth.showToast(msg, type || 'success', 'um-toast') }
+  function classLabel (c) { return CLASS_LABEL[c] || (c ? String(c) : '—') }
+  function classRank (c) { const i = CLASS_ORDER.indexOf(c); return i === -1 ? 99 : i }
+  function yn (v) { return v === true ? 'Yes' : v === false ? 'No' : '—' }
+  function fmtValue (field, v) {
+    if (v === null || v === undefined || v === '') return '—'
+    if (typeof v === 'boolean') return v ? 'Yes' : 'No'
+    if (field === 'classification') return classLabel(v)
+    return String(v)
+  }
+
+  // ── Server calls ─────────────────────────────────────────────
+  class ApiError extends Error { constructor (msg, status) { super(msg); this.status = status } }
+
+  async function api (method, action, body, query) {
+    const token = sessionStorage.getItem('cib_token') || ''
+    const params = new URLSearchParams(Object.assign({ action: action }, query || {}))
+    const opts = { method: method, headers: { 'x-session-token': token }, cache: 'no-store' }
+    if (body) {
+      opts.headers['Content-Type'] = 'application/json'
+      opts.body = JSON.stringify(body)
+    }
+    let res
+    try {
+      res = await fetch(API + '?' + params.toString(), opts)
+    } catch (_) {
+      throw new ApiError('Connection error. Check your network and try again.', 0)
+    }
+    let data = {}
+    try { data = await res.json() } catch (_) {}
+
+    if (res.status === 401) {
+      toast('Session expired. Please log in again.', 'error')
+      setTimeout(function () { PortalAuth.logout(undefined, true) }, 1200)
+      throw new ApiError(data.error || 'Unauthorized', 401)
+    }
+    if (res.status === 403) {
+      showDenied()
+      throw new ApiError(data.error || 'Super admin access required.', 403)
+    }
+    if (!res.ok) throw new ApiError(data.error || 'Something went wrong.', res.status)
+    return data
+  }
+
+  /** Runs fn with the button locked + spinner. A second click while busy does nothing. */
+  async function withLoading (btn, busyText, fn) {
+    if (!btn || btn.disabled || btn.dataset.loading === '1') return
+    const original = btn.innerHTML
+    btn.dataset.loading = '1'
+    btn.disabled = true
+    btn.classList.add('is-loading')
+    btn.textContent = busyText
+    try {
+      return await fn()
+    } finally {
+      btn.dataset.loading = ''
+      btn.disabled = false
+      btn.classList.remove('is-loading')
+      btn.innerHTML = original
+    }
+  }
+
+  /** While a change is saving, lock every action button on the page. */
+  function setWriting (on) {
+    state.writing = on
+    document.querySelectorAll('[data-act], #umAddBtn, #umRefresh, #umActRefresh').forEach(function (b) {
+      if (b.dataset.loading === '1') return
+      if (on) {
+        if (b.dataset.wl === '1') return            // already locked by us
+        b.dataset.wl = '1'
+        b.dataset.wasDisabled = b.disabled ? '1' : ''
+        b.disabled = true
+      } else if (b.dataset.wl === '1') {
+        b.disabled = b.dataset.wasDisabled === '1'
+        b.dataset.wl = ''
+        b.dataset.wasDisabled = ''
+      }
+    })
+    document.querySelectorAll('.um-modal [data-close]').forEach(function (b) { b.disabled = on })
+  }
+
+  // ── Access states ────────────────────────────────────────────
+  function showDenied () {
+    $('umApp').hidden = true
+    $('umState').hidden = false
+    $('umStateBox').className = 'um-state-box denied'
+    $('umStateBox').innerHTML =
+      '<div class="um-state-title">Access Denied</div>' +
+      '<div class="um-state-text">This page is only for super admins.<br/>Returning you to NEXUS…</div>' +
+      '<a class="um-btn um-btn-gold" href="/nexus.html">‹ Back to Nexus</a>'
+    closeAllModals(true)
+    setTimeout(function () { window.location.assign('/nexus.html') }, 4000)
+  }
+
+  function showLoadError (msg) {
+    $('umStateBox').className = 'um-state-box denied'
+    $('umStateBox').innerHTML =
+      '<div class="um-state-title">Could Not Load</div>' +
+      '<div class="um-state-text">' + esc(msg) + '</div>' +
+      '<button class="um-btn um-btn-gold" type="button" id="umRetry">↻ Try Again</button>'
+    $('umRetry').addEventListener('click', function () { window.location.reload() })
+  }
+
+  // ── Load users ───────────────────────────────────────────────
+  async function loadUsers () {
+    const data = await api('GET', 'um-list')
+    state.users = Array.isArray(data.users) ? data.users : []
+    state.me = data.me || null
+    fillSuggestions()
+    renderAll()
+  }
+
+  function fillSuggestions () {
+    const ranks = new Set(), divs = new Set()
+    state.users.forEach(function (u) { if (u.rank) ranks.add(u.rank); if (u.division) divs.add(u.division) })
+    $('rankList').innerHTML = [...ranks].sort().map((r) => '<option value="' + esc(r) + '"></option>').join('')
+    $('divisionList').innerHTML = [...divs].sort().map((d) => '<option value="' + esc(d) + '"></option>').join('')
+  }
+
+  function isMe (u) { return !!state.me && (u.id === state.me.id || u.badge === state.me.badge) }
+  function isActive (u) { return u.is_active !== false }
+
+  // ── Render: tabs + stats ─────────────────────────────────────
+  function visibleFor (tab) {
+    return state.users.filter(function (u) {
+      if (!tab.filter(u)) return false
+      if (!state.showInactive && !isActive(u)) return false
+      return true
+    })
+  }
+
+  function renderTabs () {
+    $('umTabs').innerHTML = TABS.map(function (t) {
+      const count = t.kind === 'users' ? '<span class="um-tab-count">' + visibleFor(t).length + '</span>' : ''
+      return '<button class="um-tab' + (t.id === state.tab ? ' active' : '') + '" type="button" role="tab" ' +
+        'aria-selected="' + (t.id === state.tab) + '" data-tab="' + esc(t.id) + '">' + esc(t.label) + count + '</button>'
+    }).join('')
+  }
+
+  function renderStats () {
+    $('statTotal').textContent = state.users.length
+    $('statCib').textContent = state.users.filter((u) => u.CIB === true && isActive(u)).length
+    $('statNonCib').textContent = state.users.filter((u) => u.CIB !== true && isActive(u)).length
+    $('statInactive').textContent = state.users.filter((u) => !isActive(u)).length
+  }
+
+  // ── Render: users table ──────────────────────────────────────
+  function sortUsers (list) {
+    const k = state.sort.key, d = state.sort.dir
+    return list.slice().sort(function (a, b) {
+      let x, y
+      if (k === 'classification') { x = classRank(a.classification); y = classRank(b.classification) }
+      else if (k === 'status') { x = isActive(a) ? 0 : 1; y = isActive(b) ? 0 : 1 }
+      else { x = String(a[k] || '').toLowerCase(); y = String(b[k] || '').toLowerCase() }
+      if (x < y) return -1 * d
+      if (x > y) return 1 * d
+      return String(a.name || '').localeCompare(String(b.name || ''))
+    })
+  }
+
+  function renderUsers () {
+    const tab = TABS.find((t) => t.id === state.tab)
+    if (!tab || tab.kind !== 'users') return
+    const q = state.search.trim().toLowerCase()
+    let list = visibleFor(tab)
+    if (q) {
+      list = list.filter(function (u) {
+        return [u.name, u.badge, u.rank, u.division, u.callsign, classLabel(u.classification)]
+          .some((v) => String(v || '').toLowerCase().includes(q))
+      })
+    }
+    list = sortUsers(list)
+
+    document.querySelectorAll('.um-table th.sortable').forEach(function (th) {
+      const on = th.dataset.sort === state.sort.key
+      th.classList.toggle('sorted', on)
+      th.classList.toggle('desc', on && state.sort.dir === -1)
+    })
+
+    $('umEmpty').hidden = list.length > 0
+    $('umRows').innerHTML = list.map(function (u) {
+      const active = isActive(u)
+      const me = isMe(u)
+      const tags = (me ? '<span class="um-tag um-tag-you">You</span>' : '') +
+                   (u.super_admin ? '<span class="um-tag um-tag-admin">Super Admin</span>' : '')
+      const cls = CLASS_ORDER.includes(u.classification) ? u.classification : 'none'
+      const giu = u.is_giu
+        ? '<span class="um-yes">Yes</span>' + (u.callsign ? '<span class="um-callsign">' + esc(u.callsign) + '</span>' : '')
+        : '<span class="um-no">No</span>' + (u.callsign ? '<span class="um-callsign um-muted">' + esc(u.callsign) + '</span>' : '')
+      const ynCell = (v) => '<span class="' + (v ? 'um-yes' : 'um-no') + '">' + yn(!!v) + '</span>'
+
+      let toggleBtn
+      if (active) {
+        const blocked = me || u.super_admin
+        const why = me ? 'You cannot deactivate your own account' : u.super_admin ? 'Super admins cannot be deactivated here' : ''
+        toggleBtn = '<button class="um-btn um-btn-sm um-btn-red" type="button" data-act="deactivate" data-id="' + u.id + '"' +
+          (blocked ? ' disabled title="' + esc(why) + '"' : '') + '>Deactivate</button>'
+      } else {
+        toggleBtn = '<button class="um-btn um-btn-sm um-btn-green" type="button" data-act="reactivate" data-id="' + u.id + '">Reactivate</button>'
+      }
+
+      return '<tr class="' + (active ? '' : 'inactive') + '">' +
+        '<td><div class="um-person-name">' + esc(u.name || '—') + tags + '</div><div class="um-person-badge">' + esc(u.badge) + '</div></td>' +
+        '<td>' + (u.rank ? esc(u.rank) : '<span class="um-muted">—</span>') + '</td>' +
+        '<td>' + (u.division ? esc(u.division) : '<span class="um-muted">—</span>') + '</td>' +
+        '<td><span class="um-pill cl-' + cls + '">' + esc(classLabel(u.classification)) + '</span></td>' +
+        '<td>' + giu + '</td>' +
+        '<td>' + ynCell(u.CIB) + '</td>' +
+        '<td>' + ynCell(u.has_onboarded) + '</td>' +
+        '<td>' + ynCell(u.must_change_password) + '</td>' +
+        '<td><span class="um-status ' + (active ? 'on' : 'off') + '">' + (active ? 'Active' : 'Deactivated') + '</span></td>' +
+        '<td class="um-td-actions">' +
+          '<button class="um-btn um-btn-sm um-btn-gold" type="button" data-act="edit" data-id="' + u.id + '">Edit</button>' +
+          toggleBtn +
+        '</td></tr>'
+    }).join('')
+
+    if (state.writing) setWriting(true)
+  }
+
+  function renderAll () {
+    renderTabs()
+    renderStats()
+    const tab = TABS.find((t) => t.id === state.tab)
+    $('viewUsers').hidden = tab.kind !== 'users'
+    $('viewActivity').hidden = tab.kind !== 'activity'
+    if (tab.kind === 'users') renderUsers()
+  }
+
+  // ── Activity history ─────────────────────────────────────────
+  function detailsHtml (item) {
+    const d = item.details || {}
+    if (item.action === 'update_user' && d.changes) {
+      const lis = Object.keys(d.changes).map(function (f) {
+        const c = d.changes[f] || {}
+        return '<li><b>' + esc(FIELD_LABEL[f] || f) + ':</b> <span class="um-act-from">' + esc(fmtValue(f, c.from)) +
+          '</span> → <span class="um-act-to">' + esc(fmtValue(f, c.to)) + '</span></li>'
+      })
+      if (d.logged_out) lis.push('<li>User was logged out</li>')
+      return '<ul class="um-act-changes">' + lis.join('') + '</ul>'
+    }
+    if (item.action === 'create_user' && d.values) {
+      const v = d.values
+      const parts = ['rank', 'division', 'classification', 'CIB', 'is_giu', 'callsign']
+        .filter((f) => v[f] !== null && v[f] !== undefined && v[f] !== '')
+        .map((f) => '<li><b>' + esc(FIELD_LABEL[f]) + ':</b> ' + esc(fmtValue(f, v[f])) + '</li>')
+      return '<ul class="um-act-changes">' + parts.join('') + '</ul>'
+    }
+    if (item.action === 'deactivate_user') return '<span class="um-muted">Account deactivated · user logged out</span>'
+    if (item.action === 'reactivate_user') return '<span class="um-muted">Account reactivated</span>'
+    return '<span class="um-muted">—</span>'
+  }
+
+  function renderActivity () {
+    const items = state.act.items
+    $('umActEmpty').hidden = items.length > 0
+    $('umActMore').hidden = !state.act.hasMore
+    $('umActRows').innerHTML = items.map(function (it) {
+      const dt = new Date(it.created_at)
+      const date = isNaN(dt) ? '—' : dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+      const time = isNaN(dt) ? '—' : dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+      return '<tr>' +
+        '<td class="um-act-date">' + esc(date) + '</td>' +
+        '<td class="um-act-time">' + esc(time) + '</td>' +
+        '<td><span class="um-act-badge act-' + esc(it.action) + '">' + esc(ACTION_LABEL[it.action] || it.action) + '</span></td>' +
+        '<td><div class="um-act-who">' + esc(it.actor_name || '—') + '</div><div class="um-act-sub">' + esc(it.actor_badge) + '</div></td>' +
+        '<td><div class="um-act-who">' + esc(it.target_name || '—') + '</div><div class="um-act-sub">' + esc(it.target_badge || '') + '</div></td>' +
+        '<td>' + detailsHtml(it) + '</td></tr>'
+    }).join('')
+  }
+
+  async function loadActivity (more) {
+    const query = {}
+    if (more && state.act.items.length) query.before = String(state.act.items[state.act.items.length - 1].id)
+    const data = await api('GET', 'um-activity', null, query)
+    const items = Array.isArray(data.items) ? data.items : []
+    state.act.items = more ? state.act.items.concat(items) : items
+    state.act.hasMore = !!data.hasMore
+    state.act.loaded = true
+    renderActivity()
+  }
+
+  // ── Yes / No toggles in the form ─────────────────────────────
+  function buildYesNo (field, value, lockedText) {
+    const box = document.querySelector('.um-yesno[data-field="' + field + '"]')
+    state.yesno[field] = value
+    box.classList.toggle('locked', !!lockedText)
+    box.innerHTML =
+      '<button type="button" data-v="yes" class="' + (value === true ? 'on-yes' : '') + '"' + (lockedText ? ' disabled' : '') + '>Yes</button>' +
+      '<button type="button" data-v="no" class="' + (value === false ? 'on-no' : '') + '"' + (lockedText ? ' disabled' : '') + '>No</button>'
+    const old = box.parentElement.querySelector('.um-yesno-lock')
+    if (old) old.remove()
+    if (lockedText) {
+      const n = document.createElement('div')
+      n.className = 'um-yesno-lock'
+      n.textContent = '🔒 ' + lockedText
+      box.after(n)
+    }
+  }
+
+  function onYesNoClick (e) {
+    const btn = e.target.closest('.um-yesno button')
+    if (!btn || btn.disabled) return
+    const field = btn.parentElement.dataset.field
+    buildYesNo(field, btn.dataset.v === 'yes', null)
+    if (field === 'is_giu') syncCallsign()
+    syncAccessNote()
+  }
+
+  function syncCallsign () {
+    const input = $('fCallsign')
+    if (state.modal && state.modal.mode === 'create') {
+      const giu = state.yesno.is_giu === true
+      input.disabled = !giu
+      if (!giu) input.value = ''
+      input.placeholder = giu ? 'e.g. GHOST-12' : 'Only for GIU members'
+    } else {
+      input.disabled = false
+      input.placeholder = 'e.g. GHOST-12'
+    }
+  }
+
+  function syncAccessNote () {
+    const m = state.modal
+    if (!m || m.mode !== 'edit' || isMe(m.user)) { $('fAccessNote').hidden = true; return }
+    const changed = ACCESS_FIELDS.some(function (f) {
+      if (f === 'classification') return $('fClassification').value !== (m.user.classification || '')
+      return state.yesno[f] !== (m.user[f] === true)
+    })
+    $('fAccessNote').hidden = !changed
+  }
+
+  // ── Modals ───────────────────────────────────────────────────
+  function openModal (id) {
+    const m = $(id)
+    m.classList.add('open')
+    m.setAttribute('aria-hidden', 'false')
+  }
+  function closeModal (id, force) {
+    if (state.writing && !force) return
+    const m = $(id)
+    m.classList.remove('open')
+    m.setAttribute('aria-hidden', 'true')
+    if (id === 'umUserModal') state.modal = null
+  }
+  function closeAllModals (force) { ['umUserModal', 'umConfirmModal'].forEach((id) => closeModal(id, force)) }
+
+  function setFormError (msg) {
+    const box = $('umFormError')
+    box.textContent = msg || ''
+    box.hidden = !msg
+  }
+
+  function openCreate () {
+    const tab = TABS.find((t) => t.id === state.tab) || TABS[0]
+    state.modal = { mode: 'create', user: null }
+    $('umUserModalTitle').textContent = 'Register New User'
+    $('umSaveBtn').textContent = 'Register User'
+    $('fBadge').value = ''
+    $('fBadge').readOnly = false
+    $('fBadgeLock').hidden = true
+    $('fBadgeHint').textContent = 'Used to log in. Saved in lowercase. Cannot be changed later.'
+    $('fName').value = ''
+    $('fPassword').value = ''
+    $('fPassword').type = 'password'
+    $('fPasswordToggle').textContent = 'Show'
+    $('fPasswordGroup').hidden = false
+    $('fRank').value = ''
+    $('fDivision').value = ''
+    $('fClassification').value = 'confidential'
+    $('fCallsign').value = ''
+    buildYesNo('CIB', tab.cibDefault !== false, null)
+    buildYesNo('is_giu', false, null)
+    buildYesNo('must_change_password', true, 'Always yes for new users')
+    buildYesNo('has_onboarded', false, 'Always no for new users')
+    syncCallsign()
+    $('fAccessNote').hidden = true
+    document.querySelectorAll('#umUserForm .invalid').forEach((el) => el.classList.remove('invalid'))
+    setFormError('')
+    openModal('umUserModal')
+    setTimeout(() => $('fBadge').focus(), 50)
+  }
+
+  function openEdit (user) {
+    state.modal = { mode: 'edit', user: user }
+    $('umUserModalTitle').textContent = 'Edit User'
+    $('umSaveBtn').textContent = 'Save Changes'
+    $('fBadge').value = user.badge || ''
+    $('fBadge').readOnly = true
+    $('fBadgeLock').hidden = false
+    $('fBadgeHint').textContent = 'Badge is locked and cannot be changed.'
+    $('fName').value = user.name || ''
+    $('fPasswordGroup').hidden = true
+    $('fPassword').value = ''
+    $('fRank').value = user.rank || ''
+    $('fDivision').value = user.division || ''
+    $('fClassification').value = CLASS_ORDER.includes(user.classification) ? user.classification : 'unclassified'
+    $('fCallsign').value = user.callsign || ''
+    YESNO_FIELDS.forEach((f) => buildYesNo(f, user[f] === true, null))
+    syncCallsign()
+    syncAccessNote()
+    document.querySelectorAll('#umUserForm .invalid').forEach((el) => el.classList.remove('invalid'))
+    setFormError('')
+    openModal('umUserModal')
+    setTimeout(() => $('fName').focus(), 50)
+  }
+
+  const textOrNull = (v) => { const t = String(v || '').trim(); return t ? t : null }
+
+  function validate (mode) {
+    const problems = []
+    const mark = (id, bad) => $(id).classList.toggle('invalid', bad)
+    if (mode === 'create') {
+      const badge = $('fBadge').value.trim().toLowerCase()
+      const badBadge = !/^[a-z0-9._@+-]{3,100}$/.test(badge)
+      mark('fBadge', badBadge)
+      if (badBadge) problems.push('Badge must be 3–100 characters: letters, numbers, and . _ @ + - only (no spaces).')
+      const pw = $('fPassword').value
+      const badPw = pw.length < 6 || pw.length > 128
+      mark('fPassword', badPw)
+      if (badPw) problems.push('Password must be 6–128 characters.')
+    }
+    const name = $('fName').value.trim()
+    const badName = name.length < 2 || name.length > 80
+    mark('fName', badName)
+    if (badName) problems.push('Name must be 2–80 characters.')
+    if (!CLASS_ORDER.includes($('fClassification').value)) problems.push('Pick a classification.')
+    return problems
+  }
+
+  async function submitUserForm (e) {
+    e.preventDefault()
+    const m = state.modal
+    if (!m || state.writing) return
+    setFormError('')
+    const problems = validate(m.mode)
+    if (problems.length) { setFormError(problems[0]); return }
+
+    const btn = $('umSaveBtn')
+    await withLoading(btn, m.mode === 'create' ? 'Registering…' : 'Saving…', async function () {
+      setWriting(true)
+      try {
+        if (m.mode === 'create') {
+          const payload = {
+            badge: $('fBadge').value.trim().toLowerCase(),
+            name: $('fName').value.trim(),
+            password: $('fPassword').value,
+            rank: textOrNull($('fRank').value),
+            division: textOrNull($('fDivision').value),
+            classification: $('fClassification').value,
+            is_giu: state.yesno.is_giu === true,
+            callsign: state.yesno.is_giu === true ? textOrNull($('fCallsign').value) : null,
+            CIB: state.yesno.CIB === true,
+          }
+          const data = await api('POST', 'um-create', payload)
+          if (data.user) state.users.push(data.user)
+          $('fPassword').value = ''
+          toast('User ' + (data.user ? data.user.name : '') + ' registered.')
+        } else {
+          const u = m.user
+          const next = {
+            name: $('fName').value.trim(),
+            rank: textOrNull($('fRank').value),
+            division: textOrNull($('fDivision').value),
+            classification: $('fClassification').value,
+            callsign: textOrNull($('fCallsign').value),
+          }
+          YESNO_FIELDS.forEach((f) => { next[f] = state.yesno[f] === true })
+          const changes = {}
+          Object.keys(next).forEach(function (f) {
+            const before = u[f] === undefined ? null : u[f]
+            const beforeNorm = typeof next[f] === 'boolean' ? before === true : before
+            if (next[f] !== beforeNorm) changes[f] = next[f]
+          })
+          if (!Object.keys(changes).length) {
+            setWriting(false)
+            closeModal('umUserModal')
+            toast('No changes to save.')
+            return
+          }
+          const data = await api('POST', 'um-update', { id: u.id, changes: changes })
+          if (data.user) {
+            const i = state.users.findIndex((x) => x.id === u.id)
+            if (i !== -1) state.users[i] = data.user
+          }
+          toast(data.loggedOut ? 'Saved. ' + u.name + ' has been logged out.' : 'Changes saved.')
+        }
+        state.act.loaded = false
+        fillSuggestions()
+        setWriting(false)
+        closeModal('umUserModal')
+        renderAll()
+      } catch (err) {
+        setWriting(false)
+        if (err.status !== 401 && err.status !== 403) setFormError(err.message)
+      }
+    })
+  }
+
+  // ── Deactivate / reactivate ──────────────────────────────────
+  let pendingToggle = null
+
+  function openConfirm (user, activate) {
+    pendingToggle = { user: user, activate: activate }
+    const btn = $('umConfirmBtn')
+    $('umConfirmTitle').textContent = activate ? 'Reactivate User' : 'Deactivate User'
+    btn.className = 'um-btn um-btn-wide ' + (activate ? 'um-btn-green' : 'um-btn-red')
+    btn.textContent = activate ? 'Reactivate' : 'Deactivate'
+    $('umConfirmMsg').innerHTML = activate
+      ? 'Reactivate <b>' + esc(user.name) + '</b> (' + esc(user.badge) + ')? They will be able to log in again.'
+      : 'Deactivate <b>' + esc(user.name) + '</b> (' + esc(user.badge) + ')?<br/>They will be logged out right away and cannot log in until reactivated. Their records stay untouched.'
+    openModal('umConfirmModal')
+  }
+
+  async function confirmToggle () {
+    const p = pendingToggle
+    if (!p || state.writing) return
+    await withLoading($('umConfirmBtn'), p.activate ? 'Reactivating…' : 'Deactivating…', async function () {
+      setWriting(true)
+      try {
+        const data = await api('POST', 'um-set-active', { id: p.user.id, active: p.activate })
+        if (data.user) {
+          const i = state.users.findIndex((x) => x.id === p.user.id)
+          if (i !== -1) state.users[i] = data.user
+        }
+        state.act.loaded = false
+        toast(p.user.name + (p.activate ? ' reactivated.' : ' deactivated.'))
+        setWriting(false)
+        closeModal('umConfirmModal')
+        pendingToggle = null
+        renderAll()
+      } catch (err) {
+        setWriting(false)
+        if (err.status !== 401 && err.status !== 403) toast(err.message, 'error')
+      }
+    })
+  }
+
+  // ── Events ───────────────────────────────────────────────────
+  function bindEvents () {
+    $('logoutBtn').addEventListener('click', function () {
+      this.disabled = true
+      PortalAuth.logout()
+    })
+
+    $('umTabs').addEventListener('click', async function (e) {
+      const b = e.target.closest('[data-tab]')
+      if (!b || b.dataset.tab === state.tab) return
+      state.tab = b.dataset.tab
+      renderAll()
+      const tab = TABS.find((t) => t.id === state.tab)
+      if (tab.kind === 'activity' && !state.act.loaded) {
+        $('umActRows').innerHTML = '<tr><td colspan="6"><div class="um-empty">Loading…</div></td></tr>'
+        $('umActEmpty').hidden = true
+        try { await loadActivity(false) } catch (err) { if (err.status !== 401 && err.status !== 403) toast(err.message, 'error') }
+      }
+    })
+
+    $('umSearch').addEventListener('input', function () { state.search = this.value; renderUsers() })
+    $('umShowInactive').addEventListener('change', function () { state.showInactive = this.checked; renderAll() })
+
+    document.querySelector('.um-table thead').addEventListener('click', function (e) {
+      const th = e.target.closest('th.sortable')
+      if (!th) return
+      const k = th.dataset.sort
+      state.sort = state.sort.key === k ? { key: k, dir: -state.sort.dir } : { key: k, dir: 1 }
+      renderUsers()
+    })
+
+    $('umRows').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-act]')
+      if (!b || b.disabled || state.writing) return
+      const user = state.users.find((u) => String(u.id) === b.dataset.id)
+      if (!user) return
+      if (b.dataset.act === 'edit') openEdit(user)
+      else if (b.dataset.act === 'deactivate') openConfirm(user, false)
+      else if (b.dataset.act === 'reactivate') openConfirm(user, true)
+    })
+
+    $('umAddBtn').addEventListener('click', function () { if (!state.writing) openCreate() })
+
+    $('umRefresh').addEventListener('click', function () {
+      withLoading(this, 'Loading…', async function () {
+        try { await loadUsers(); toast('User list refreshed.') }
+        catch (err) { if (err.status !== 401 && err.status !== 403) toast(err.message, 'error') }
+      })
+    })
+
+    $('umActRefresh').addEventListener('click', function () {
+      withLoading(this, 'Loading…', async function () {
+        try { await loadActivity(false) } catch (err) { if (err.status !== 401 && err.status !== 403) toast(err.message, 'error') }
+      })
+    })
+
+    $('umActMore').addEventListener('click', function () {
+      withLoading(this, 'Loading…', async function () {
+        try { await loadActivity(true) } catch (err) { if (err.status !== 401 && err.status !== 403) toast(err.message, 'error') }
+      })
+    })
+
+    $('umUserForm').addEventListener('submit', submitUserForm)
+    $('umUserForm').addEventListener('click', onYesNoClick)
+    $('fClassification').addEventListener('change', syncAccessNote)
+    $('fPasswordToggle').addEventListener('click', function () {
+      const show = $('fPassword').type === 'password'
+      $('fPassword').type = show ? 'text' : 'password'
+      this.textContent = show ? 'Hide' : 'Show'
+    })
+
+    $('umConfirmBtn').addEventListener('click', confirmToggle)
+
+    document.querySelectorAll('.um-modal').forEach(function (m) {
+      m.addEventListener('click', function (e) {
+        if (e.target.closest('[data-close]') || e.target === m) closeModal(m.id)
+      })
+    })
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeAllModals(false)
+    })
+  }
+
+  // ── Start ────────────────────────────────────────────────────
+  bindEvents()
+
+  PortalAuth.init({
+    badgeEls: [],
+    nameEls: ['badgeDisplay'],
+    clockEl: 'liveClock',
+    onReady: async function () {
+      try {
+        await loadUsers()
+        $('umState').hidden = true
+        $('umApp').hidden = false
+      } catch (err) {
+        if (err.status === 401 || err.status === 403) return
+        showLoadError(err.message)
+      }
+    },
+  })
+})()

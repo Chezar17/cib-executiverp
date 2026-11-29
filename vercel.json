@@ -34,6 +34,7 @@
     { "src": "/portal/informants",       "dest": "/public/informantregistry/informant.html" },
     { "src": "/portal/targets",          "dest": "/public/targets/hvc.html"     },
     { "src": "/portal/finance",          "dest": "/public/budget/finance.html"  },
+    { "src": "/portal/users",            "dest": "/public/usermgmt/users.html"  },
     { "src": "/portal",                  "dest": "/public/nexus.html"           },
 
     { "src": "/(.*)", "dest": "/public/$1" }

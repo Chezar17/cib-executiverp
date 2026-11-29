@@ -14,6 +14,7 @@ const STATIC_ROUTES = {
   '/portal/informants':     'informantregistry/informant.html',
   '/portal/targets':        'targets/hvc.html',
   '/portal/finance':        'budget/finance.html',
+  '/portal/users':          'usermgmt/users.html',
   '/portal/reports':        'reports/reports.html',
   '/portal/reports/form':   'reports/form/report-form.html',
 }

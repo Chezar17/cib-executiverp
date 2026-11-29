@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="robots" content="noindex, nofollow"/>
+<title>User Management — CIB NEXUS</title>
+<link rel="icon" href="/images/cib-logo.png" type="image/png">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Roboto:wght@300;400;500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/shared/styles/tokens.css"/>
+<link rel="stylesheet" href="/shared/styles/base.css"/>
+<link rel="stylesheet" href="/shared/styles/portal-shell.css"/>
+<link rel="stylesheet" href="/usermgmt/users.css"/>
+</head>
+<body>
+
+<div id="access-gate">
+  <div class="gate-logo">
+    <img src="/images/cib-logo.png" alt="CIB" onerror="this.style.display='none'"/>
+  </div>
+  <div class="gate-text">Verifying Clearance...</div>
+  <div class="gate-bar"><div class="gate-progress"></div></div>
+</div>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <img class="topbar-logo" src="/images/cib-logo.png" alt="CIB" onerror="this.style.display='none'"/>
+    <span class="topbar-brand">NEXUS</span>
+    <div class="topbar-divider"></div>
+    <span class="topbar-sub">CIB Internal Intelligence Portal</span>
+  </div>
+  <div class="topbar-right">
+    <a class="back-btn" href="/nexus.html">‹ Back to Nexus</a>
+    <span class="topbar-badge-display">Logged in as: <span id="badgeDisplay">—</span></span>
+    <span class="topbar-clock" id="liveClock">—</span>
+    <button class="logout-btn" type="button" id="logoutBtn">Logout</button>
+  </div>
+</div>
+
+<div class="class-banner">
+  <div class="class-dots"><div class="class-dot"></div><div class="class-dot"></div><div class="class-dot"></div></div>
+  <div class="class-banner-text">TOP SECRET // SUPER ADMIN ONLY // EVERY CHANGE ON THIS PAGE IS RECORDED</div>
+  <div class="class-dots"><div class="class-dot"></div><div class="class-dot"></div><div class="class-dot"></div></div>
+</div>
+
+<div class="um-hero">
+  <div class="um-hero-grid"></div>
+  <div class="um-hero-inner">
+    <div class="um-eyebrow">Central Investigation Bureau · NEXUS · Administration</div>
+    <div class="um-title"><span>USER</span> MANAGEMENT</div>
+    <div class="um-line"></div>
+    <div class="um-desc">Personnel accounts &amp; portal access control<br/>Register, edit and deactivate NEXUS users</div>
+    <div class="um-clearance">
+      <div class="um-clearance-dot"></div>
+      <div class="um-clearance-text">Access Level: Super Admin · Command Eyes Only</div>
+    </div>
+  </div>
+</div>
+
+<!-- Shown while checking / when access is refused -->
+<div class="um-wrap" id="umState">
+  <div class="um-state-box" id="umStateBox">
+    <div class="um-spinner"></div>
+    <div class="um-state-text">Checking super admin access…</div>
+  </div>
+</div>
+
+<div class="um-wrap" id="umApp" hidden>
+
+  <div class="um-stats">
+    <div class="um-stat"><span class="um-stat-label">Total Accounts</span><span class="um-stat-num" id="statTotal">—</span></div>
+    <div class="um-stat"><span class="um-stat-label">CIB Detectives</span><span class="um-stat-num" id="statCib">—</span></div>
+    <div class="um-stat"><span class="um-stat-label">Non-CIB</span><span class="um-stat-num" id="statNonCib">—</span></div>
+    <div class="um-stat stat-red"><span class="um-stat-label">Deactivated</span><span class="um-stat-num" id="statInactive">—</span></div>
+  </div>
+
+  <div class="um-tabs" role="tablist" id="umTabs"><!-- built from TABS in users.js --></div>
+
+  <!-- USERS VIEW -->
+  <section id="viewUsers">
+    <div class="um-toolbar">
+      <div class="um-search-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#8A95AA" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input id="umSearch" type="text" placeholder="Search name, badge, rank, callsign…" autocomplete="off"/>
+      </div>
+      <label class="um-check">
+        <input type="checkbox" id="umShowInactive"/> <span>Show deactivated</span>
+      </label>
+      <button class="um-btn um-btn-ghost" type="button" id="umRefresh">↻ Refresh</button>
+      <button class="um-btn um-btn-gold" type="button" id="umAddBtn">+ Register New User</button>
+    </div>
+
+    <div class="um-table-wrap">
+      <table class="um-table">
+        <thead>
+          <tr>
+            <th data-sort="name" class="sortable">Personnel</th>
+            <th data-sort="rank" class="sortable">Rank</th>
+            <th data-sort="division" class="sortable">Division</th>
+            <th data-sort="classification" class="sortable">Classification</th>
+            <th>GIU</th>
+            <th>CIB</th>
+            <th>Onboarded</th>
+            <th>Must Change PW</th>
+            <th data-sort="status" class="sortable">Status</th>
+            <th class="um-th-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="umRows"></tbody>
+      </table>
+      <div class="um-empty" id="umEmpty" hidden>No users match this view.</div>
+    </div>
+  </section>
+
+  <!-- ACTIVITY VIEW -->
+  <section id="viewActivity" hidden>
+    <div class="um-toolbar">
+      <div class="um-toolbar-note">Every change made on this page. Newest first. Times shown in your local time.</div>
+      <button class="um-btn um-btn-ghost" type="button" id="umActRefresh">↻ Refresh</button>
+    </div>
+    <div class="um-table-wrap">
+      <table class="um-table um-act-table">
+        <thead>
+          <tr><th>Date</th><th>Time</th><th>Action</th><th>Performed By</th><th>User</th><th>Details</th></tr>
+        </thead>
+        <tbody id="umActRows"></tbody>
+      </table>
+      <div class="um-empty" id="umActEmpty" hidden>No activity recorded yet.</div>
+    </div>
+    <div class="um-more-wrap"><button class="um-btn um-btn-ghost" type="button" id="umActMore" hidden>Load More</button></div>
+  </section>
+
+</div>
+
+<div class="um-footer">
+  <div>© 2026 CENTRAL INVESTIGATION BUREAU · NEXUS INTERNAL PORTAL · ALL ACTIVITY IS LOGGED</div>
+  <div>TOP SECRET // SUPER ADMIN ONLY</div>
+</div>
+
+<!-- EDIT / REGISTER MODAL -->
+<div class="um-modal" id="umUserModal" aria-hidden="true">
+  <form class="um-modal-box" id="umUserForm" novalidate autocomplete="off">
+    <div class="um-modal-header">
+      <span class="um-modal-title" id="umUserModalTitle">Edit User</span>
+      <button class="um-modal-close" type="button" data-close>✕</button>
+    </div>
+    <div class="um-modal-body">
+      <div class="um-form-grid">
+
+        <div class="um-form-group full">
+          <label class="um-form-label" for="fBadge">Badge <span class="req">*</span> <span class="um-lock" id="fBadgeLock" hidden>🔒 Locked</span></label>
+          <input class="um-input" id="fBadge" maxlength="100" placeholder="e.g. johndoe@cib.gov"/>
+          <div class="um-hint" id="fBadgeHint">Used to log in. Saved in lowercase. Cannot be changed later.</div>
+        </div>
+
+        <div class="um-form-group full">
+          <label class="um-form-label" for="fName">Name <span class="req">*</span></label>
+          <input class="um-input" id="fName" maxlength="80" placeholder="Full name"/>
+        </div>
+
+        <div class="um-form-group full" id="fPasswordGroup">
+          <label class="um-form-label" for="fPassword">Password <span class="req">*</span></label>
+          <div class="um-pass-wrap">
+            <input class="um-input" id="fPassword" type="password" maxlength="128" placeholder="At least 6 characters" autocomplete="new-password"/>
+            <button class="um-pass-toggle" type="button" id="fPasswordToggle">Show</button>
+          </div>
+          <div class="um-hint">Temporary password. The user must change it the first time they log in.</div>
+        </div>
+
+        <div class="um-form-group">
+          <label class="um-form-label" for="fRank">Rank</label>
+          <input class="um-input" id="fRank" maxlength="60" placeholder="e.g. Detective I" list="rankList"/>
+        </div>
+
+        <div class="um-form-group">
+          <label class="um-form-label" for="fDivision">Division</label>
+          <input class="um-input" id="fDivision" maxlength="40" placeholder="e.g. CID" list="divisionList"/>
+        </div>
+
+        <div class="um-form-group full">
+          <label class="um-form-label" for="fClassification">Classification <span class="req">*</span></label>
+          <select class="um-input" id="fClassification">
+            <option value="top_secret">Top Secret</option>
+            <option value="secret">Secret</option>
+            <option value="confidential">Confidential</option>
+            <option value="classified">Classified</option>
+            <option value="unclassified">Unclassified</option>
+          </select>
+        </div>
+
+        <div class="um-form-group">
+          <span class="um-form-label">CIB Member</span>
+          <div class="um-yesno" data-field="CIB"></div>
+        </div>
+
+        <div class="um-form-group">
+          <span class="um-form-label">GIU Member</span>
+          <div class="um-yesno" data-field="is_giu"></div>
+        </div>
+
+        <div class="um-form-group full" id="fCallsignGroup">
+          <label class="um-form-label" for="fCallsign">GIU Callsign</label>
+          <input class="um-input" id="fCallsign" maxlength="40" placeholder="e.g. GHOST-12"/>
+        </div>
+
+        <div class="um-form-group">
+          <span class="um-form-label">Must Change Password</span>
+          <div class="um-yesno" data-field="must_change_password"></div>
+        </div>
+
+        <div class="um-form-group">
+          <span class="um-form-label">Has Onboarded</span>
+          <div class="um-yesno" data-field="has_onboarded"></div>
+        </div>
+
+        <div class="um-form-group full um-form-note" id="fAccessNote" hidden>
+          Changing classification, GIU or "must change password" logs this user out so the new access applies right away.
+        </div>
+
+      </div>
+      <div class="um-form-error" id="umFormError" hidden></div>
+      <div class="um-form-footer">
+        <button class="um-btn um-btn-ghost" type="button" data-close>Cancel</button>
+        <button class="um-btn um-btn-gold um-btn-wide" type="submit" id="umSaveBtn">Save Changes</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- CONFIRM MODAL (deactivate / reactivate) -->
+<div class="um-modal" id="umConfirmModal" aria-hidden="true">
+  <div class="um-modal-box um-confirm-box">
+    <div class="um-modal-header">
+      <span class="um-modal-title" id="umConfirmTitle">Confirm</span>
+      <button class="um-modal-close" type="button" data-close>✕</button>
+    </div>
+    <div class="um-modal-body">
+      <div class="um-confirm-msg" id="umConfirmMsg"></div>
+      <div class="um-form-footer">
+        <button class="um-btn um-btn-ghost" type="button" data-close>Cancel</button>
+        <button class="um-btn um-btn-wide" type="button" id="umConfirmBtn">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<datalist id="rankList"></datalist>
+<datalist id="divisionList"></datalist>
+
+<div id="um-toast" class="toast-container"></div>
+
+<script src="/shared/scripts/portal-auth.js"></script>
+<script src="/usermgmt/users.js"></script>
+</body>
+</html>
