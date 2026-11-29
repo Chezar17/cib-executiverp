@@ -31,6 +31,7 @@
   }
   const ACTION_LABEL = {
     update_access_rules: 'Access Rules', reset_access_rules: 'Rules Reset',
+    picp_approve: 'PICP Approved', picp_reject: 'PICP Rejected',
     create_user: 'Registered', update_user: 'Edited',
     deactivate_user: 'Deactivated', reactivate_user: 'Reactivated',
   }
@@ -447,6 +448,8 @@
   // ── Activity history ─────────────────────────────────────────
   function detailsHtml (item) {
     const d = item.details || {}
+    if (item.action === 'picp_approve') return '<span class="um-muted">Certificate</span> <b style="color:var(--gold-light);font-family:Roboto Mono,monospace;">' + esc(d.cert_number || '—') + '</b>'
+    if (item.action === 'picp_reject') return '<span class="um-muted">Reason:</span> ' + esc(d.reason || '—')
     if ((item.action === 'update_access_rules' || item.action === 'reset_access_rules') && Array.isArray(d.rule_changes)) {
       const lis = d.rule_changes.slice(0, 8).map(function (c) {
         return '<li><b>' + esc(sectionLabel(c.section)) + '</b> · ' + esc(groupLabel(c.group)) + ': <span class="um-act-from">' +

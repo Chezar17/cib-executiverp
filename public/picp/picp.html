@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="robots" content="noindex, nofollow"/>
+<title>Patrol Investigator Certification Programme — CIB NEXUS</title>
+<link rel="icon" href="/images/cib-logo.png" type="image/png">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Roboto:wght@300;400;500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/shared/styles/tokens.css"/>
+<link rel="stylesheet" href="/shared/styles/base.css"/>
+<link rel="stylesheet" href="/shared/styles/portal-shell.css"/>
+<link rel="stylesheet" href="/picp/picp.css"/>
+</head>
+<body>
+
+<div id="access-gate">
+  <div class="gate-logo"><img src="/images/cib-logo.png" alt="CIB" onerror="this.style.display='none'"/></div>
+  <div class="gate-text">Verifying Clearance...</div>
+  <div class="gate-bar"><div class="gate-progress"></div></div>
+</div>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <img class="topbar-logo" src="/images/cib-logo.png" alt="CIB" onerror="this.style.display='none'"/>
+    <span class="topbar-brand">NEXUS</span>
+    <div class="topbar-divider"></div>
+    <span class="topbar-sub">CIB Internal Intelligence Portal</span>
+  </div>
+  <div class="topbar-right">
+    <a class="back-btn" href="/nexus.html">‹ Back to Nexus</a>
+    <span class="topbar-badge-display">Logged in as: <span id="badgeDisplay">—</span></span>
+    <span class="topbar-clock" id="liveClock">—</span>
+    <button class="logout-btn" type="button" id="logoutBtn">Logout</button>
+  </div>
+</div>
+
+<div class="class-banner pc-banner">
+  <div class="class-dots"><div class="class-dot"></div><div class="class-dot"></div><div class="class-dot"></div></div>
+  <div class="class-banner-text">PATROL INVESTIGATOR CERTIFICATION PROGRAMME // OPEN TO ALL OFFICERS &amp; DEPUTIES</div>
+  <div class="class-dots"><div class="class-dot"></div><div class="class-dot"></div><div class="class-dot"></div></div>
+</div>
+
+<header class="pc-hero">
+  <div class="pc-hero-grid"></div>
+  <div class="pc-hero-scan"></div>
+  <div class="pc-hero-inner">
+    <div class="pc-eyebrow">Central Investigation Bureau · Patrol Partnership</div>
+    <h1 class="pc-title">Patrol Investigator<br/><span>Certification Programme</span></h1>
+    <div class="pc-line"></div>
+    <p class="pc-desc">PICP — the path to the <b>Patrol Investigator Certification (PIC)</b></p>
+    <div class="pc-hero-chip" id="pcHeroChip" hidden></div>
+  </div>
+</header>
+
+<main class="pc-wrap">
+
+  <!-- Super admin tabs -->
+  <nav class="pc-tabs" id="pcTabs" hidden role="tablist">
+    <button class="pc-tab active" type="button" data-view="programme" role="tab" aria-selected="true">Programme</button>
+    <button class="pc-tab" type="button" data-view="admin" role="tab" aria-selected="false">Registrations <span class="pc-tab-count" id="pcPendingCount">0</span></button>
+  </nav>
+
+  <!-- ══════════ PROGRAMME VIEW ══════════ -->
+  <section id="viewProgramme">
+
+    <!-- Personal status (changes: not registered / pending / approved / rejected / CIB) -->
+    <div class="pc-status" id="pcStatus">
+      <div class="pc-status-loading"><div class="pc-spinner"></div> Loading your PICP status…</div>
+    </div>
+
+    <!-- Why it matters -->
+    <div class="pc-why">
+      <div class="pc-why-icon" aria-hidden="true">!</div>
+      <div>
+        <div class="pc-why-title">Why the PIC matters</div>
+        <p>In the future, <b>only Officers and Deputies who hold the PIC and have completed this programme</b> will be allowed to carry out <b>interrogations and investigations</b> on the patrol side.</p>
+      </div>
+    </div>
+
+    <!-- What is PICP -->
+    <div class="pc-section">
+      <div class="pc-section-label">01 · About</div>
+      <h2 class="pc-h2">What is PICP?</h2>
+      <p class="pc-lead">The Patrol Investigator Certification Programme (PICP) is the programme Officers and Deputies complete to earn the <b>Patrol Investigator Certification (PIC)</b>. A PIC holder has both the <b>right and the duty</b> to run cases in the <b>non-court-verdict</b> category, including but not limited to:</p>
+      <div class="pc-cards">
+        <article class="pc-card">
+          <div class="pc-card-num">A</div>
+          <div class="pc-card-title">Theft of LEO / Medical Center property</div>
+          <p>Badges, vehicles, weapons and other property — stolen repeatedly by several people or by a specific person.</p>
+        </article>
+        <article class="pc-card">
+          <div class="pc-card-num">B</div>
+          <div class="pc-card-title">Criminal threats against LEO / Medical Center</div>
+          <p>Vandalism, phone calls, doxing and similar acts carried out in a pattern against specific victims.</p>
+        </article>
+        <article class="pc-card">
+          <div class="pc-card-num">C</div>
+          <div class="pc-card-title">Fraud</div>
+          <p>Fraud against civilians, LEO or the Medical Center for personal gain.</p>
+        </article>
+        <article class="pc-card">
+          <div class="pc-card-num">D</div>
+          <div class="pc-card-title">CIB-assessed cases</div>
+          <p>Any other case that the CIB assesses as one a PIC holder can resolve.</p>
+        </article>
+      </div>
+    </div>
+
+    <!-- Programme stages -->
+    <div class="pc-section">
+      <div class="pc-section-label">02 · Process</div>
+      <h2 class="pc-h2">How the programme works</h2>
+      <ol class="pc-steps">
+        <li class="pc-step"><div class="pc-step-dot">1</div><div class="pc-step-title">Registration</div><p>Register on this page. CIB reviews every registration.</p></li>
+        <li class="pc-step"><div class="pc-step-dot">2</div><div class="pc-step-title">Training</div><p>Theory training and practical training.</p></li>
+        <li class="pc-step"><div class="pc-step-dot">3</div><div class="pc-step-title">Examination</div><p>A theory exam and a practical exam after training.</p></li>
+        <li class="pc-step"><div class="pc-step-dot">4</div><div class="pc-step-title">Final assessment</div><p>A final assessment of each candidate.</p></li>
+      </ol>
+    </div>
+
+    <!-- Interactive case simulator -->
+    <div class="pc-section">
+      <div class="pc-section-label">03 · Duty</div>
+      <h2 class="pc-h2">Life of a PIC case — <span class="pc-accent">interactive</span></h2>
+      <p class="pc-lead">Take the call, make the decisions, follow the case. Every choice sends the case down a different path. Can you find all five outcomes?</p>
+
+      <div class="sim" id="sim">
+        <div class="sim-head">
+          <div class="sim-head-left">
+            <span class="sim-live"><i></i> LIVE SIMULATION</span>
+            <span class="sim-outcomes" id="simOutcomes">Outcomes found: 0 / 5</span>
+          </div>
+          <div class="sim-head-right">
+            <button class="pc-btn pc-btn-ghost pc-btn-sm" type="button" id="simRestart">↻ Restart</button>
+          </div>
+        </div>
+
+        <div class="sim-track" id="simTrack" aria-label="Path taken"></div>
+
+        <div class="sim-body">
+          <div class="sim-stage" id="simStage">
+            <div class="sim-radar" aria-hidden="true"><div class="sim-radar-sweep"></div></div>
+            <div class="sim-card" id="simCard"></div>
+            <div class="sim-stamp" id="simStamp" hidden></div>
+          </div>
+          <div class="sim-log">
+            <div class="sim-log-head"><span>RADIO / MDW LOG</span><span class="sim-log-rec"><i></i>REC</span></div>
+            <div class="sim-log-body" id="simLog" aria-live="polite"></div>
+          </div>
+        </div>
+        <div class="sim-token" id="simToken" aria-hidden="true">CASE</div>
+      </div>
+    </div>
+
+    <!-- Bottom call to action -->
+    <div class="pc-cta" id="pcCta" hidden>
+      <div>
+        <div class="pc-cta-title">Ready to become a Patrol Investigator?</div>
+        <div class="pc-cta-sub">Registration takes less than a minute. CIB reviews it within 1×24 hours.</div>
+      </div>
+      <button class="pc-btn pc-btn-primary" type="button" data-register>Register for PICP</button>
+    </div>
+  </section>
+
+  <!-- ══════════ ADMIN VIEW (super admin) ══════════ -->
+  <section id="viewAdmin" hidden>
+    <div class="pc-admin-head">
+      <div class="pc-filters" id="pcFilters">
+        <button class="pc-chip active" type="button" data-filter="pending">Pending <b id="cntPending">0</b></button>
+        <button class="pc-chip" type="button" data-filter="approved">Approved <b id="cntApproved">0</b></button>
+        <button class="pc-chip" type="button" data-filter="rejected">Rejected <b id="cntRejected">0</b></button>
+        <button class="pc-chip" type="button" data-filter="all">All</button>
+      </div>
+      <div class="pc-admin-tools">
+        <div class="pc-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#8A95AA" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input id="pcSearch" type="text" placeholder="Search name, badge, department…" autocomplete="off"/>
+        </div>
+        <button class="pc-btn pc-btn-ghost" type="button" id="pcRefresh">↻ Refresh</button>
+      </div>
+    </div>
+    <div class="pc-table-wrap">
+      <table class="pc-table">
+        <thead><tr><th>Applicant</th><th>Department / Rank</th><th>Submitted</th><th>Status</th><th>Certificate / Reason</th><th class="pc-th-actions">Actions</th></tr></thead>
+        <tbody id="pcRows"></tbody>
+      </table>
+      <div class="pc-empty" id="pcEmpty" hidden>No registrations here.</div>
+    </div>
+  </section>
+</main>
+
+<footer class="pc-footer">
+  <div>PATROL INVESTIGATOR CERTIFICATION PROGRAMME · CENTRAL INVESTIGATION BUREAU</div>
+  <div>© 2026 CIB · NEXUS</div>
+</footer>
+
+<!-- Register modal -->
+<div class="pc-modal" id="regModal" aria-hidden="true">
+  <div class="pc-modal-box" role="dialog" aria-modal="true" aria-labelledby="regTitle">
+    <div class="pc-modal-header">
+      <span class="pc-modal-title" id="regTitle">PICP Registration</span>
+      <button class="pc-modal-close" type="button" data-close>✕</button>
+    </div>
+    <div class="pc-modal-body" id="regBody"></div>
+  </div>
+</div>
+
+<!-- Reject modal -->
+<div class="pc-modal" id="rejModal" aria-hidden="true">
+  <div class="pc-modal-box pc-modal-sm" role="dialog" aria-modal="true">
+    <div class="pc-modal-header">
+      <span class="pc-modal-title pc-red">Reject Registration</span>
+      <button class="pc-modal-close" type="button" data-close>✕</button>
+    </div>
+    <div class="pc-modal-body">
+      <p class="pc-modal-p" id="rejWho"></p>
+      <label class="pc-label" for="rejReason">Reason (shown to the applicant) <span class="pc-req">*</span></label>
+      <textarea class="pc-textarea" id="rejReason" maxlength="1000" rows="5" placeholder="e.g. Please complete your patrol probation period first."></textarea>
+      <div class="pc-count"><span id="rejCount">0</span> / 1000</div>
+      <div class="pc-form-error" id="rejErr" hidden></div>
+      <div class="pc-modal-foot">
+        <button class="pc-btn pc-btn-ghost" type="button" data-close>Cancel</button>
+        <button class="pc-btn pc-btn-red pc-btn-wide" type="button" id="rejConfirm">Reject Registration</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Approve modal -->
+<div class="pc-modal" id="appModal" aria-hidden="true">
+  <div class="pc-modal-box pc-modal-sm" role="dialog" aria-modal="true">
+    <div class="pc-modal-header">
+      <span class="pc-modal-title">Approve Registration</span>
+      <button class="pc-modal-close" type="button" data-close>✕</button>
+    </div>
+    <div class="pc-modal-body">
+      <p class="pc-modal-p" id="appWho"></p>
+      <p class="pc-modal-p pc-muted">A permanent Temporary Certification Number (TPIC-####) will be issued and the applicant will be notified.</p>
+      <div class="pc-form-error" id="appErr" hidden></div>
+      <div class="pc-modal-foot">
+        <button class="pc-btn pc-btn-ghost" type="button" data-close>Cancel</button>
+        <button class="pc-btn pc-btn-primary pc-btn-wide" type="button" id="appConfirm">Approve &amp; Issue Number</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Details modal -->
+<div class="pc-modal" id="detModal" aria-hidden="true">
+  <div class="pc-modal-box" role="dialog" aria-modal="true">
+    <div class="pc-modal-header">
+      <span class="pc-modal-title">Applicant Details</span>
+      <button class="pc-modal-close" type="button" data-close>✕</button>
+    </div>
+    <div class="pc-modal-body" id="detBody"></div>
+  </div>
+</div>
+
+<div id="pc-toast" class="toast-container"></div>
+
+<script src="/shared/scripts/portal-auth.js"></script>
+<script src="/picp/picp.js"></script>
+</body>
+</html>

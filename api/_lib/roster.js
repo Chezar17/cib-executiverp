@@ -626,6 +626,20 @@ async function loadRoster() {
   }
 }
 
+/** Roster data for other server code (PICP uses it to show a person's roster details). */
+export async function getRosterData() {
+  if (cache && Date.now() - cache.at < CACHE_MS) return cache.data
+  try {
+    if (!inflight) inflight = loadRoster().finally(() => { inflight = null })
+    const data = await inflight
+    cache = { data, at: Date.now() }
+    return data
+  } catch (err) {
+    if (cache) return cache.data
+    throw err
+  }
+}
+
 export async function handleRoster(req, res) {
   res.setHeader('Cache-Control', 'private, no-store')
   const now = Date.now()

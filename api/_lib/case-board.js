@@ -20,7 +20,7 @@
 //          (docs/sql/case-board.sql + docs/sql/case-board-notifications.sql)
 // ============================================================
 import { allowMethods } from './http.js'
-import { requireSection } from './session.js'
+import { requireSection, requireSession } from './session.js'
 import { canModify, levelMessage } from './access.js'
 import { getSupabaseService } from './supabase.js'
 import { jsonApiError } from './api-error.js'
@@ -234,9 +234,11 @@ export async function handleCaseBoard(req, res) {
     if (!allowMethods(req, res, ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'])) return
     if (req.method === 'OPTIONS') { res.status(204).end(); return }
 
-    // CIB member, or Secret / Top Secret (api/_lib/access.js)
-    // At least "View" on Case Board (api/_lib/access.js)
-    const session = await requireSection(req, res, 'caseboard', 1)
+    // The notification bell 🔔 is for everyone who is logged in (each person
+    // only ever sees their own notifications — Case Board and PICP).
+    // Everything else on the Case Board needs at least "View" (api/_lib/access.js).
+    const isBell = String(req.query?.board || '') === 'notifications'
+    const session = isBell ? await requireSession(req, res) : await requireSection(req, res, 'caseboard', 1)
     if (!session) return
 
     const sb = getSupabaseService()
