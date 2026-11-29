@@ -1,7 +1,9 @@
 // ============================================================
 //  NEXUS Internal Mail API — Gmail-style (To / Cc / Bcc, multi-member threads)
 //  GET  /api/nexus-mail                    → inbox
-//  GET  /api/nexus-mail?thread=<uuid>      → messages + participants
+//  GET  /api/nexus-mail?thread=<uuid>      → latest 30 messages + participants (+ has_more)
+//  GET  /api/nexus-mail?thread=<uuid>&before=<iso>  → 30 older messages ("Load older")
+//  GET  /api/nexus-mail?thread=<uuid>&after=<iso>   → only messages newer than <iso> (live refresh)
 //  GET  /api/nexus-mail?directory=1&q=…   → user picker
 //  POST /api/nexus-mail                    → send mail (JSON) **or** multipart attachment upload (`file` field)
 //              **or** JSON `nmail_attachment_direct_prepare` → signed PUT URL (large files bypass Vercel payload cap)
@@ -483,14 +485,115 @@ function filterRecipientsForViewer(rows, viewerMe, senderBadge, isSender) {
   return rows.filter((r) => r.kind !== 'bcc')
 }
 
+
+// ── Message limits & server-side cleaning ─────────────────────
+const NMAIL_MAX_BODY_CHARS = 16000
+const NMAIL_MAX_SUBJECT_CHARS = 200
+const NMAIL_PAGE_SIZE = 30
+const NMAIL_ALLOWED_TAGS = new Set(['br', 'p', 'div', 'span', 'b', 'i', 'u', 'strong', 'em', 'ul', 'ol', 'li', 'blockquote'])
+
+/**
+ * Keep only simple formatting tags, with NO attributes. Everything else
+ * (script, style, img, links, event handlers…) is removed before saving.
+ * The page cleans again when showing, so old messages are safe too.
+ */
+export function sanitizeMailBodyServer(raw) {
+  let s = String(raw ?? '')
+  if (!/<[a-z!?/]/i.test(s)) return s.trim()
+  s = s
+    .replace(/<!--[\s\S]*?(-->|$)/g, '')
+    .replace(/<(script|style|iframe|object|embed|template|noscript|svg|math|textarea|title|xmp)\b[\s\S]*?(<\/\1\s*>|$)/gi, '')
+  s = s.replace(/<\s*(\/?)\s*([a-z][a-z0-9-]*)\b[^>]*>/gi, (m, slash, tag) => {
+    const t = tag.toLowerCase()
+    if (!NMAIL_ALLOWED_TAGS.has(t)) return ''
+    if (t === 'br') return '<br>'
+    return '<' + (slash ? '/' : '') + t + '>'
+  })
+  // any leftover "<" that is not one of our clean tags becomes plain text
+  s = s.replace(/<(?!\/?(br|p|div|span|b|i|u|strong|em|ul|ol|li|blockquote)>)/gi, '&lt;')
+  return s.trim()
+}
+
+/** Badges among `badges` whose account is deactivated. */
+async function inactiveBadges(supabase, badges) {
+  const list = dedupeBadges(badges)
+  if (!list.length) return []
+  const { data } = await supabase.from('users').select('*').in('badge', list)
+  return (data || []).filter((u) => u.is_active === false).map((u) => u.badge)
+}
+
+/** Download links for many messages' attachments in ONE storage request. */
+async function hydrateAttachmentsBatch(supabase, lists, expiresSec = 7200) {
+  const ttl = Math.min(Math.max(expiresSec, 60), 60 * 60 * 48)
+  const paths = [...new Set(lists.flat().filter((a) => a && a.path && !a.legacy_url).map((a) => a.path))]
+  const signed = new Map()
+  for (let i = 0; i < paths.length; i += 100) {
+    const chunk = paths.slice(i, i + 100)
+    try {
+      const { data } = await supabase.storage.from(NMAIL_ATTACHMENTS_BUCKET).createSignedUrls(chunk, ttl)
+      for (const row of data || []) if (row && row.path && row.signedUrl) signed.set(row.path, row.signedUrl)
+    } catch (_) { /* links stay empty; file names still show */ }
+  }
+  return lists.map((list) => list.map((a) => {
+    if (a.legacy_url) {
+      const u = sanitizeImageUrl(a.legacy_url)
+      return u ? { path: null, legacy_url: u, filename: a.filename, mime: a.mime, size_bytes: a.size_bytes ?? 0, download_url: u } : null
+    }
+    if (!a.path) return null
+    return { path: a.path, legacy_url: null, filename: a.filename, mime: a.mime, size_bytes: a.size_bytes ?? 0, download_url: signed.get(a.path) || null }
+  }).filter(Boolean))
+}
+
+/** Shape raw message rows for one viewer (attachments with links, Bcc hidden from others). */
+async function formatMessagesForViewer(supabase, msgs, thr, me) {
+  const msgIds = msgs.map((m) => m.id).filter(Boolean)
+  /** @type { Record<string, { recipient_badge: string, kind: string }[]> } */
+  const recByMsg = {}
+  if (msgIds.length) {
+    const { data: rrows } = await supabase
+      .from('nx_mail_message_recipients')
+      .select('message_id,recipient_badge,kind')
+      .in('message_id', msgIds)
+    for (const r of rrows || []) {
+      if (!recByMsg[r.message_id]) recByMsg[r.message_id] = []
+      recByMsg[r.message_id].push({ recipient_badge: r.recipient_badge, kind: r.kind })
+    }
+  }
+  const hydrated = await hydrateAttachmentsBatch(supabase, msgs.map((m) => attachmentListFromDbRow(m)))
+  return msgs.map((m, i) => {
+    const attachments = hydrated[i]
+    let image_urls = attachments
+      .filter((x) => x.download_url && String(x.mime || '').toLowerCase().startsWith('image/'))
+      .map((x) => x.download_url)
+    for (const u of normalizeStoredAttachmentUrls(m)) {
+      const su = sanitizeImageUrl(u)
+      if (su && !image_urls.includes(su)) image_urls.push(su)
+      if (image_urls.length >= NMAIL_MAX_ATTACHMENT_FILES) break
+    }
+    image_urls = image_urls.slice(0, NMAIL_MAX_ATTACHMENT_FILES)
+    let recs = recByMsg[m.id] || syntheticRecipientsLegacy(thr, m)
+    const isSender = badgesEquivalent(m.sender_badge, me)
+    recs = filterRecipientsForViewer(recs, me, m.sender_badge, isSender)
+    return { ...m, attachments, image_urls, image_url: image_urls[0] || null, recipients: recs }
+  })
+}
+
 async function fetchThreadsForViewer(supabase, meCanon) {
   const mePat = escapeIlikeExact(trimBadge(meCanon))
 
-  const { data: mems, error: eMem } = await supabase
+  // Exact match first (uses the index); case-insensitive search only if that finds nothing
+  let { data: mems, error: eMem } = await supabase
     .from('nx_mail_thread_members')
     .select('thread_id')
-    .ilike('member_badge', mePat)
+    .eq('member_badge', trimBadge(meCanon))
     .limit(500)
+  if (!eMem && !(mems ?? []).length) {
+    ;({ data: mems, error: eMem } = await supabase
+      .from('nx_mail_thread_members')
+      .select('thread_id')
+      .ilike('member_badge', mePat)
+      .limit(500))
+  }
 
   if (eMem || !(mems ?? []).length) {
     if (eMem) return { error: eMem, rows: [] }
@@ -867,8 +970,8 @@ export default async function handler(req, res) {
       return 'Set env SUPABASE_SERVICE_ROLE_KEY (server only) for Nexus Mail, or relax RLS on nx_mail_* tables.'
     }
 
-    const meResolved = await resolveUserBadge(supabase, session.badge)
-    const me = meResolved ?? trimBadge(session.badge)
+    // The session badge is the exact users.badge saved at login — no extra lookup needed
+    const me = trimBadge(session.badge)
     if (!me) {
       res.status(400).json({ error: 'Missing badge on session' })
       return
@@ -889,24 +992,30 @@ export default async function handler(req, res) {
 
     if (req.method === 'GET' && req.query?.directory === '1') {
       const q = typeof req.query?.q === 'string' ? req.query.q.trim() : ''
-      let query = supabase.from('users').select('badge, name').order('name', { ascending: true }).limit(400)
+      let query = supabase.from('users').select('*').order('name', { ascending: true }).limit(400)
 
-      if (q.length >= 1) {
-        const esc = q.replace(/[%_]/g, '')
-        query = query.or(`badge.ilike.%${esc}%,name.ilike.%${esc}%`)
+      // Only letters, numbers, space, . @ - ' — commas / brackets would break the search filter
+      const esc = q.replace(/[^\p{L}\p{N} .@'-]/gu, '').slice(0, 60).trim()
+      if (esc.length >= 1) {
+        query = query.or(`badge.ilike."*${esc}*",name.ilike."*${esc}*"`)
       }
 
       const { data, error } = await query
       if (error)
         return jsonApiError(res, 500, 'Directory lookup failed', { supabase: error, context: 'nexus-mail directory' })
 
-      const directory = (data || []).filter((u) => !badgesEquivalent(u.badge, me)).slice(0, 200)
+      const directory = (data || [])
+        .filter((u) => u.is_active !== false && !badgesEquivalent(u.badge, me))
+        .slice(0, 200)
+        .map((u) => ({ badge: u.badge, name: u.name }))
       return res.status(200).json({ directory })
     }
 
     if (req.method === 'GET' && req.query?.thread) {
       const threadId = String(req.query.thread || '').trim()
       if (!threadId) return res.status(400).json({ error: 'Missing thread id' })
+      const before = typeof req.query.before === 'string' && Date.parse(req.query.before) ? req.query.before : ''
+      const after = typeof req.query.after === 'string' && Date.parse(req.query.after) ? req.query.after : ''
 
       const [{ data: thr, error: te }, membRes] = await Promise.all([
         supabase
@@ -924,35 +1033,41 @@ export default async function handler(req, res) {
       if (!viewerMayAccessThread(memberPrefetch, me, thr)) return res.status(403).json({ error: 'Forbidden' })
 
       const memberBadges = dedupeBadges([...memberPrefetch.map((r) => r.member_badge)])
+      const cols = 'id,sender_badge,body,image_url,image_urls,attachments,created_at'
 
-      const [{ data: msgs, error: meErr }, profilesRes] = await Promise.all([
-        supabase
-          .from('nx_mail_messages')
-          .select('id,sender_badge,body,image_url,image_urls,attachments,created_at')
-          .eq('thread_id', threadId)
-          .order('created_at', { ascending: true }),
-        memberBadges.length
+      // Live refresh: only messages newer than `after`
+      let msgQuery = supabase.from('nx_mail_messages').select(cols).eq('thread_id', threadId)
+      if (after) msgQuery = msgQuery.gt('created_at', after).order('created_at', { ascending: true }).limit(100)
+      else {
+        if (before) msgQuery = msgQuery.lt('created_at', before)
+        msgQuery = msgQuery.order('created_at', { ascending: false }).limit(NMAIL_PAGE_SIZE + 1)
+      }
+
+      const [{ data: msgsRaw, error: meErr }, profilesRes] = await Promise.all([
+        msgQuery,
+        memberBadges.length && !after
           ? supabase.from('users').select('badge,name').in('badge', memberBadges)
           : Promise.resolve({ data: [] }),
       ])
-
-      const mlistEarly = msgs || []
-      const msgIds = mlistEarly.map((m) => m.id).filter(Boolean)
-
-      let recipientsRows = []
-      if (msgIds.length) {
-        const { data: rrows } = await supabase
-          .from('nx_mail_message_recipients')
-          .select('message_id,recipient_badge,kind')
-          .in('message_id', msgIds)
-        recipientsRows = rrows || []
-      }
 
       if (meErr)
         return jsonApiError(res, 500, 'Failed to load messages', {
           supabase: meErr,
           context: 'nexus-mail messages',
         })
+
+      let list = msgsRaw || []
+      let hasMore = false
+      if (!after) {
+        hasMore = list.length > NMAIL_PAGE_SIZE
+        list = list.slice(0, NMAIL_PAGE_SIZE).reverse()   // oldest → newest on screen
+      }
+
+      const formatted = await formatMessagesForViewer(supabase, list, thr, me)
+
+      if (after || before) {
+        return res.status(200).json({ messages: formatted, has_more: hasMore })
+      }
 
       const profiles = profilesRes?.data || []
       const nameMap = Object.fromEntries(profiles.map((x) => [x.badge, x.name]))
@@ -970,49 +1085,6 @@ export default async function handler(req, res) {
         peerName = nameMap[peerBadge] || peerBadge
       }
 
-      /** @type { Record<string, { recipient_badge: string, kind: string }[]> } */
-      const recByMsg = {}
-      if (msgIds.length) {
-        for (const r of recipientsRows) {
-          if (!recByMsg[r.message_id]) recByMsg[r.message_id] = []
-          recByMsg[r.message_id].push({ recipient_badge: r.recipient_badge, kind: r.kind })
-        }
-      }
-
-      const formatted = await Promise.all(
-        mlistEarly.map(async (m) => {
-          const baseList = attachmentListFromDbRow(m)
-          const attachments = await hydrateAttachmentsOutbound(supabase, baseList)
-          const imgFromAtt = attachments
-            .filter(
-              (x) => x.download_url && String(x.mime || '').toLowerCase().startsWith('image/'),
-            )
-            .map((x) => x.download_url)
-
-          /** @type {string[]} */
-          let image_urls = [...imgFromAtt]
-          for (const u of normalizeStoredAttachmentUrls(m)) {
-            const su = sanitizeImageUrl(u)
-            if (su && !image_urls.includes(su)) image_urls.push(su)
-            if (image_urls.length >= NMAIL_MAX_ATTACHMENT_FILES) break
-          }
-
-          image_urls = image_urls.slice(0, NMAIL_MAX_ATTACHMENT_FILES)
-
-          const base = {
-            ...m,
-            attachments,
-            image_urls,
-            image_url: image_urls[0] || null,
-          }
-
-          let recs = recByMsg[m.id] || syntheticRecipientsLegacy(thr, m)
-          const isSender = badgesEquivalent(m.sender_badge, me)
-          recs = filterRecipientsForViewer(recs, me, m.sender_badge, isSender)
-          return { ...base, recipients: recs }
-        }),
-      )
-
       return res.status(200).json({
         thread: {
           ...thr,
@@ -1022,6 +1094,7 @@ export default async function handler(req, res) {
           participants,
         },
         messages: formatted,
+        has_more: hasMore,
       })
     }
 
@@ -1043,13 +1116,16 @@ export default async function handler(req, res) {
       let unreadCounts = {}
 
       if (ids.length) {
-        const [{ data: rpcRows, error: rpcErr }, membRes] = await Promise.all([
-          supabase.rpc('nx_mail_inbox_agg', {
-            p_viewer: me,
-            p_thread_ids: ids,
-          }),
+        // v2 shortcut (docs/sql/nexus-mail-performance.sql) → older shortcut → slow fallback
+        const [v2Res, membRes] = await Promise.all([
+          supabase.rpc('nx_mail_inbox_agg_v2', { p_viewer: me, p_thread_ids: ids }),
           supabase.from('nx_mail_thread_members').select('thread_id,member_badge').in('thread_id', ids),
         ])
+        let rpcRows = v2Res.data
+        let rpcErr = v2Res.error
+        if (rpcErr || !Array.isArray(rpcRows)) {
+          ;({ data: rpcRows, error: rpcErr } = await supabase.rpc('nx_mail_inbox_agg', { p_viewer: me, p_thread_ids: ids }))
+        }
 
         if (membRes.error)
           return jsonApiError(res, 500, 'Failed to load thread members for inbox', {
@@ -1195,8 +1271,15 @@ export default async function handler(req, res) {
 
     if (req.method === 'POST') {
       const body = typeof req.body === 'object' && req.body ? req.body : {}
-      const rawBody = typeof body.body === 'string' ? body.body.trim() : ''
+      const bodyIn = typeof body.body === 'string' ? body.body : ''
+      if (bodyIn.length > NMAIL_MAX_BODY_CHARS * 2)
+        return res.status(400).json({ error: `Message is too long (max ${NMAIL_MAX_BODY_CHARS.toLocaleString('en-US')} characters).` })
+      const rawBody = sanitizeMailBodyServer(bodyIn)
+      if (rawBody.length > NMAIL_MAX_BODY_CHARS)
+        return res.status(400).json({ error: `Message is too long (max ${NMAIL_MAX_BODY_CHARS.toLocaleString('en-US')} characters).` })
       const subject = typeof body.subject === 'string' ? body.subject.trim() : ''
+      if (subject.length > NMAIL_MAX_SUBJECT_CHARS)
+        return res.status(400).json({ error: `Subject is too long (max ${NMAIL_MAX_SUBJECT_CHARS} characters).` })
 
       /** @type {NxMailStoredAttachment[]} */
       const attachmentRecords = collectPostedAttachmentRecords(me, body)
@@ -1282,8 +1365,21 @@ export default async function handler(req, res) {
           ),
         )
 
+        // Deactivated accounts cannot receive mail
+        {
+          const off = await inactiveBadges(supabase, [...toResolved, ...ccResolved, ...bccResolved])
+          if (off.length && hasExplicit)
+            return res.status(400).json({ error: `Deactivated account: ${off.join(', ')}` })
+          if (off.length) {
+            const isOff = (b) => off.some((x) => badgesEquivalent(x, b))
+            toResolved = toResolved.filter((b) => !isOff(b))
+            ccResolved = ccResolved.filter((b) => !isOff(b))
+            bccResolved = bccResolved.filter((b) => !isOff(b))
+          }
+        }
+
         if (toResolved.length + ccResolved.length + bccResolved.length < 1)
-          return res.status(400).json({ error: 'At least one recipient required' })
+          return res.status(400).json({ error: 'At least one recipient required (other participants may be deactivated)' })
 
         const allInvolved = dedupeBadges([me, ...toResolved, ...ccResolved, ...bccResolved])
         const memErr = await upsertThreadMembers(supabase, threadIdIn, allInvolved)
@@ -1299,12 +1395,12 @@ export default async function handler(req, res) {
           .insert({
             thread_id: threadIdIn,
             sender_badge: me,
-            body: rawBody.slice(0, 16000),
+            body: rawBody.slice(0, NMAIL_MAX_BODY_CHARS),
             image_url: legImgUrl || null,
             image_urls: legImgUrls || [],
             attachments: attachJson,
           })
-          .select('id')
+          .select('id,sender_badge,body,image_url,image_urls,attachments,created_at')
           .single()
 
         if (insMsgErr || !insMsgRow)
@@ -1331,7 +1427,12 @@ export default async function handler(req, res) {
         }
 
         await supabase.from('nx_mail_threads').update({ updated_at: nowIso }).eq('id', threadIdIn)
-        return res.status(201).json({ ok: true, thread_id: threadIdIn })
+        // Send the new message back so the page shows it instantly (no full reload)
+        let messageOut = null
+        try {
+          ;[messageOut] = await formatMessagesForViewer(supabase, [insMsgRow], exist, me)
+        } catch (_) { /* page falls back to a refresh */ }
+        return res.status(201).json({ ok: true, thread_id: threadIdIn, message: messageOut })
       }
 
       /** ---------- New thread ---------- */
@@ -1369,6 +1470,10 @@ export default async function handler(req, res) {
       if (toResolved.length + ccResolved.length + bccResolved.length < 1) {
         return res.status(400).json({ error: 'At least one recipient (To, Cc, or Bcc) required' })
       }
+      {
+        const off = await inactiveBadges(supabase, [...toResolved, ...ccResolved, ...bccResolved])
+        if (off.length) return res.status(400).json({ error: `Deactivated account: ${off.join(', ')}` })
+      }
 
       const sub = subject.slice(0, 200) || '(No subject)'
 
@@ -1405,7 +1510,7 @@ export default async function handler(req, res) {
         .insert({
           thread_id: newTid,
           sender_badge: me,
-          body: rawBody.slice(0, 16000),
+          body: rawBody.slice(0, NMAIL_MAX_BODY_CHARS),
           image_url: legImgUrl || null,
           image_urls: legImgUrls || [],
           attachments: attachJson,

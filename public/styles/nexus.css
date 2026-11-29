@@ -1437,3 +1437,7 @@ button.gmail-compose-att-remove:disabled,button.nx-mail-reply-att-remove:disable
 .nx-mail-row-sub{display:block;color:rgba(201,168,76,.82);margin-bottom:2px;font-size:11px!important;}
 .nx-mail-row-sn{display:block;}
 .nx-mail-row-time{display:block;text-align:right;font-size:9px!important;margin-top:5px;color:rgba(255,255,255,.18);}
+
+/* NMAIL — "Load older messages" (30 at a time) */
+.nx-mail-load-older-wrap{display:flex;justify-content:center;padding:6px 0 14px;}
+.nx-mail-load-older{font-size:11px;}

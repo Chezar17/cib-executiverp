@@ -43,8 +43,9 @@
     }
   }
 
-  async function fetchJson(method, url, body) {
-    const opt = { method, headers: hdr() }
+  async function fetchJson(method, url, body, signal) {
+    const opt = { method, headers: hdr(), cache: 'no-store' }
+    if (signal) opt.signal = signal
     if (body !== undefined && body !== null) opt.body = JSON.stringify(body)
     const r = await fetch(url, opt)
     const ct = (r.headers.get('content-type') || '').toLowerCase()
@@ -232,7 +233,10 @@
 
   /** Whitelist subset of HTML from compose body for thread bubbles. */
   function sanitizeMailBodyHtml(html) {
-    var wrap = document.createElement('div')
+    // SECURITY: parse in an inert document (DOMParser). Setting innerHTML on a
+    // normal element would load <img onerror=…> and run its code before cleaning.
+    var doc = new DOMParser().parseFromString('<!doctype html><body><div id="nxw"></div></body>', 'text/html')
+    var wrap = doc.getElementById('nxw')
     wrap.innerHTML = html || ''
     var allowed = ['BR', 'P', 'DIV', 'SPAN', 'B', 'I', 'U', 'STRONG', 'EM', 'UL', 'OL', 'LI', 'BLOCKQUOTE']
     function cleanse(node) {
@@ -462,6 +466,15 @@
   let nxMailReplyBusy = false
   let nxMailOpenThreadBusy = false
   let nxMailInboxBusy = false
+  /** Opening a conversation: newer clicks cancel older loads */
+  let nxOpenSeq = 0
+  let nxOpenAbort = null
+  let nxThreadPollBusy = false
+  let nxLoadOlderBusy = false
+  let nxLastTick = 0
+  /** Recipient search: ignore answers that arrive after a newer search */
+  let nxDirSeq = 0
+  const NX_POLL_MS = 30000
 
   function el(id) {
     return document.getElementById(id)
@@ -648,8 +661,10 @@
       return
     }
     var qLookup = parseRecipientBadge(q) || q
+    var mySeq = ++nxDirSeq
     fetchJson('GET', '/api/nexus-mail?directory=1&q=' + encodeURIComponent(qLookup))
       .then(function (data) {
+        if (mySeq !== nxDirSeq) return   // a newer search already answered
         dirCache = data.directory || []
         sug.innerHTML = dirCache
           .slice(0, 24)
@@ -1130,10 +1145,14 @@
     }
   }
 
+  let nxInboxInflight = false
   async function loadInbox(opt) {
     opt = opt || {}
     var refreshBtn = opt.refreshBtn
     var listBusy = opt.listBusy
+    // Background refreshes never stack up on top of each other
+    if (!refreshBtn && !listBusy && nxInboxInflight) return
+    nxInboxInflight = true
     if (refreshBtn && nxMailInboxBusy) return
     if (refreshBtn) nxMailInboxBusy = true
     if (refreshBtn) nxMailButtonBusy(refreshBtn, true, { text: '…' })
@@ -1147,8 +1166,10 @@
       renderThreadRows()
       updateUnreadBell()
     } catch (e) {
-      nxMailToast('NMAIL: ' + (e?.message || e), 'error')
+      if (refreshBtn || listBusy) nxMailToast('NMAIL: ' + (e?.message || e), 'error')
+      else if (typeof console !== 'undefined') console.warn('[NMAIL] background refresh failed:', e?.message || e)
     } finally {
+      nxInboxInflight = false
       if (listBusy) {
         var tl1 = el('nxMailThreadList')
         if (tl1) tl1.classList.remove('is-nx-mail-loading')
@@ -1216,7 +1237,7 @@
           escapeHtml(String(t.last_snippet || '').slice(0, 90)) ||
           '&nbsp;' /* keep row height stable */
         return (
-          `<button type="button" data-tid="${escapeHtml(t.id)}" class="nx-mail-thread-row nx-gmail-thread-row ${un ? 'is-unread' : ''}">
+          `<button type="button" data-tid="${escapeHtml(t.id)}" class="nx-mail-thread-row nx-gmail-thread-row ${un ? 'is-unread' : ''} ${openThread && openThread.meta && openThread.meta.id === t.id ? 'is-selected' : ''}">
             <span class="nx-gmail-list-star" aria-hidden="true">☆</span>
             <span class="nx-gmail-row-pad" aria-hidden="true"></span>
             <div class="nx-gmail-thread-row-inner">
@@ -1257,9 +1278,12 @@
        </div>`
   }
 
-  function renderMessages(meta, msgs, meBadge) {
+  function renderMessages(meta, msgs, meBadge, opts) {
+    opts = opts || {}
     const host = el('nxMailMsgs')
     if (!host) return
+    const scroller = nxMailConvScrollEl()
+    const prevFromBottom = scroller ? scroller.scrollHeight - scroller.scrollTop : 0
     if (!msgs || !msgs.length) {
       host.innerHTML =
         `<div class="nx-mail-msg-cells nx-msg-cells"><div class="nx-mail-msg-email nx-mail-msg-system nx-gmail-reading-empty">${escapeHtml('No messages yet.')}</div></div>`
@@ -1420,6 +1444,9 @@
     host.innerHTML =
       '<div class="nx-msgs-conv-shell" role="presentation">' +
       '<div class="nx-mail-msg-cells nx-msg-cells nx-msg-cells--conv nx-msg-cells--gmail-open">' +
+      (openThread && openThread.hasMore
+        ? '<div class="nx-mail-load-older-wrap"><button type="button" class="nx-gmail-pill-btn nx-mail-load-older" id="nxMailLoadOlder">↑ Load older messages</button></div>'
+        : '') +
       msgs
         .map(function (m, idx) {
           var foldOlder = msgs.length >= 2 && idx < lastIx
@@ -1487,19 +1514,112 @@
       '</div>' +
       '</div></div>'
     host.classList.add('nx-mail-msgs-has-shell')
-    nxMailScrollConvToEnd()
+    var lo = el('nxMailLoadOlder')
+    if (lo) lo.onclick = loadOlderMessages
+    if (opts.scroll === 'preserve' && scroller) {
+      // keep the same message in view after adding older ones on top
+      scroller.scrollTop = scroller.scrollHeight - prevFromBottom
+    } else if (opts.scroll === 'if-near-bottom' && scroller) {
+      if (prevFromBottom - scroller.clientHeight < 160) nxMailScrollConvToEnd()
+    } else {
+      nxMailScrollConvToEnd()
+    }
+  }
+
+  function rerenderOpenThread(scroll) {
+    if (!openThread) return
+    renderMessages(
+      openThread.meta,
+      openThread.msgs,
+      String(openThread.meta.viewer_badge || '').trim() || myBadgeFromStorage(),
+      { scroll: scroll },
+    )
+  }
+
+  /** "Load older messages" — 30 at a time */
+  async function loadOlderMessages() {
+    if (!openThread || !openThread.msgs.length || nxLoadOlderBusy) return
+    var btn = el('nxMailLoadOlder')
+    nxLoadOlderBusy = true
+    nxMailButtonBusy(btn, true, { text: 'Loading…' })
+    var tid = openThread.meta.id
+    try {
+      var oldest = openThread.msgs[0].created_at
+      var data = await fetchJson('GET', '/api/nexus-mail?thread=' + encodeURIComponent(tid) + '&before=' + encodeURIComponent(oldest))
+      if (!openThread || openThread.meta.id !== tid) return
+      var have = new Set(openThread.msgs.map(function (m) { return m.id }))
+      var older = (data.messages || []).filter(function (m) { return !have.has(m.id) })
+      openThread.msgs = older.concat(openThread.msgs)
+      openThread.hasMore = !!data.has_more
+      rerenderOpenThread('preserve')
+    } catch (e) {
+      nxMailToast((e && e.message) || String(e), 'error')
+      nxMailButtonBusy(btn, false)
+    } finally {
+      nxLoadOlderBusy = false
+    }
+  }
+
+  /** Live refresh of the open conversation: fetch only messages newer than the last one */
+  async function pollOpenThread() {
+    if (!openThread || !openThread.meta || !openThread.meta.id || nxThreadPollBusy || nxMailOpenThreadBusy) return
+    var tid = openThread.meta.id
+    var last = openThread.msgs.length ? openThread.msgs[openThread.msgs.length - 1].created_at : ''
+    if (!last) return
+    nxThreadPollBusy = true
+    try {
+      var data = await fetchJson('GET', '/api/nexus-mail?thread=' + encodeURIComponent(tid) + '&after=' + encodeURIComponent(last))
+      if (!openThread || openThread.meta.id !== tid) return
+      var have = new Set(openThread.msgs.map(function (m) { return m.id }))
+      var fresh = (data.messages || []).filter(function (m) { return !have.has(m.id) })
+      if (!fresh.length) return
+      openThread.msgs = openThread.msgs.concat(fresh)
+      rerenderOpenThread('if-near-bottom')
+      var vb = String(openThread.meta.viewer_badge || '').trim() || myBadgeFromStorage()
+      if (fresh.some(function (m) { return !badgesEquivalent(m.sender_badge, vb) })) {
+        fetchJson('PATCH', '/api/nexus-mail', { thread_id: tid }).then(function () { markThreadUnreadClearedLocally(tid) }).catch(function () {})
+      }
+    } catch (_) {
+      /* quiet — next tick tries again */
+    } finally {
+      nxThreadPollBusy = false
+    }
+  }
+
+  /** Update one conversation's line in the list without reloading the inbox */
+  function bumpThreadRowLocally(threadId, msg) {
+    var id = String(threadId || '')
+    var found = false
+    var plain = nxMailSnippetPlain(msg && msg.body, 90)
+    var attN = msg ? nxMailRenderableAttachments(msg).length : 0
+    var snippet = plain.trim() ? plain : attN > 1 ? '[' + attN + ' attachments]' : attN === 1 ? '[Attachment]' : ''
+    var ts = (msg && msg.created_at) || new Date().toISOString()
+    threads = threads.map(function (t) {
+      if (t.id !== id) return t
+      found = true
+      return Object.assign({}, t, { last_snippet: snippet, last_message_at: ts, updated_at: ts, last_sender: msg && msg.sender_badge })
+    })
+    if (found) renderThreadRows()
+    return found
   }
 
   async function openThreadFn(id) {
     if (!id) return
-    if (nxMailOpenThreadBusy) return
+    // A newer click wins: cancel the conversation that is still loading
+    if (nxOpenAbort) { try { nxOpenAbort.abort() } catch (_) {} }
+    var mySeq = ++nxOpenSeq
+    nxOpenAbort = typeof AbortController !== 'undefined' ? new AbortController() : null
     nxMailOpenThreadBusy = true
     nxMailSetMailPaneLoading(true)
+    document.querySelectorAll('.nx-mail-thread-row').forEach(function (btn) {
+      btn.classList.toggle('is-selected', btn.getAttribute('data-tid') === id)
+    })
     try {
-      const data = await fetchJson('GET', '/api/nexus-mail?thread=' + encodeURIComponent(id))
+      const data = await fetchJson('GET', '/api/nexus-mail?thread=' + encodeURIComponent(id), undefined, nxOpenAbort && nxOpenAbort.signal)
+      if (mySeq !== nxOpenSeq) return
       /** @type {any} */
       const meta = data.thread || {}
-      openThread = { meta, msgs: data.messages || [] }
+      openThread = { meta, msgs: data.messages || [], hasMore: !!data.has_more }
       renderHeader(openThread.meta)
       renderMessages(
         openThread.meta,
@@ -1542,10 +1662,13 @@
       })
       nxMailScrollConvToEnd()
     } catch (e) {
-      nxMailToast((e && e.message) || String(e), 'error')
+      if (e && e.name === 'AbortError') return
+      if (mySeq === nxOpenSeq) nxMailToast((e && e.message) || String(e), 'error')
     } finally {
-      nxMailSetMailPaneLoading(false)
-      nxMailOpenThreadBusy = false
+      if (mySeq === nxOpenSeq) {
+        nxMailSetMailPaneLoading(false)
+        nxMailOpenThreadBusy = false
+      }
     }
   }
 
@@ -1566,16 +1689,24 @@
     nxMailReplyBusy = true
     nxMailButtonBusy(replyBtn, true, { text: 'Sending…' })
     try {
-      await fetchJson('POST', '/api/nexus-mail', {
-        thread_id: openThread.meta.id,
+      var tid = openThread.meta.id
+      var sent = await fetchJson('POST', '/api/nexus-mail', {
+        thread_id: tid,
         body,
         attachments: attaches,
       })
       el('nxMailReplyBody').value = ''
       nxMailDrainBucketAttachments(nxReplyAttachments)
       renderNxReplyAttachments()
-      await openThreadFn(openThread.meta.id)
-      await loadInbox()
+      if (sent && sent.message && openThread && openThread.meta.id === tid) {
+        // Show it right away — no need to reload the whole conversation and inbox
+        if (!openThread.msgs.some(function (m) { return m.id === sent.message.id })) openThread.msgs.push(sent.message)
+        rerenderOpenThread('bottom')
+        if (!bumpThreadRowLocally(tid, sent.message)) loadInbox().catch(function () {})
+      } else {
+        await pollOpenThread()
+        loadInbox().catch(function () {})
+      }
     } catch (e) {
       nxMailToast(e.message || String(e), 'error')
     } finally {
@@ -1849,16 +1980,29 @@
     }
   }
 
+  function nxMailTick() {
+    if (document.visibilityState === 'hidden') return
+    nxLastTick = Date.now()
+    if (!nxMailInboxBusy) loadInbox().catch(function () {})
+    var ov = el('nxMailOverlay')
+    if (ov && !ov.classList.contains('is-hidden')) pollOpenThread()
+  }
+
   const NxMail = {
     init: function () {
       if (window._nxMailInit) return
       window._nxMailInit = true
       loadInbox().then(updateUnreadBell)
-      if (!unreadTimer)
-        unreadTimer = setInterval(function () {
-          if (el('nxMailOverlay') && !el('nxMailOverlay').classList.contains('is-hidden')) return
-          loadInbox().catch(() => {})
-        }, 45000)
+      nxLastTick = Date.now()
+      // Every 30 s while this browser tab is visible; paused when hidden.
+      // With the mail window open, the open conversation also gets new messages.
+      if (!unreadTimer) unreadTimer = setInterval(nxMailTick, NX_POLL_MS)
+      if (!window._nxMailVisBound) {
+        window._nxMailVisBound = true
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible' && Date.now() - nxLastTick > 10000) nxMailTick()
+        })
+      }
 
       var sb = el('nxMailSendReplyBtn')
       if (sb && !sb._nxBound) {
