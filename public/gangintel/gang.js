@@ -3,9 +3,12 @@
 //  Merges:
 //   - Authentication + Supabase CRUD engine (from gang1.js)
 //   - Interactive territory map / pin placement (from gang.js)
-//  Storage: Supabase table "gangs" (+ "gang_audit_log" for audit trail)
-//  Classification: top_secret/secret = full CRUD | confidential = read only
-//                  unclassified/none = kicked back to Nexus
+//  Storage: Supabase table "gangs" (+ "gang_audit_log" for audit trail),
+//           reached ONLY through the server: /api/informants?type=gang
+//           (api/_lib/gang-routes.js). No database key lives in this file.
+//  Access:  CIB member, or Secret / Top Secret → can open the page
+//           Secret / Top Secret                 → add / edit / delete
+//           (checked on the server; the page only hides buttons)
 //
 //  NOTE ON SCHEMA: the on-page form (gang.html) collects these
 //  fields — make sure the "gangs" table in Supabase has matching
@@ -18,8 +21,8 @@
 //    created_at, created_by, updated_at, updated_by
 // ══════════════════════════════════════════════════════════════
 
-const SUPABASE_URL = 'https://nyxnoexxueoutpambduy.supabase.co';
-const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im55eG5vZXh4dWVvdXRwYW1iZHV5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY5MzM5MjUsImV4cCI6MjA5MjUwOTkyNX0.iogR0A0vLpZ-DUBFXT-3JP-EL_ggxWbmidhKqYv5KBw';
+const GANG_API = '/api/informants?type=gang';
+const MAX_LOGO_BYTES = 2 * 1024 * 1024; // keep uploads under the server's size limit
 
 const THREAT_ORDER = { critical: 0, high: 1, medium: 2, low: 3 };
 
@@ -128,32 +131,25 @@ function createTagInput(chipsEl, inputEl) {
   };
 }
 
-// ── Supabase REST calls ──────────────────────────────────────
-async function sbFetch(table, opts = {}) {
-  const { method = 'GET', body, filter } = opts;
-  let url = `${SUPABASE_URL}/rest/v1/${table}`;
-  if (filter) url += `?${filter}`;
-  else if (method === 'GET') url += '?order=org_seq.asc';
-  const headers = {
-    'apikey': SUPABASE_KEY,
-    'Authorization': `Bearer ${SUPABASE_KEY}`,
-    'Content-Type': 'application/json',
-    'Prefer': method === 'POST' ? 'return=representation' : method === 'PATCH' ? 'return=representation' : ''
-  };
-  const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
-  if (!res.ok) { const e = await res.json().catch(() => ({ message: res.statusText })); throw new Error(e.message || res.statusText); }
-  if (res.status === 204) return null;
-  return res.json();
+// ── Server calls (login token, no database key) ───────────────
+async function gangApi(method, { body, id } = {}) {
+  const token = sessionStorage.getItem('cib_token') || '';
+  let url = GANG_API;
+  if (id !== undefined && id !== null) url += '&id=' + encodeURIComponent(id);
+  const headers = { 'x-session-token': token };
+  if (body) headers['Content-Type'] = 'application/json';
+  const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    toast('Session expired — please log in again', 'error');
+    setTimeout(() => { if (window.PortalAuth) PortalAuth.logout(SELF_HREF); }, 1200);
+  }
+  if (!res.ok) throw new Error(data.error || res.statusText || 'Request failed');
+  return data;
 }
 
-async function auditLog(action, gangName, gangOrgId) {
-  const badge = sessionStorage.getItem('cib_badge') || 'unknown';
-  try {
-    await sbFetch('gang_audit_log', {
-      method: 'POST',
-      body: { action, gang_name: gangName, org_id: gangOrgId, performed_by: badge, performed_at: new Date().toISOString() }
-    });
-  } catch (e) { console.warn('Audit log failed:', e.message); }
+function warnStripped(stripped) {
+  (stripped || []).forEach(col => toast(`"${col}" column missing in database — saved without it`, 'error'));
 }
 
 // ── Auto-generate next org_seq ───────────────────────────────
@@ -549,8 +545,8 @@ async function loadGangs() {
   loadingEl.style.display = 'flex';
   cardsEl.style.display = 'none';
   try {
-    const data = await sbFetch('gangs');
-    GANGS = data || [];
+    const result = await gangApi('GET');
+    GANGS = result.data || [];
     loadingEl.style.display = 'none';
     cardsEl.style.display = '';
     renderGangs(GANGS);
@@ -599,6 +595,11 @@ gfLogoTabUrl.addEventListener('click', () => setLogoMode('url'));
 gfImgInput.addEventListener('change', () => {
   const file = gfImgInput.files[0];
   if (!file) return;
+  if (file.size > MAX_LOGO_BYTES) {
+    toast('Logo is too large — use an image under 2 MB, or paste an image link', 'error');
+    gfImgInput.value = '';
+    return;
+  }
   const reader = new FileReader();
   reader.onload = e => {
     _imgBase64 = e.target.result;
@@ -775,29 +776,6 @@ function closeGangModal() {
   document.getElementById('gang-modal').classList.remove('open');
 }
 
-// Some Supabase tables may be missing newer columns (e.g. accent_color) if
-// the schema hasn't been migrated yet. Rather than hard-failing, strip the
-// offending column and retry once so the rest of the record still saves.
-async function sbFetchResilient(table, opts) {
-  let body = opts.body;
-  for (let attempt = 0; attempt < 4; attempt++) {
-    try {
-      return await sbFetch(table, { ...opts, body });
-    } catch (e) {
-      const m = /could not find the '(\w+)' column/i.exec(e.message || '');
-      if (m && body && Object.prototype.hasOwnProperty.call(body, m[1])) {
-        console.warn(`Column "${m[1]}" missing on "${table}" — add it in Supabase. Retrying without it.`);
-        toast(`"${m[1]}" column missing in database — saved without it`, 'error');
-        const { [m[1]]: _omit, ...rest } = body;
-        body = rest;
-        continue;
-      }
-      throw e;
-    }
-  }
-  throw new Error('Save failed after removing unrecognized columns');
-}
-
 // ── Save (Create / Update) ───────────────────────────────────
 async function saveGang() {
   const name = document.getElementById('gf-name').value.trim();
@@ -815,8 +793,6 @@ async function saveGang() {
 
   const editId = document.getElementById('gf-edit-id').value;
   const isEdit = !!editId;
-  const badge  = sessionStorage.getItem('cib_badge') || 'unknown';
-  const orgSeq = isEdit ? (GANGS.find(g => g.id == editId)?.org_seq) : getNextOrgSeq();
 
   const pinXVal = document.getElementById('gf-pin-x').value;
   const pinYVal = document.getElementById('gf-pin-y').value;
@@ -838,25 +814,20 @@ async function saveGang() {
     logo_url:       logoUrl,
     pin_x:          pinXVal !== '' ? parseFloat(pinXVal) : null,
     pin_y:          pinYVal !== '' ? parseFloat(pinYVal) : null,
-    updated_at:     new Date().toISOString(),
-    updated_by:     badge,
   };
+  // updated_at / updated_by / created_* / org_seq are set by the server.
 
   try {
     if (isEdit) {
-      const updated = await sbFetchResilient('gangs', { method: 'PATCH', body: payload, filter: `id=eq.${editId}` });
+      const updated = await gangApi('PUT', { body: payload, id: editId });
       const idx = GANGS.findIndex(g => g.id == editId);
-      if (idx > -1) GANGS[idx] = Array.isArray(updated) ? updated[0] : { ...GANGS[idx], ...payload };
-      await auditLog('EDIT', name, 'GRD-ORG-' + String(orgSeq).padStart(3, '0'));
+      if (idx > -1) GANGS[idx] = updated.data || { ...GANGS[idx], ...payload };
+      warnStripped(updated.stripped);
       toast('Gang updated — ' + name, 'edit');
     } else {
-      payload.org_seq    = orgSeq;
-      payload.created_at = new Date().toISOString();
-      payload.created_by = badge;
-      const created = await sbFetchResilient('gangs', { method: 'POST', body: payload });
-      const newGang = Array.isArray(created) ? created[0] : { ...payload, id: Date.now() };
-      GANGS.push(newGang);
-      await auditLog('CREATE', name, 'GRD-ORG-' + String(orgSeq).padStart(3, '0'));
+      const created = await gangApi('POST', { body: payload });
+      if (created.data) GANGS.push(created.data);
+      warnStripped(created.stripped);
       toast('Gang registered — ' + name, 'success');
     }
     renderGangs(GANGS);
@@ -895,8 +866,7 @@ async function confirmGangDelete() {
 
   const g = GANGS.find(x => x.id == _pendingDelId);
   try {
-    await sbFetch('gangs', { method: 'DELETE', filter: `id=eq.${_pendingDelId}` });
-    await auditLog('DELETE', g?.name || 'unknown', g ? 'GRD-ORG-' + String(g.org_seq || 0).padStart(3, '0') : '—');
+    await gangApi('DELETE', { id: _pendingDelId });
     GANGS = GANGS.filter(x => x.id != _pendingDelId);
     renderGangs(GANGS);
     closeDelModal();
@@ -990,14 +960,10 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
 // Shared "page is authenticated, go" logic — runs after a normal
 // already-logged-in load AND after a successful in-page password unlock.
 function initGangPage() {
-  USER_CLASS = (sessionStorage.getItem('cib_classification') || '').toLowerCase().trim();
-
-  if (USER_CLASS === 'unclassified' || USER_CLASS === '') {
-    toast('Access denied — insufficient clearance', 'error');
-    setTimeout(() => window.location.href = 'https://centralinvestigationbureau.vercel.app/nexus', 1200);
-    return;
-  }
-
+  // Who may open this page is decided by PortalAuth (requireAccess: 'portal')
+  // using the server's answer. Here we only decide whether to show edit buttons;
+  // the server refuses writes from anyone below Secret anyway.
+  USER_CLASS = (sessionStorage.getItem('cib_classification') || '').toLowerCase().trim().replace(/[\s-]+/g, '_');
   CAN_CRUD = (USER_CLASS === 'top_secret' || USER_CLASS === 'secret');
   if (CAN_CRUD) document.body.classList.add('can-crud');
 
@@ -1012,6 +978,7 @@ const PORTAL_AUTH_CFG = {
   loginHref: SELF_HREF, // failed verify / idle timeout → reload this page → in-page login form
   badgeEls: ['badgeDisplay'],
   clockEl:  'liveClock',
+  requireAccess: 'portal', // CIB member, or Secret / Top Secret
   onReady:  initGangPage
 };
 

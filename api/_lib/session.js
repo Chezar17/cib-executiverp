@@ -1,5 +1,6 @@
 import { getSupabase } from './supabase.js'
 import { SESSION_MINS, SESSION_EXTEND_WHEN_LEFT_MINS } from './config.js'
+import { ACCESS_DENIED_MSG, BUDGET_DENIED_MSG, accessFor } from './access.js'
 
 /**
  * Sliding session: while the user is active, push `expires_at` back to
@@ -54,7 +55,10 @@ export async function getSessionFromToken(token) {
     badge: session.badge,
     name: user?.name || null,
     classification: user?.classification || null,
+    cib: user?.CIB === true,
+    isGiu: user?.is_giu === true,
     superAdmin: user?.super_admin === true,
+    access: accessFor(user || {}),
     expiresAt: expiresAt.getTime(),
   }
 }
@@ -63,6 +67,31 @@ export async function requireSession(req, res) {
   const session = await getSessionFromToken(getSessionToken(req))
   if (!session) {
     res.status(401).json({ error: 'Unauthorized' })
+    return null
+  }
+  return session
+}
+
+/**
+ * Logged in AND allowed into the portal sections
+ * (CIB member, or Secret / Top Secret). See api/_lib/access.js.
+ */
+export async function requirePortalSession(req, res) {
+  const session = await requireSession(req, res)
+  if (!session) return null
+  if (!session.access.portal) {
+    res.status(403).json({ error: ACCESS_DENIED_MSG, code: 'NO_PORTAL_ACCESS' })
+    return null
+  }
+  return session
+}
+
+/** Logged in AND Secret / Top Secret (Budget Ledger). */
+export async function requireBudgetSession(req, res) {
+  const session = await requireSession(req, res)
+  if (!session) return null
+  if (!session.access.budget) {
+    res.status(403).json({ error: BUDGET_DENIED_MSG, code: 'NO_BUDGET_ACCESS' })
     return null
   }
   return session

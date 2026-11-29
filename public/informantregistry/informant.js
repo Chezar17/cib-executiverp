@@ -1,5 +1,6 @@
 // ── AUTH + CLOCK + IDLE TIMEOUT ───────────────────────────────
   PortalAuth.init({
+    requireAccess: 'portal',  // server decides (api/_lib/access.js)
     badgeEls: ['badgeDisplay'],
     clockEl:  'liveClock',
     onReady:  loadInformants,
@@ -178,6 +179,9 @@
   let RECORDS = [];
 
   async function loadInformants() {
+    // Add / edit / delete is for Secret and Top Secret only (the server enforces it too)
+    const cls = (sessionStorage.getItem('cib_classification') || '').toLowerCase().trim().replace(/[\s-]+/g, '_');
+    if (cls !== 'top_secret' && cls !== 'secret') document.body.classList.add('inf-readonly');
     try {
       const result = await apiCall('GET');
       RECORDS = result.data || [];

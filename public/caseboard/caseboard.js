@@ -44,6 +44,7 @@
 
   // ── Boot ─────────────────────────────────────────────────
   PortalAuth.init({
+    requireAccess: 'portal',  // server decides (api/_lib/access.js)
     loginHref: '/Page_Login.html',
     badgeEls: ['badgeDisplay'],
     clockEl: 'liveClock',
@@ -507,7 +508,7 @@
     renderMeta()
     renderFeed()
     $('mCreateBar').hidden = mode !== 'create'
-    const canDelete = mode === 'edit' && (c.created_by === me.badge || me.classification === 'top_secret')
+    const canDelete = mode === 'edit' && (c.created_by === me.badge || me.classification === 'top_secret' || me.classification === 'secret')
     $('mDelete').hidden = !canDelete
     $('mCommentForm').classList.toggle('disabled', mode !== 'edit')
   }

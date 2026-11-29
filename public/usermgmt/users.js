@@ -681,6 +681,7 @@
   bindEvents()
 
   PortalAuth.init({
+    requireAccess: 'superAdmin',  // server decides (api/_lib/access.js)
     badgeEls: [],
     nameEls: ['badgeDisplay'],
     clockEl: 'liveClock',

@@ -20,7 +20,8 @@
 //          (docs/sql/case-board.sql + docs/sql/case-board-notifications.sql)
 // ============================================================
 import { allowMethods } from './http.js'
-import { requireSession } from './session.js'
+import { requirePortalSession } from './session.js'
+import { isHighClearance } from './access.js'
 import { getSupabaseService } from './supabase.js'
 import { jsonApiError } from './api-error.js'
 
@@ -233,7 +234,8 @@ export async function handleCaseBoard(req, res) {
     if (!allowMethods(req, res, ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'])) return
     if (req.method === 'OPTIONS') { res.status(204).end(); return }
 
-    const session = await requireSession(req, res)
+    // CIB member, or Secret / Top Secret (api/_lib/access.js)
+    const session = await requirePortalSession(req, res)
     if (!session) return
 
     const sb = getSupabaseService()
@@ -519,7 +521,7 @@ export async function handleCaseBoard(req, res) {
       const { data: old } = await sb
         .from('cb_cases').select('id,created_by').eq('id', id).eq('is_deleted', false).maybeSingle()
       if (!old) return res.status(404).json({ error: 'Case not found' })
-      if (old.created_by !== session.badge && session.classification !== 'top_secret') {
+      if (old.created_by !== session.badge && !isHighClearance(session.classification)) {
         return res.status(403).json({ error: 'Only the detective who created this case or Top Secret clearance can delete it' })
       }
       const { error } = await sb

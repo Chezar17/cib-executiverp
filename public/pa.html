@@ -1101,6 +1101,7 @@ let _photoBase64 = null
 let _canWrite    = false
 
 PortalAuth.init({
+  requireAccess: 'portal',  // server decides (api/_lib/access.js)
   loginHref:   '/Page_Login.html',
   nameEls:     [],
   badgeEls:    [],

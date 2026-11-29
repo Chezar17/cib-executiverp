@@ -17,6 +17,12 @@
  *   classificationEls, clearanceEls
  *   (clearanceEls and classificationEls both receive formatted UPPER label)
  *   clockEl, idleMs, gateDelay, onReady
+ *   requireAccess — optional: 'portal' | 'budget' | 'superAdmin' | 'giuWeekly'.
+ *     Uses the server's answer from /api/verify-token (access rules live in
+ *     api/_lib/access.js). Without that access the page shows ACCESS DENIED
+ *     and returns to NEXUS. The server refuses the data anyway — this is
+ *     only so the person sees a clear message.
+ *   onReady(badge, session, verify) — verify = full /api/verify-token answer
  */
 ;(function (global) {
   'use strict'
@@ -215,6 +221,35 @@
     reset()
   }
 
+  // ── Access denied screen ────────────────────────────────────
+
+  var DENIED_TEXT = {
+    portal: 'This section is for CIB members or Secret / Top Secret clearance.',
+    budget: 'Budget Ledger requires Secret or Top Secret clearance.',
+    superAdmin: 'This page is only for super admins.',
+    giuWeekly: 'This section is only for GIU members.'
+  }
+
+  function showAccessDenied (kind) {
+    var gate = document.getElementById('access-gate')
+    if (!gate) {
+      gate = document.createElement('div')
+      gate.id = 'access-gate'
+      document.body.appendChild(gate)
+    }
+    gate.classList.remove('hidden')
+    // Inline styles so this works on every page, even ones without portal-shell.css
+    gate.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0A0F1E;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;font-family:"Roboto Mono",monospace;'
+    gate.innerHTML =
+      '<div style="width:64px;height:64px;border:2px solid #C0392B;border-radius:50%;display:flex;align-items:center;justify-content:center;"><img src="/images/cib-logo.png" alt="CIB" style="width:48px;height:48px;object-fit:contain;" onerror="this.style.display=\'none\'"/></div>' +
+      '<div style="color:#C0392B;font-size:14px;letter-spacing:5px;text-transform:uppercase;">Access Denied</div>' +
+      '<div style="color:#8A95AA;font-size:11px;letter-spacing:1px;max-width:360px;text-align:center;line-height:1.7;"></div>' +
+      '<a href="/nexus.html" style="margin-top:8px;font-family:Oswald,sans-serif;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#C9A84C;border:1px solid rgba(201,168,76,.4);padding:7px 16px;text-decoration:none;">\u2039 Back to Nexus</a>'
+    gate.children[2].textContent = (DENIED_TEXT[kind] || 'You do not have access to this page.') + ' Returning you to NEXUS\u2026'
+    document.body.classList.add('page-visible')
+    setTimeout(function () { window.location.assign('/nexus.html') }, 3500)
+  }
+
   // ── Auth Gate ───────────────────────────────────────────────
 
   async function verifyAndInit (cfg) {
@@ -235,8 +270,16 @@
       })
 
       if (!res.ok) { redirectToLogin(href, true); return }
-      try { const vj = await res.clone().json(); if (vj && vj.expiresAt) storeExpiry(vj.expiresAt) } catch (_) {}
+      let vj = null
+      try { vj = await res.clone().json(); if (vj && vj.expiresAt) storeExpiry(vj.expiresAt) } catch (_) {}
       _lastPing = Date.now()
+      PortalAuth.lastVerify = vj
+
+      // Page needs a specific access (decided by the server) — fail closed
+      if (cfg.requireAccess) {
+        const ok = !!(vj && vj.access && vj.access[cfg.requireAccess] === true)
+        if (!ok) { showAccessDenied(cfg.requireAccess); return }
+      }
 
       const gate = document.getElementById('access-gate')
       if (gate) gate.classList.add('hidden')
@@ -249,7 +292,7 @@
       startIdleTimer(cfg.idleMs, href)
 
       const s = readSessionFromStorage()
-      if (typeof cfg.onReady === 'function') cfg.onReady(s.badge, s)
+      if (typeof cfg.onReady === 'function') cfg.onReady(s.badge, s, vj)
     } catch (_) {
       redirectToLogin(href, true)
     }
@@ -308,6 +351,8 @@
     getSession: readSessionFromStorage,
     formatClassificationTitle: formatClassificationTitle,
     formatClassificationUpper: formatClassificationUpper,
+    showAccessDenied: showAccessDenied,
+    lastVerify: null,
     /**
      * Manually re-apply session fields to the DOM (same keys as init).
      */

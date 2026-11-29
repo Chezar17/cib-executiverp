@@ -59,7 +59,7 @@
 // ============================================================
 
 import { allowMethods } from './_lib/http.js'
-import { requireSession } from './_lib/session.js'
+import { requirePortalSession, requireSession } from './_lib/session.js'
 import { getSupabase } from './_lib/supabase.js'
 
 const PHOTO_BUCKET     = 'hvc-photos'
@@ -143,7 +143,8 @@ function computeDiff(oldRecord, newRecord) {
 // ══════════════════════════════════════════════════════════════
 export default async function handler(req, res) {
 
-  const session = await requireSession(req, res)
+  // CIB member, or Secret / Top Secret (api/_lib/access.js)
+  const session = await requirePortalSession(req, res)
   if (!session) return
 
   const supabase = getSupabase()

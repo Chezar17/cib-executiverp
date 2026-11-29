@@ -9,6 +9,7 @@
 //  DELETE /api/informants?id=xxx       → delete informant
 //
 //  GET    /api/informants?type=directive          → fetch all directives
+//  GET/POST/PUT/DELETE /api/informants?type=gang → Gang Intel (api/_lib/gang-routes.js)
 //  POST   /api/informants?type=directive          → create directive  [top_secret only]
 //  PUT    /api/informants?type=directive           → update directive  [top_secret only]
 //  DELETE /api/informants?type=directive&id=xxx   → delete directive  [top_secret only]
@@ -51,7 +52,9 @@
 // ============================================================
 
 import { allowMethods } from './_lib/http.js'
-import { requireSession } from './_lib/session.js'
+import { requirePortalSession } from './_lib/session.js'
+import { isHighClearance } from './_lib/access.js'
+import { handleGang } from './_lib/gang-routes.js'
 import { getSupabase } from './_lib/supabase.js'
 
 // ── Classification check helpers ─────────────────────────────
@@ -79,7 +82,8 @@ async function getUserCallsign(supabase, badge) {
 // ── Main handler ─────────────────────────────────────────────
 export default async function handler(req, res) {
 
-  const session = await requireSession(req, res)
+  // CIB member, or Secret / Top Secret (api/_lib/access.js)
+  const session = await requirePortalSession(req, res)
   if (!session) return
 
   const supabase = getSupabase()
@@ -90,6 +94,9 @@ export default async function handler(req, res) {
     const isDirective = req.query.type === 'directive'
     const isMember    = req.query.type === 'member'
     const isWarmap    = req.query.type === 'warmap'
+
+    // Gang Intel (was talking to the database directly — now goes through here)
+    if (req.query.type === 'gang') return handleGang(req, res, supabase, session)
 
     if (isDirective) return handleDirective(req, res, supabase, session)
     if (isMember)    return handleMember(req, res, supabase, session)
@@ -128,6 +135,11 @@ export default async function handler(req, res) {
         .order('created_at', { ascending: true })
       if (error) throw error
       return res.status(200).json({ success: true, data })
+    }
+
+    // ── Add / edit / delete informants: Secret or Top Secret only ──
+    if (req.method !== 'GET' && !isHighClearance(session.classification)) {
+      return res.status(403).json({ error: 'Only SECRET or TOP SECRET personnel can add, edit or delete informants.' })
     }
 
     // ── POST: Create new informant ──────────────────────────

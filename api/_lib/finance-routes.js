@@ -1,12 +1,11 @@
 // Merged from api/finance-*.js — imported only by api/finance.js (one serverless function)
 
-import { CLEARANCE_LEVELS } from './config.js'
 import { allowMethods } from './http.js'
-import { requireSession } from './session.js'
+import { requireBudgetSession } from './session.js'
 import { getSupabase } from './supabase.js'
 
 export async function handleFinanceBalance(req, res) {
-  const session = await requireSession(req, res)
+  const session = await requireBudgetSession(req, res)  // Secret / Top Secret only
   if (!session) return
   const supabase = getSupabase()
   try {
@@ -70,11 +69,8 @@ export async function handleFinanceBalance(req, res) {
 }
 
 export async function handleFinanceCards(req, res) {
-  const session = await requireSession(req, res)
+  const session = await requireBudgetSession(req, res)  // Secret / Top Secret only
   if (!session) return
-  if (!CLEARANCE_LEVELS.includes(session.classification)) {
-    return res.status(403).json({ error: 'Insufficient clearance' })
-  }
   const supabase = getSupabase()
   try {
     if (!allowMethods(req, res, ['GET', 'POST', 'DELETE'])) return
@@ -170,11 +166,8 @@ export async function handleFinanceCards(req, res) {
 }
 
 export async function handleFinanceExpenses(req, res) {
-  const session = await requireSession(req, res)
+  const session = await requireBudgetSession(req, res)  // Secret / Top Secret only
   if (!session) return
-  if (!CLEARANCE_LEVELS.includes(session.classification)) {
-    return res.status(403).json({ error: 'Insufficient clearance' })
-  }
   const supabase = getSupabase()
   try {
     if (!allowMethods(req, res, ['GET', 'POST', 'PATCH', 'DELETE'])) return
@@ -311,11 +304,8 @@ export async function handleFinanceExpenses(req, res) {
 }
 
 export async function handleFinanceIncome(req, res) {
-  const session = await requireSession(req, res)
+  const session = await requireBudgetSession(req, res)  // Secret / Top Secret only
   if (!session) return
-  if (!CLEARANCE_LEVELS.includes(session.classification)) {
-    return res.status(403).json({ error: 'Insufficient clearance' })
-  }
   const supabase = getSupabase()
   try {
     if (!allowMethods(req, res, ['GET', 'POST', 'DELETE'])) return

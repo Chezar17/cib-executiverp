@@ -9,6 +9,7 @@
 
   // ── Bootstrap ───────────────────────────────────────────
   PortalAuth.init({
+    requireAccess: 'portal',  // server decides (api/_lib/access.js)
     loginHref:        '/Page_Login.html',
     badgeEls:  ['badgeDisplay'],
     clockEl:   'liveClock',

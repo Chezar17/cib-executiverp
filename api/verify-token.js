@@ -17,6 +17,7 @@ import {
 } from './_lib/http.js'
 import { getSupabase } from './_lib/supabase.js'
 import { touchSession } from './_lib/session.js'
+import { accessFor, linksFor } from './_lib/access.js'
 
 export default async function handler(req, res) {
 
@@ -84,6 +85,11 @@ export default async function handler(req, res) {
       callsign:       user?.callsign        || null,
       classification: user?.classification  || null,
       super_admin:    user?.super_admin === true,
+      cib:            user?.CIB === true,
+      // What this user may open (rules in api/_lib/access.js)
+      access:         accessFor(user || {}),
+      // Google document links — only the ones this user is allowed to see
+      links:          linksFor(accessFor(user || {})),
       expiresAt:      expiresAt.getTime(),
     })
 

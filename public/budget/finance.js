@@ -1227,6 +1227,7 @@ function showToast(msg, type) {
 
 // ── AUTH + CLOCK + IDLE TIMEOUT ───────────────────────────────
 PortalAuth.init({
+  requireAccess: 'budget',  // server decides (api/_lib/access.js)
   badgeEls: ['badgeDisplay', 'sidebarBadge'],
   clockEl:  'liveClock',
   onReady:  function(badge) {

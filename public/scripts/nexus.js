@@ -1,80 +1,84 @@
-// ── Weekly Report (CIB / GIU Google Docs) ───────────────────
-  const NX_WEEKLY_REPORT = {
-    preview: {
-      cib:
-        'https://docs.google.com/document/d/1Sk945flgQ_o7mYFslHGRhmUAhNb1KuL-oEq4SRdbUXY/preview',
-      giu:
-        'https://docs.google.com/document/d/1eL6YB93JeQJRVq2nnorEJESB288WGPNkrREjkaz8iD4/preview',
-    },
-    edit: {
-      cib:
-        'https://docs.google.com/document/d/1Sk945flgQ_o7mYFslHGRhmUAhNb1KuL-oEq4SRdbUXY/edit?tab=t.a5pl6qt90u7p',
-      giu:
-        'https://docs.google.com/document/d/1eL6YB93JeQJRVq2nnorEJESB288WGPNkrREjkaz8iD4/edit?tab=t.5xzq1rmkdlev',
-    },
+// ── Access (decided by the server: api/_lib/access.js) ──────
+  // Google document links are NOT written in this file any more — the server
+  // only sends the links this user is allowed to open (verify-token → links).
+  let NX_ACCESS = { portal: false, budget: false, giuWeekly: false, superAdmin: false }
+  let NX_LINKS = {}
+
+  /** Panels that need access. Anything not listed is open to everyone. */
+  const PANEL_ACCESS = {
+    directory: 'portal', 'weekly-report': 'weekly', weapons: 'portal', gang: 'portal',
+    informant: 'portal', reports: 'portal', announcements: 'portal',
   }
 
-  /** Matches verify-token classification e.g. top_secret, TOP SECRET, ts */
-  function nxIsTopSecretClassification(raw) {
-    const x = String(raw || '')
-      .toLowerCase()
-      .trim()
-      .replace(/[\s-]+/g, '_')
-    return x === 'top_secret' || x === 'ts' || x === 'topsecret'
+  function nxCanOpen(kind) {
+    if (!kind) return true
+    if (kind === 'weekly') return NX_ACCESS.portal || NX_ACCESS.giuWeekly
+    return NX_ACCESS[kind] === true
   }
 
-  /** GIU weekly doc requires is_giu && top_secret (server verify-token fields). */
-  function nxWeeklyReportGiuGateOk() {
-    return sessionStorage.getItem('cib_weekly_giu_allowed') === '1'
-  }
-
-  async function nxWeeklyReportInitGiulGate() {
-    document.body.classList.remove('nx-weekly-report-giu-ok')
-    document.body.classList.remove('nx-superadmin-ok')
-    sessionStorage.setItem('cib_weekly_giu_allowed', '0')
-    const token = sessionStorage.getItem('cib_token')
-    if (!token) return
-    try {
-      const res = await fetch('/api/verify-token', {
-        method: 'GET',
-        headers: { 'x-session-token': token },
-      })
-      if (!res.ok) return
-      const data = await res.json()
-      // Super admin → show the User Management link (the page itself checks again on the server)
-      document.body.classList.toggle('nx-superadmin-ok', !!data.success && data.super_admin === true)
-
-      const allowed =
-        !!data.success && !!data.is_giu && nxIsTopSecretClassification(data.classification)
-      sessionStorage.setItem('cib_weekly_giu_allowed', allowed ? '1' : '0')
-      if (allowed) document.body.classList.add('nx-weekly-report-giu-ok')
-
-      /** If iframe was pointed at GIU doc but clearance failed, revert to CIB. */
-      if (!allowed && data.success) {
-        const frame = document.getElementById('nxWeeklyReportFrame')
-        if (frame && /1eL6YB93JeQJRVq2nnorEJESB288WGPNkrREjkaz8iD4/.test(frame.src || ''))
-          showWeeklyReport('cib')
-      }
-    } catch (_) {
-      sessionStorage.setItem('cib_weekly_giu_allowed', '0')
+  /** Apply the server's answer: show/hide sections and remember allowed links. */
+  function nxApplyAccess(verify) {
+    const a = (verify && verify.access) || {}
+    NX_ACCESS = {
+      portal: a.portal === true, budget: a.budget === true,
+      giuWeekly: a.giuWeekly === true, superAdmin: a.superAdmin === true,
     }
+    NX_LINKS = (verify && verify.links) || {}
+    const b = document.body.classList
+    b.toggle('nx-access-portal', NX_ACCESS.portal)
+    b.toggle('nx-access-budget', NX_ACCESS.budget)
+    b.toggle('nx-access-giu', NX_ACCESS.giuWeekly && !!NX_LINKS.weekly_giu)
+    b.toggle('nx-weekly-report-giu-ok', NX_ACCESS.giuWeekly && !!NX_LINKS.weekly_giu)
+    b.toggle('nx-superadmin-ok', NX_ACCESS.superAdmin)
+    sessionStorage.setItem('cib_weekly_giu_allowed', NX_ACCESS.giuWeekly ? '1' : '0')
+
+    // "Open in new tab" buttons for directory / weapons
+    document.querySelectorAll('[data-doc-open]').forEach(function (a2) {
+      const l = NX_LINKS[a2.getAttribute('data-doc-open')]
+      a2.href = l ? l.open : '#'
+    })
+
+    // Count only the modules this user can actually see
+    const n = [...document.querySelectorAll('#panel-dashboard .dash-mod')].filter(el => el.getClientRects().length > 0).length
+    const lbl = document.getElementById('dashModuleCount')
+    if (lbl) lbl.textContent = n + ' modules · Select to navigate'
+  }
+
+  /** Load an embedded Google document only when its panel is opened. */
+  function nxLoadDocFrames(panel) {
+    document.querySelectorAll('#panel-' + panel + ' iframe[data-doc]').forEach(function (f) {
+      const l = NX_LINKS[f.getAttribute('data-doc')]
+      if (l && (!f.src || f.src === 'about:blank')) f.src = l.preview
+    })
+  }
+
+  function nxDenied() {
+    showToast('Access denied — this section is for CIB members or Secret / Top Secret clearance.', 'error')
+  }
+
+  // ── Weekly Report (CIB / GIU Google Docs) ───────────────────
+  function nxWeeklyReportGiuGateOk() {
+    return NX_ACCESS.giuWeekly && !!NX_LINKS.weekly_giu
   }
 
   function showWeeklyReport(kind, navEl) {
-    const k = kind === 'giu' ? 'giu' : 'cib'
+    let k = kind === 'giu' ? 'giu' : 'cib'
+    if (k === 'cib' && !NX_ACCESS.portal) {
+      if (nxWeeklyReportGiuGateOk()) k = 'giu'
+      else { nxDenied(); return }
+    }
     if (k === 'giu' && !nxWeeklyReportGiuGateOk()) {
-      showToast(
-        'Laporan mingguan GIU hanya untuk anggota GIU dengan klasifikasi Top Secret.',
-        'error',
-      )
+      showToast('Laporan mingguan GIU hanya untuk anggota GIU.', 'error')
       return
     }
+    const link = NX_LINKS[k === 'giu' ? 'weekly_giu' : 'weekly_cib']
+    if (!link) { nxDenied(); return }
     if (!navEl) navEl = document.querySelector('.nx-nav-item--sub[data-weekly-nav="' + k + '"]')
     showPanel('weekly-report', navEl || null)
     const frame = document.getElementById('nxWeeklyReportFrame')
     const openA = document.getElementById('nxWeeklyReportOpenTab')
-    if (frame) frame.src = NX_WEEKLY_REPORT.preview[k]
-    if (openA) openA.href = NX_WEEKLY_REPORT.edit[k]
+    if (frame) frame.src = link.preview
+    if (openA) openA.href = link.open
     document.querySelectorAll('.nx-weekly-report-tab').forEach(function (b) {
       const active = b.getAttribute('data-weekly') === k
       b.classList.toggle('is-active', active)
@@ -104,6 +108,8 @@
   };
 
   function showPanel(name, navEl) {
+    if (!nxCanOpen(PANEL_ACCESS[name])) { nxDenied(); return }
+    nxLoadDocFrames(name)
     document.querySelectorAll('.nx-panel').forEach(p => p.classList.remove('panel-active'));
     document.getElementById('panel-' + name).classList.add('panel-active');
     document.querySelectorAll('.nx-nav-item').forEach(n => n.classList.remove('active'));
@@ -137,7 +143,9 @@
     classificationEls: ['dashSessionClearance', 'dashStripClassification'],
     clearanceTitleEls: ['dashClearanceAdjective'],
     clockEl:   'liveClock',
-    onReady: function (badge, session) {
+    onReady: function (badge, session, verify) {
+      // Show only the sections this user may open (server decides)
+      nxApplyAccess(verify)
       const side = document.getElementById('sidebarSessionLabel')
       if (side && session) {
         var u = PortalAuth.formatClassificationUpper(session.classification)
@@ -149,7 +157,6 @@
         if (window.ObSystem) ObSystem.init(session)
       }, 800)
       if (window.NxMail) NxMail.init()
-      nxWeeklyReportInitGiulGate()
     }
   });
 

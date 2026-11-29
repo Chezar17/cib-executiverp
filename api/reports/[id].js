@@ -5,7 +5,7 @@
 //  DELETE /api/reports/[id] → soft-delete (is_deleted)
 // ============================================================
 import { allowMethods }   from '../_lib/http.js'
-import { requireSession } from '../_lib/session.js'
+import { requirePortalSession } from '../_lib/session.js'
 import { getSupabase }    from '../_lib/supabase.js'
 import { insertSubItems } from '../reports.js'
 import { jsonApiError } from '../_lib/api-error.js'
@@ -19,7 +19,7 @@ function actorFrom(req, session) {
 export default async function handler(req, res) {
   try {
     if (!allowMethods(req, res, ['GET', 'PUT', 'DELETE', 'OPTIONS'])) return
-    const session = await requireSession(req, res)
+    const session = await requirePortalSession(req, res)
     if (!session) return
 
     const supabase = getSupabase()

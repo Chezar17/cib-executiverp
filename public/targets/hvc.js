@@ -5,6 +5,7 @@
 
   // ── Auth + clock + idle timeout (via shared portal-auth.js) ──
   PortalAuth.init({
+    requireAccess: 'portal',  // server decides (api/_lib/access.js)
     badgeEls: ['badgeDisplay'],
     clockEl:  'liveClock',
     onReady:  loadHVC,

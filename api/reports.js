@@ -7,7 +7,7 @@
 //  *    /api/reports?board=…             → Detective Case Board (api/_lib/case-board.js)
 // ============================================================
 import { allowMethods } from './_lib/http.js'
-import { requireSession } from './_lib/session.js'
+import { requirePortalSession } from './_lib/session.js'
 import { getSupabase } from './_lib/supabase.js'
 import { getNextCaseNumber } from './_lib/ir-case-number.js'
 import { jsonApiError } from './_lib/api-error.js'
@@ -43,7 +43,7 @@ export default async function handler(req, res) {
       return
     }
 
-    const session = await requireSession(req, res)
+    const session = await requirePortalSession(req, res)
     if (!session) return
 
     const supabase = getSupabase()

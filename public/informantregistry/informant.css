@@ -286,3 +286,6 @@
     .gang-row,.gang-row-header{grid-template-columns:3px 1fr 1fr;}
     .gang-territory-col,.gang-strength-col,.gang-handler-col{display:none;}
   }
+/* Read-only view (below Secret): hide add / edit / delete — the server refuses them anyway */
+body.inf-readonly .inf-add-btn,
+body.inf-readonly .inf-card-actions{display:none!important;}
