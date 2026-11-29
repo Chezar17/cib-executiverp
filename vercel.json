@@ -7,6 +7,9 @@
     "api/report-pdf.js": {
       "memory": 1024,
       "maxDuration": 60
+    },
+    "api/onboarding.js": {
+      "maxDuration": 30
     }
   },
 

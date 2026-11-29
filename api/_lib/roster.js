@@ -10,8 +10,11 @@
 //  Any logged-in user, any classification.
 //
 //  HOW IT STAYS UP TO DATE
-//  The whole sheet is downloaded as one Excel file and read here, so every
-//  change made in the sheet shows up on the page automatically. Columns are
+//  Each tab is downloaded as a small CSV text file (fast, no images) and read
+//  here, so every change made in the sheet shows up on the page automatically.
+//  The tab id numbers (gid) are looked up from the sheet itself; if that ever
+//  fails, the ids in TAB_GIDS below are used, and as a last resort the whole
+//  sheet is downloaded as one Excel file. Columns are
 //  found by their TITLES ("Badge No.", "Name", "Callsign"…), not by position,
 //  so moving a column is fine. Renaming a column title or a sheet tab is not:
 //  that part is skipped and a warning is shown on the page instead.
@@ -23,10 +26,22 @@ const SHEET_ID = '1uZY3xwo-Zs0RLhsatpqfmkOFvaU3jWUclFrJegrPFpg'
 const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`
 const EXPORT_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=xlsx`
 
+const HTMLVIEW_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/htmlview`
+const csvUrl = (gid) => `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${gid}`
+
+/**
+ * Optional backup: tab name → gid (the number after "gid=" in the address bar
+ * when that tab is open). Only used if the automatic lookup fails.
+ * Example: 'LSPD_Roster': '123456789',
+ */
+const TAB_GIDS = {}
+
 const CACHE_MS = 5 * 60 * 1000
 const MIN_FRESH_MS = 60 * 1000
-const FETCH_TIMEOUT_MS = 15000
-const MAX_BYTES = 15 * 1024 * 1024
+const GID_CACHE_MS = 60 * 60 * 1000
+const FETCH_TIMEOUT_MS = 12000
+const MAX_BYTES = 80 * 1024 * 1024   // Excel fallback only (images make it big)
+const MAX_CSV_BYTES = 3 * 1024 * 1024
 
 /** Main department rosters (sheet tab → department). */
 const DEPARTMENT_SHEETS = [
@@ -490,26 +505,115 @@ export function buildRoster(sheets) {
 
 let cache = null        // { data, at }
 let inflight = null
+let gidCache = null     // { map, at }
 
-async function downloadWorkbook() {
+async function fetchWithTimeout(url, ms = FETCH_TIMEOUT_MS) {
   const ctrl = new AbortController()
-  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS)
+  const timer = setTimeout(() => ctrl.abort(), ms)
   try {
-    const r = await fetch(EXPORT_URL, { redirect: 'follow', signal: ctrl.signal })
-    if (!r.ok) throw new Error(`Google Sheets answered ${r.status}. Is the sheet still shared as "anyone with the link"?`)
-    const type = r.headers.get('content-type') || ''
-    if (type.includes('text/html')) throw new Error('Google Sheets asked for a login. Share the sheet as "anyone with the link can view".')
-    const buf = Buffer.from(await r.arrayBuffer())
-    if (buf.length > MAX_BYTES) throw new Error('Sheet file is too large')
-    return buf
+    return await fetch(url, { redirect: 'follow', signal: ctrl.signal })
+  } catch (err) {
+    if (err.name === 'AbortError') throw new Error('Google Sheets took too long to answer')
+    throw err
   } finally {
     clearTimeout(timer)
   }
 }
 
+/** Simple CSV reader (handles quotes, commas and line breaks inside quotes). */
+export function parseCsv(text) {
+  const rows = []
+  let row = [], field = '', q = false
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (q) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++ } else q = false
+      } else field += ch
+    } else if (ch === '"') q = true
+    else if (ch === ',') { row.push(field); field = '' }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++
+      row.push(field); rows.push(row); row = []; field = ''
+    } else field += ch
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row) }
+  return rows.map((r) => r.map(clean))
+}
+
+/** Find each tab's gid from the sheet's public web view. */
+export function gidsFromHtml(html) {
+  const map = {}
+  const add = (name, gid) => { name = xmlDecode(String(name)).trim(); if (name && /^\d+$/.test(gid) && !(name in map)) map[name] = gid }
+  // <li id="sheet-button-123"><a ...>Tab name</a></li>
+  for (const m of html.matchAll(/id="sheet-button-(\d+)"[^>]*>\s*<a[^>]*>([\s\S]*?)<\/a>/g)) add(m[2].replace(/<[^>]+>/g, ''), m[1])
+  // items.push({name: "Tab name", ..., gid: "123"})
+  for (const m of html.matchAll(/name:\s*"((?:[^"\\]|\\.)*)"[^}]*?gid:\s*"(\d+)"/g)) add(m[1].replace(/\\(.)/g, '$1'), m[2])
+  for (const m of html.matchAll(/"name"\s*:\s*"((?:[^"\\]|\\.)*)"[^}]*?"gid"\s*:\s*"?(\d+)/g)) add(m[1].replace(/\\(.)/g, '$1'), m[2])
+  return map
+}
+
+async function lookupGids() {
+  if (gidCache && Date.now() - gidCache.at < GID_CACHE_MS) return gidCache.map
+  let map = {}
+  try {
+    const r = await fetchWithTimeout(HTMLVIEW_URL)
+    if (r.ok) map = gidsFromHtml(await r.text())
+  } catch (err) {
+    console.warn('Roster gid lookup failed:', err.message)
+  }
+  map = { ...TAB_GIDS, ...map }
+  if (Object.keys(map).length) gidCache = { map, at: Date.now() }
+  return map
+}
+
+const NEEDED_TABS = [OVERVIEW_SHEET, INACTIVE_SHEET, ...DEPARTMENT_SHEETS.map((d) => d.sheet), ...UNIT_SHEETS.map((u) => u.sheet)]
+
+/** Download every needed tab as CSV, in parallel. → { [sheetName]: rows } */
+async function downloadTabsAsCsv() {
+  const gids = await lookupGids()
+  const found = NEEDED_TABS.filter((t) => gids[t])
+  // Need at least the three department rosters to go this way
+  if (!DEPARTMENT_SHEETS.every((d) => gids[d.sheet])) return null
+
+  const sheets = {}
+  await Promise.all(found.map(async (tab) => {
+    const r = await fetchWithTimeout(csvUrl(gids[tab]))
+    if (!r.ok) throw new Error(`Google Sheets answered ${r.status} for tab "${tab}". Is the sheet still shared as "anyone with the link"?`)
+    if ((r.headers.get('content-type') || '').includes('text/html')) throw new Error('Google Sheets asked for a login. Share the sheet as "anyone with the link can view".')
+    const text = await r.text()
+    if (text.length > MAX_CSV_BYTES) throw new Error(`Tab "${tab}" is too large`)
+    sheets[tab] = parseCsv(text)
+  }))
+  return sheets
+}
+
+/** Last resort: the whole sheet as one Excel file. */
+async function downloadWorkbook() {
+  const r = await fetchWithTimeout(EXPORT_URL, 25000)
+  if (!r.ok) throw new Error(`Google Sheets answered ${r.status}. Is the sheet still shared as "anyone with the link"?`)
+  const type = r.headers.get('content-type') || ''
+  if (type.includes('text/html')) throw new Error('Google Sheets asked for a login. Share the sheet as "anyone with the link can view".')
+  const len = Number(r.headers.get('content-length') || 0)
+  if (len > MAX_BYTES) throw new Error('Sheet file is too large')
+  const buf = Buffer.from(await r.arrayBuffer())
+  if (buf.length > MAX_BYTES) throw new Error('Sheet file is too large')
+  return buf
+}
+
 async function loadRoster() {
-  const buf = await downloadWorkbook()
-  const roster = buildRoster(parseXlsx(buf))
+  let sheets = null
+  let method = 'csv'
+  try {
+    sheets = await downloadTabsAsCsv()
+  } catch (err) {
+    console.warn('Roster CSV download failed, trying Excel file:', err.message)
+  }
+  if (!sheets) {
+    method = 'xlsx'
+    sheets = parseXlsx(await downloadWorkbook())
+  }
+  const roster = buildRoster(sheets)
   return {
     source: {
       office: 'Office of Administration',
@@ -517,6 +621,7 @@ async function loadRoster() {
       url: SHEET_URL,
     },
     syncedAt: new Date().toISOString(),
+    method,
     ...roster,
   }
 }
