@@ -202,7 +202,15 @@ async function createUser(supabase, actor, body, res) {
 
   const { data, error } = await supabase.from('users').insert([row]).select(PUBLIC_COLS).single()
   if (error) {
-    if (error.code === '23505') return res.status(409).json({ error: 'A user with this badge already exists.' })
+    if (error.code === '23505') {
+      const why = `${error.message || ''} ${error.details || ''}`.toLowerCase()
+      if (why.includes('badge')) return res.status(409).json({ error: 'A user with this badge already exists.' })
+      // Usually the id counter is behind the highest existing id (users added with fixed ids)
+      console.error('um-create duplicate key (not badge):', error)
+      return res.status(500).json({
+        error: 'Could not create the user: the database id counter is out of date. Run docs/sql/fix-user-id-counter.sql in Supabase, then try again.'
+      })
+    }
     console.error('um-create error:', error)
     return res.status(500).json({ error: 'Could not create the user.' })
   }
