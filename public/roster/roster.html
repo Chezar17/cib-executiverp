@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="robots" content="noindex, nofollow"/>
+<title>LEO Public Personnel Roster — CIB NEXUS</title>
+<link rel="icon" href="/images/cib-logo.png" type="image/png">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Roboto:wght@300;400;500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/shared/styles/tokens.css"/>
+<link rel="stylesheet" href="/shared/styles/base.css"/>
+<link rel="stylesheet" href="/shared/styles/portal-shell.css"/>
+<link rel="stylesheet" href="/roster/roster.css"/>
+</head>
+<body>
+
+<div id="access-gate">
+  <div class="gate-logo"><img src="/images/cib-logo.png" alt="CIB" onerror="this.style.display='none'"/></div>
+  <div class="gate-text">Verifying Clearance...</div>
+  <div class="gate-bar"><div class="gate-progress"></div></div>
+</div>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <img class="topbar-logo" src="/images/cib-logo.png" alt="CIB" onerror="this.style.display='none'"/>
+    <span class="topbar-brand">NEXUS</span>
+    <div class="topbar-divider"></div>
+    <span class="topbar-sub">CIB Internal Intelligence Portal</span>
+  </div>
+  <div class="topbar-right">
+    <a class="back-btn" href="/nexus.html">‹ Back to Nexus</a>
+    <span class="topbar-badge-display">Logged in as: <span id="badgeDisplay">—</span></span>
+    <span class="topbar-clock" id="liveClock">—</span>
+    <button class="logout-btn" type="button" id="logoutBtn">Logout</button>
+  </div>
+</div>
+
+<div class="class-banner rs-banner">
+  <div class="class-dots"><div class="class-dot"></div><div class="class-dot"></div><div class="class-dot"></div></div>
+  <div class="class-banner-text">PUBLIC ROSTER // ALL CLEARANCE LEVELS // SOURCE: OFFICE OF ADMINISTRATION</div>
+  <div class="class-dots"><div class="class-dot"></div><div class="class-dot"></div><div class="class-dot"></div></div>
+</div>
+
+<div class="rs-hero">
+  <div class="rs-hero-grid"></div>
+  <div class="rs-hero-inner">
+    <div class="rs-eyebrow">San Andreas Law Enforcement · LSPD · LSCS · SASP</div>
+    <div class="rs-title">LEO <span>PUBLIC PERSONNEL</span> ROSTER</div>
+    <div class="rs-line"></div>
+    <div class="rs-desc">Official personnel roster maintained by the<br/><b>Office of Administration</b></div>
+  </div>
+</div>
+
+<div class="rs-wrap">
+
+  <!-- Source / sync bar -->
+  <div class="rs-source">
+    <div class="rs-source-main">
+      <div class="rs-source-dot" id="rsSyncDot"></div>
+      <div>
+        <div class="rs-source-title">Data source: <b>Office of Administration</b> — <span id="rsSheetTitle">Public Roster | EXEPOLICE</span></div>
+        <div class="rs-source-sub" id="rsSyncText">Syncing with the roster sheet…</div>
+      </div>
+    </div>
+    <div class="rs-source-actions">
+      <a class="rs-btn rs-btn-ghost" id="rsOpenSheet" href="#" target="_blank" rel="noopener noreferrer">Open Source Sheet ↗</a>
+      <button class="rs-btn rs-btn-gold" type="button" id="rsRefresh">↻ Refresh</button>
+    </div>
+  </div>
+  <div class="rs-warn" id="rsWarn" hidden></div>
+
+  <!-- Loading / error -->
+  <div class="rs-state" id="rsState">
+    <div class="rs-spinner"></div>
+    <div class="rs-state-text">Loading roster from the Office of Administration…</div>
+  </div>
+
+  <div id="rsApp" hidden>
+
+    <!-- Overview -->
+    <div class="rs-overview">
+      <div class="rs-ov-cards" id="rsOvCards"></div>
+      <div class="rs-ov-side">
+        <div class="rs-ov-box">
+          <div class="rs-ov-box-title" id="rsTopTitle">Top Hours</div>
+          <ol class="rs-top" id="rsTop"></ol>
+        </div>
+      </div>
+    </div>
+
+    <!-- Department tabs -->
+    <div class="rs-tabs" id="rsTabs" role="tablist"></div>
+
+    <!-- Toolbar -->
+    <div class="rs-toolbar">
+      <div class="rs-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#8A95AA" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input id="rsSearch" type="text" placeholder="Search name, badge, callsign, rank, assignment…" autocomplete="off"/>
+        <button class="rs-search-clear" type="button" id="rsSearchClear" hidden>✕</button>
+      </div>
+      <select class="rs-select" id="fStatus" aria-label="Status">
+        <option value="">All status</option>
+        <option value="Active">Active</option>
+        <option value="OnLeave">On Leave</option>
+      </select>
+      <select class="rs-select" id="fGroup" aria-label="Position"><option value="">All positions</option></select>
+      <select class="rs-select" id="fDivision" aria-label="Office / Division"><option value="">All offices / divisions</option></select>
+      <select class="rs-select" id="fUnit" aria-label="Unit"><option value="">All units</option></select>
+      <button class="rs-btn rs-btn-ghost" type="button" id="rsReset">Reset</button>
+    </div>
+
+    <div class="rs-resultbar">
+      <span id="rsCount">—</span>
+      <label class="rs-check"><input type="checkbox" id="rsShowInactive"/> <span>Show inactive personnel</span></label>
+    </div>
+
+    <!-- Active roster -->
+    <div class="rs-table-wrap">
+      <table class="rs-table">
+        <thead>
+          <tr>
+            <th data-sort="badge" class="sortable">Badge</th>
+            <th data-sort="name" class="sortable">Name</th>
+            <th data-sort="rank" class="sortable">Rank</th>
+            <th data-sort="dept" class="sortable">Dept</th>
+            <th data-sort="division" class="sortable">Office / Division</th>
+            <th data-sort="assignment" class="sortable">Assignment</th>
+            <th data-sort="callsign" class="sortable">Callsign</th>
+            <th data-sort="status" class="sortable">Status</th>
+          </tr>
+        </thead>
+        <tbody id="rsRows"></tbody>
+      </table>
+      <div class="rs-empty" id="rsEmpty" hidden>No personnel match your search or filters.</div>
+    </div>
+
+    <!-- Inactive list (hidden by default) -->
+    <section id="rsInactiveSection" hidden>
+      <div class="rs-section-title">Inactive Personnel <span id="rsInactiveCount"></span></div>
+      <div class="rs-table-wrap">
+        <table class="rs-table rs-table-inactive">
+          <thead><tr><th>Name</th><th>Dept</th><th>Batch</th><th>Date</th><th>Status</th></tr></thead>
+          <tbody id="rsInactiveRows"></tbody>
+        </table>
+        <div class="rs-empty" id="rsInactiveEmpty" hidden>No inactive personnel match.</div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div class="rs-footer">
+  <div>DATA SOURCE: OFFICE OF ADMINISTRATION · PUBLIC ROSTER | EXEPOLICE · SYNCED AUTOMATICALLY</div>
+  <div>© 2026 CENTRAL INVESTIGATION BUREAU · NEXUS</div>
+</div>
+
+<!-- Person detail -->
+<div class="rs-modal" id="rsModal" aria-hidden="true">
+  <div class="rs-modal-box" role="dialog" aria-modal="true" aria-labelledby="rsDName">
+    <div class="rs-modal-header">
+      <div>
+        <div class="rs-d-eyebrow" id="rsDEyebrow">—</div>
+        <div class="rs-d-name" id="rsDName">—</div>
+      </div>
+      <button class="rs-modal-close" type="button" data-close>✕</button>
+    </div>
+    <div class="rs-modal-body" id="rsDBody"></div>
+    <div class="rs-modal-foot">Source: Office of Administration · Public Roster | EXEPOLICE</div>
+  </div>
+</div>
+
+<div id="rs-toast" class="toast-container"></div>
+
+<script src="/shared/scripts/portal-auth.js"></script>
+<script src="/roster/roster.js"></script>
+</body>
+</html>
