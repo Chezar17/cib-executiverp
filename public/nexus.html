@@ -74,7 +74,7 @@
         <div class="nx-nav-icon"><svg viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg></div>
         <span class="nx-nav-label">Dashboard</span>
       </div>
-      <a class="nx-nav-item nx-nav-casebrd nx-gate-portal" href="caseboard/caseboard.html" style="text-decoration:none;">
+      <a class="nx-nav-item nx-nav-casebrd" data-sec="caseboard" href="caseboard/caseboard.html" style="text-decoration:none;">
         <div class="nx-nav-icon"><svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:#C9A84C;"><path d="M3 3h5v18H3V3zm6.5 0h5v12h-5V3zM16 3h5v8h-5V3z"/></svg></div>
         <span class="nx-nav-label" style="color:#E8C97A;">Case Board</span>
         <span class="nx-nav-badge" id="cbNavCount" style="display:none;background:#C9A84C;color:#0a0f1e;border:1px solid #C9A84C;">0</span>
@@ -97,14 +97,14 @@
         <span class="nx-nav-label">LEO Personnel Roster</span>
         <span class="nx-nav-badge" style="background:rgba(39,174,96,0.1);color:#27AE60;border:1px solid rgba(39,174,96,0.35);">LIVE</span>
       </a>
-      <div class="nx-nav-item nx-gate-portal" onclick="showPanel('directory',this)">
+      <div class="nx-nav-item" data-sec="directory" onclick="showPanel('directory',this)">
         <div class="nx-nav-icon"><svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg></div>
         <span class="nx-nav-label">Main Directory</span>
         <span class="nx-nav-badge badge-ts">TS</span>
       </div>
-      <div class="nx-nav-submenu-block nx-gate-weekly">
+      <div class="nx-nav-submenu-block" data-sec="weekly">
         <div class="nx-nav-sublabel">Weekly Report</div>
-        <div class="nx-nav-item nx-nav-item--sub nx-gate-portal" data-weekly-nav="cib" onclick="showWeeklyReport('cib', this)">
+        <div class="nx-nav-item nx-nav-item--sub" data-sec="weekly_cib" data-weekly-nav="cib" onclick="showWeeklyReport('cib', this)">
           <div class="nx-nav-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z"/></svg></div>
           <span class="nx-nav-label">CIB</span>
         </div>
@@ -116,24 +116,24 @@
       </div>
     </div>
 
-    <div class="nx-nav-group nx-gate-portal">
+    <div class="nx-nav-group" data-sec-group>
       <div class="nx-nav-group-label">Intelligence</div>
-      <div class="nx-nav-item nav-red" onclick="showPanel('weapons',this)">
+      <div class="nx-nav-item nav-red" data-sec="weapons" onclick="showPanel('weapons',this)">
         <div class="nx-nav-icon"><svg viewBox="0 0 24 24"><path d="M17.5 12c-2.49 0-4.5 2.01-4.5 4.5S15.01 21 17.5 21 22 18.99 22 16.5 19.99 12 17.5 12zM19 17h-1.25V18.5h-1.5V17H15v-1h1.25V14.5h1.5V16H19v1z"/></svg></div>
         <span class="nx-nav-label">Weapons Tracker</span>
         <span class="nx-nav-badge badge-ts">TS</span>
       </div>
-      <div class="nx-nav-item nav-orange" onclick="showPanel('gang',this)">
+      <div class="nx-nav-item nav-orange" data-sec="gang" onclick="showPanel('gang',this)">
         <div class="nx-nav-icon"><svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg></div>
         <span class="nx-nav-label">Gang Intel</span>
         <span class="nx-nav-badge badge-ts">TS</span>
       </div>
-      <div class="nx-nav-item nav-red" onclick="showPanel('informant',this)">
+      <div class="nx-nav-item nav-red" data-sec="informant" onclick="showPanel('informant',this)">
         <div class="nx-nav-icon"><svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg></div>
         <span class="nx-nav-label">Informant Registry</span>
         <span class="nx-nav-badge badge-ts">TS</span>
       </div>
-      <a class="nx-nav-item nav-hvc" href="targets/hvc.html" style="text-decoration:none;">
+      <a class="nx-nav-item nav-hvc" data-sec="hvc" href="targets/hvc.html" style="text-decoration:none;">
         <div class="nx-nav-icon">
           <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm0-14c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm0 10c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
         </div>
@@ -142,23 +142,23 @@
       </a>
     </div>
 
-    <div class="nx-nav-group nx-gate-portal">
+    <div class="nx-nav-group" data-sec-group>
       <div class="nx-nav-group-label">Internal</div>
-      <a class="nx-nav-item nx-gate-budget" href="budget/finance.html" style="text-decoration:none;">
+      <a class="nx-nav-item" data-sec="budget" href="budget/finance.html" style="text-decoration:none;">
         <div class="nx-nav-icon">
           <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:#27AE60;"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1H6.3c.12 2.19 1.76 3.42 3.7 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>
         </div>
         <span class="nx-nav-label" style="color:#27AE60;">Budget Ledger</span>
         <span class="nx-nav-badge" style="background:rgba(39,174,96,0.1);color:#27AE60;border:1px solid rgba(39,174,96,0.3);">TS</span>
       </a>
-      <div class="nx-nav-item nav-blue" onclick="showPanel('announcements',this)">
+      <div class="nx-nav-item nav-blue" data-sec="announcements" onclick="showPanel('announcements',this)">
         <div class="nx-nav-icon">
           <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>
         </div>
         <span class="nx-nav-label">Public Announcements</span>
         <span class="nx-nav-badge" style="background:rgba(79,195,247,0.1);color:#4fc3f7;border:1px solid rgba(79,195,247,0.3);">PUBLIC</span>
       </div>
-      <div class="nx-nav-item nav-blue" onclick="showPanel('reports',this)">
+      <div class="nx-nav-item nav-blue" data-sec="reports" onclick="showPanel('reports',this)">
         <div class="nx-nav-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zm-5 4h8v2H8v-2zm0 4h5v2H8v-2z"/></svg></div>
         <span class="nx-nav-label">Investigation Reports</span>
         <span class="nx-nav-badge badge-ts">TS</span>
@@ -279,7 +279,7 @@
       <div class="dash-modules">
 
         <!-- CASE BOARD FEATURE (highlighted entry point) -->
-        <a class="cbf nx-gate-portal" id="cbFeature" href="caseboard/caseboard.html">
+        <a class="cbf" data-sec="caseboard" id="cbFeature" href="caseboard/caseboard.html">
           <div class="cbf-left">
             <div class="cbf-eyebrow"><span class="cbf-pulse"></span>Priority Module &middot; Detective Workflow</div>
             <div class="cbf-title">Detective Case Board</div>
@@ -351,7 +351,7 @@
               </div>
             </a>
 
-            <div class="dash-mod mod-red nx-gate-portal" onclick="showPanelByName('directory')">
+            <div class="dash-mod mod-red" data-sec="directory" onclick="showPanelByName('directory')">
               <div class="dash-mod-top">
                 <div class="dash-mod-icon">
                   <svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
@@ -366,7 +366,7 @@
               </div>
             </div>
 
-            <div class="dash-mod mod-gold nx-gate-weekly" onclick="showPanelByName('weekly-report')">
+            <div class="dash-mod mod-gold" data-sec="weekly" onclick="showPanelByName('weekly-report')">
               <div class="dash-mod-top">
                 <div class="dash-mod-icon">
                   <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zm-11-9h2v7H7v-7zm8 0h2v7h-2v-7zM7 13h2v2H7v-2zm8 0h2v2h-2v-2z"/></svg>
@@ -385,11 +385,11 @@
         </div>
 
         <!-- INTELLIGENCE -->
-        <div class="dash-cat nx-gate-portal">
+        <div class="dash-cat" data-sec-group>
           <div class="dash-cat-label">Intelligence</div>
           <div class="dash-mod-grid cols-4">
 
-            <div class="dash-mod mod-red" onclick="showPanelByName('weapons')">
+            <div class="dash-mod mod-red" data-sec="weapons" onclick="showPanelByName('weapons')">
               <div class="dash-mod-top">
                 <div class="dash-mod-icon">
                   <svg viewBox="0 0 24 24"><path d="M2 16v2h4.5c0 1.38 1.12 2.5 2.5 2.5s2.5-1.12 2.5-2.5H22v-2H2zm7 3c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zM22 7h-8V4H2v2h2v8h16V7h2V7zm-4 5H6V6h12v6z"/></svg>
@@ -404,7 +404,7 @@
               </div>
             </div>
 
-            <div class="dash-mod mod-orange" onclick="showPanelByName('gang')">
+            <div class="dash-mod mod-orange" data-sec="gang" onclick="showPanelByName('gang')">
               <div class="dash-mod-top">
                 <div class="dash-mod-icon">
                   <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
@@ -419,7 +419,7 @@
               </div>
             </div>
 
-            <div class="dash-mod mod-red" onclick="showPanelByName('informant')">
+            <div class="dash-mod mod-red" data-sec="informant" onclick="showPanelByName('informant')">
               <div class="dash-mod-top">
                 <div class="dash-mod-icon">
                   <svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>
@@ -434,7 +434,7 @@
               </div>
             </div>
 
-            <a class="dash-mod mod-hvc" href="targets/hvc.html" style="text-decoration:none;">
+            <a class="dash-mod mod-hvc" data-sec="hvc" href="targets/hvc.html" style="text-decoration:none;">
               <div class="dash-mod-top">
                 <div class="dash-mod-icon">
                   <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm0-14c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm0 10c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
@@ -453,11 +453,11 @@
         </div>
 
         <!-- FINANCE -->
-        <div class="dash-cat nx-gate-portal">
+        <div class="dash-cat" data-sec-group>
           <div class="dash-cat-label">Internal</div>
           <div class="dash-mod-grid cols-3">
 
-            <a class="dash-mod nx-gate-budget" href="budget/finance.html" style="text-decoration:none;border-top:2px solid #27AE60;background:linear-gradient(135deg,rgba(10,26,16,0.5),transparent);">
+            <a class="dash-mod" data-sec="budget" href="budget/finance.html" style="text-decoration:none;border-top:2px solid #27AE60;background:linear-gradient(135deg,rgba(10,26,16,0.5),transparent);">
               <div class="dash-mod-top">
                 <div class="dash-mod-icon">
                   <svg viewBox="0 0 24 24" style="fill:#27AE60;"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1H6.3c.12 2.19 1.76 3.42 3.7 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>
@@ -467,12 +467,12 @@
               <div class="dash-mod-name" style="color:#27AE60;">Budget Ledger</div>
               <div class="dash-mod-desc">Department operational budget · Personal expense cards · Transaction logs</div>
               <div class="dash-mod-footer">
-                <span class="dash-mod-meta">Top Secret · Secret</span>
+                <span class="dash-mod-meta">Access per User Management</span>
                 <span class="dash-mod-arrow" style="color:#27AE60;">›</span>
               </div>
             </a>
 
-            <div class="dash-mod" onclick="showPanelByName('announcements')" style="border-top:2px solid #4fc3f7;background:linear-gradient(135deg,rgba(10,20,40,0.5),transparent);cursor:pointer;">
+            <div class="dash-mod" data-sec="announcements" onclick="showPanelByName('announcements')" style="border-top:2px solid #4fc3f7;background:linear-gradient(135deg,rgba(10,20,40,0.5),transparent);cursor:pointer;">
               <div class="dash-mod-top">
                 <div class="dash-mod-icon" style="border-color:rgba(79,195,247,0.3);background:rgba(79,195,247,0.06);">
                   <svg viewBox="0 0 24 24" style="fill:#4fc3f7;"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>
@@ -487,7 +487,7 @@
               </div>
             </div>
 
-            <div class="dash-mod" onclick="showPanelByName('reports')" style="border-top:2px solid #4fc3f7;background:linear-gradient(135deg,rgba(10,20,40,0.5),transparent);cursor:pointer;">
+            <div class="dash-mod" data-sec="reports" onclick="showPanelByName('reports')" style="border-top:2px solid #4fc3f7;background:linear-gradient(135deg,rgba(10,20,40,0.5),transparent);cursor:pointer;">
               <div class="dash-mod-top">
                 <div class="dash-mod-icon" style="border-color:rgba(79,195,247,0.3);background:rgba(79,195,247,0.06);">
                   <svg viewBox="0 0 24 24" style="fill:#4fc3f7;"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zm-5 4h8v2H8v-2zm0 4h5v2H8v-2z"/></svg>
@@ -502,7 +502,7 @@
               </div>
             </div>
 
-            <div class="dash-mod" onclick="window.location.href='caseboard/caseboard.html'" style="border-top:2px solid #C9A84C;background:linear-gradient(135deg,rgba(40,32,10,0.4),transparent);cursor:pointer;">
+            <div class="dash-mod" data-sec="caseboard" onclick="window.location.href='caseboard/caseboard.html'" style="border-top:2px solid #C9A84C;background:linear-gradient(135deg,rgba(40,32,10,0.4),transparent);cursor:pointer;">
               <div class="dash-mod-top">
                 <div class="dash-mod-icon" style="border-color:rgba(201,168,76,0.3);background:rgba(201,168,76,0.06);">
                   <svg viewBox="0 0 24 24" style="fill:#C9A84C;"><path d="M3 3h5v18H3V3zm6.5 0h5v12h-5V3zM16 3h5v8h-5V3z"/></svg>
@@ -2324,7 +2324,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!st.target) return true
       const el = document.querySelector(st.target)
       if (!el) return true
-      return !el.closest('.nx-gate-portal, .nx-gate-budget, .nx-gate-weekly') || getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0
+      return !el.closest('[data-sec], [data-sec-group]') || getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0
     })
   }
 

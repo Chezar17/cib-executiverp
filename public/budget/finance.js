@@ -33,7 +33,10 @@ function invalidateCache(...keys) {
   }
 }
 
-const ALLOWED_CLASSES = ['top_secret','secret','confidential']
+const ALLOWED_CLASSES = ['top_secret','secret','confidential']   // (no longer used — access comes from the server rules)
+// Access level for Budget Ledger: 0 none · 1 view · 2 contribute (own card) · 3 manage (anyone's)
+const budgetLevel = () => (window.PortalAuth ? PortalAuth.level('budget') : 0)
+const budgetCanModify = (owner) => !!(window.PortalAuth && PortalAuth.canModify('budget', owner))
 const TS_ONLY = ['top_secret']
 
 function fmt(n) {
@@ -225,8 +228,8 @@ function renderCards() {
         </div>
         <div class="ec-footer">
           <button class="ec-btn ec-btn-view" onclick="openDetail('${card.id}')">View Expenses</button>
-          ${isMine ? `<button class="ec-btn ec-btn-add" onclick="openAddExpense('${card.id}')">+ Add Expense</button>` : ''}
-          ${isMine ? `<button class="ec-btn ec-btn-del" onclick="confirmDeleteCard('${card.id}')">✕</button>` : ''}
+          ${isMine && budgetLevel() >= 2 ? `<button class="ec-btn ec-btn-add" onclick="openAddExpense('${card.id}')">+ Add Expense</button>` : ''}
+          ${budgetCanModify(card.owner_badge) ? `<button class="ec-btn ec-btn-del" onclick="confirmDeleteCard('${card.id}')">✕</button>` : ''}
         </div>
       </div>
     </div>`
@@ -262,7 +265,7 @@ async function renderMyCard() {
       <svg class="empty-state-icon" viewBox="0 0 24 24"><path d="M20 4H4c-1.11 0-2 .89-2 2v12c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z"/></svg>
       <div class="empty-state-text">No personal expense card</div>
       <div class="empty-state-sub" style="margin-bottom:20px;">You have not created an expense card yet</div>
-      <button class="btn-action btn-green" onclick="openNewCardModal()" style="margin:0 auto;">Create My Card</button>
+      ${budgetLevel() >= 2 ? '<button class="btn-action btn-green" onclick="openNewCardModal()" style="margin:0 auto;">Create My Card</button>' : '<div class="empty-state-sub">Your access is View only.</div>'}
     </div>`
     return
   }
@@ -387,7 +390,7 @@ function renderDetail(card) {
             <svg viewBox="0 0 24 24" class="tbl-search-icon"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
             <input class="tbl-search-input" id="detail-search" type="text" placeholder="Search expenses..." value="${_detailSearch.replace(/"/g,'&quot;')}" oninput="detailSearchChange(this.value)"/>
           </div>
-          ${isMine ? `<button class="btn-action btn-red btn-sm" onclick="openAddExpense('${card.id}')">+ Add Expense</button>` : ''}
+          ${isMine && budgetLevel() >= 2 ? `<button class="btn-action btn-red btn-sm" onclick="openAddExpense('${card.id}')">+ Add Expense</button>` : ''}
         </div>
       </div>
       ${rows.length ? `
@@ -397,7 +400,7 @@ function renderDetail(card) {
           ${sortable('description','Description')}
           ${sortable('expense_date','Date')}
           ${sortable('amount','Amount')}
-          ${isMine ? '<th>Actions</th>' : ''}
+          ${budgetCanModify(card.owner_badge) ? '<th>Actions</th>' : ''}
         </tr></thead>
         <tbody>
           ${rows.map((e, i) => `<tr
@@ -409,7 +412,7 @@ function renderDetail(card) {
             <td>${e.description}</td>
             <td style="color:var(--muted);">${fmtDate(e.expense_date)}</td>
             <td class="amount-col">- $${fmt(e.amount)}</td>
-            ${isMine ? `<td class="actions-col">
+            ${budgetCanModify(card.owner_badge) ? `<td class="actions-col">
               <button class="tbl-btn tbl-btn-edit" onclick="openEditExpense('${e.id}','${card.id}')">Edit</button>
               <button class="tbl-btn tbl-btn-del" onclick="confirmDeleteExpense('${e.id}','${card.id}')">Delete</button>
             </td>` : ''}
@@ -1233,8 +1236,9 @@ PortalAuth.init({
   onReady:  function(badge) {
     const cls = CLASS()
 
-    // Classification clearance check
-    if (!ALLOWED_CLASSES.includes(cls)) {
+    // Who may open the Budget Ledger is decided by the server rules
+    // (User Management → Access Control) via requireAccess: 'budget'.
+    if (false) {
       const gate = document.getElementById('access-gate')
       gate.innerHTML = `
         <div style="text-align:center;">

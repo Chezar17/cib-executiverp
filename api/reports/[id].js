@@ -5,7 +5,8 @@
 //  DELETE /api/reports/[id] → soft-delete (is_deleted)
 // ============================================================
 import { allowMethods }   from '../_lib/http.js'
-import { requirePortalSession } from '../_lib/session.js'
+import { requireSection } from '../_lib/session.js'
+import { canModify, levelMessage, OWN_ONLY_MSG } from '../_lib/access.js'
 import { getSupabase }    from '../_lib/supabase.js'
 import { insertSubItems } from '../reports.js'
 import { jsonApiError } from '../_lib/api-error.js'
@@ -19,7 +20,7 @@ function actorFrom(req, session) {
 export default async function handler(req, res) {
   try {
     if (!allowMethods(req, res, ['GET', 'PUT', 'DELETE', 'OPTIONS'])) return
-    const session = await requirePortalSession(req, res)
+    const session = await requireSection(req, res, 'reports', 1)
     if (!session) return
 
     const supabase = getSupabase()
@@ -71,6 +72,16 @@ export default async function handler(req, res) {
           debrief_entries:  debrief.data    || [],
         },
       })
+    }
+
+    // ── Edit / delete: "Manage", or "Contribute" on a report you wrote ──
+    if (req.method === 'PUT' || req.method === 'DELETE') {
+      const { data: own } = await supabase
+        .from('investigation_reports').select('id, created_by').eq('id', id).eq('is_deleted', false).maybeSingle()
+      if (!own) return res.status(404).json({ error: 'Report not found' })
+      if (!canModify(session, 'reports', own.created_by)) {
+        return res.status(403).json({ error: session.level >= 2 ? OWN_ONLY_MSG : levelMessage('reports', 2) })
+      }
     }
 
     // ── PUT update ───────────────────────────────────────────

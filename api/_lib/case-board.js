@@ -20,8 +20,8 @@
 //          (docs/sql/case-board.sql + docs/sql/case-board-notifications.sql)
 // ============================================================
 import { allowMethods } from './http.js'
-import { requirePortalSession } from './session.js'
-import { isHighClearance } from './access.js'
+import { requireSection } from './session.js'
+import { canModify, levelMessage } from './access.js'
 import { getSupabaseService } from './supabase.js'
 import { jsonApiError } from './api-error.js'
 
@@ -235,7 +235,8 @@ export async function handleCaseBoard(req, res) {
     if (req.method === 'OPTIONS') { res.status(204).end(); return }
 
     // CIB member, or Secret / Top Secret (api/_lib/access.js)
-    const session = await requirePortalSession(req, res)
+    // At least "View" on Case Board (api/_lib/access.js)
+    const session = await requireSection(req, res, 'caseboard', 1)
     if (!session) return
 
     const sb = getSupabaseService()
@@ -294,6 +295,7 @@ export async function handleCaseBoard(req, res) {
 
     // ── POST create case ────────────────────────────────────
     if (action === 'cases' && req.method === 'POST') {
+      if (session.level < 2) return res.status(403).json({ error: levelMessage('caseboard', 2) })
       const title = cleanText(body.title, LIMITS.title)
       if (!title) return res.status(400).json({ error: 'Case title is required' })
 
@@ -382,6 +384,7 @@ export async function handleCaseBoard(req, res) {
 
     // ── PUT update case (only fields that are sent) ─────────
     if (action === 'case' && req.method === 'PUT') {
+      if (session.level < 2) return res.status(403).json({ error: levelMessage('caseboard', 2) })
       const { data: old, error: oErr } = await sb
         .from('cb_cases').select(CASE_COLUMNS)
         .eq('id', id).eq('is_deleted', false).maybeSingle()
@@ -521,8 +524,8 @@ export async function handleCaseBoard(req, res) {
       const { data: old } = await sb
         .from('cb_cases').select('id,created_by').eq('id', id).eq('is_deleted', false).maybeSingle()
       if (!old) return res.status(404).json({ error: 'Case not found' })
-      if (old.created_by !== session.badge && !isHighClearance(session.classification)) {
-        return res.status(403).json({ error: 'Only the detective who created this case or Top Secret clearance can delete it' })
+      if (!canModify(session, 'caseboard', old.created_by)) {
+        return res.status(403).json({ error: 'Only the detective who created this case, or someone with "Manage" access, can delete it' })
       }
       const { error } = await sb
         .from('cb_cases')
@@ -535,6 +538,7 @@ export async function handleCaseBoard(req, res) {
 
     // ── POST comment ────────────────────────────────────────
     if (action === 'comment' && req.method === 'POST') {
+      if (session.level < 2) return res.status(403).json({ error: levelMessage('caseboard', 2) })
       const text = cleanText(body.body, LIMITS.comment)
       if (!text) return res.status(400).json({ error: 'Comment cannot be empty' })
       const { data: c } = await sb
@@ -562,6 +566,7 @@ export async function handleCaseBoard(req, res) {
 
     // ── DELETE own comment (id = comment id) ────────────────
     if (action === 'comment' && req.method === 'DELETE') {
+      if (session.level < 2) return res.status(403).json({ error: levelMessage('caseboard', 2) })
       const { data: cm } = await sb
         .from('cb_case_activity').select('id,case_id,kind,actor_badge')
         .eq('id', id).eq('is_deleted', false).maybeSingle()

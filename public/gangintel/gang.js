@@ -28,7 +28,11 @@ const THREAT_ORDER = { critical: 0, high: 1, medium: 2, low: 3 };
 
 let GANGS         = [];   // in-memory cache of loaded gang records
 let USER_CLASS    = '';   // 'top_secret','secret','confidential','unclassified',''
-let CAN_CRUD      = false;
+let CAN_CRUD      = false;   // may add (level Contribute or Manage)
+// May this user edit / delete this gang? Manage = any, Contribute = own (server checks too)
+function canEditGang(g) {
+  return !!(window.PortalAuth && PortalAuth.canModify('gang', g && g.created_by));
+}
 let _pendingDelId = null;
 let _imgBase64    = null; // current logo upload in the modal
 let _pinCoords    = null; // {x,y} staged from a map click, consumed on next modal open (fresh "Add Gang" flow)
@@ -464,7 +468,7 @@ function buildGangCard(g) {
     ? `<button class="gang-view-loc-btn" onclick="viewGangLocation('${g.id}')">📍 View Location</button>`
     : `<span class="gang-view-loc-btn gang-view-loc-btn-disabled">📍 No Location Pinned</span>`;
 
-  const crudBar = CAN_CRUD ? `
+  const crudBar = canEditGang(g) ? `
     <div class="gang-crud-bar">
       <button class="gang-edit-btn" onclick="openGangModal('${g.id}')">✎ Edit</button>
       <button class="gang-del-btn" onclick="openDelModal('${g.id}')">✕ Delete</button>
@@ -703,7 +707,9 @@ gfPinClear.addEventListener('click', () => {
 });
 
 function openGangModal(editId) {
-  if (!CAN_CRUD) { toast('Insufficient clearance to add entries', 'error'); return; }
+  if (editId ? !canEditGang(GANGS.find(x => x.id == editId)) : !CAN_CRUD) {
+    toast(editId ? 'You can only edit gangs you added' : 'Your access does not allow adding entries', 'error'); return;
+  }
 
   _imgBase64 = null;
   gfImgPreview.style.display = 'none';
@@ -848,7 +854,7 @@ async function saveGang() {
 // ══════════════════════════════════════════════════════════════
 
 function openDelModal(gangId) {
-  if (!CAN_CRUD) { toast('Insufficient clearance to delete entries', 'error'); return; }
+  if (!canEditGang(GANGS.find(x => x.id == gangId))) { toast('You can only delete gangs you added', 'error'); return; }
   _pendingDelId = gangId;
   const g = GANGS.find(x => x.id == gangId);
   document.getElementById('gang-del-name').textContent = g?.name || '—';
@@ -960,11 +966,11 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
 // Shared "page is authenticated, go" logic — runs after a normal
 // already-logged-in load AND after a successful in-page password unlock.
 function initGangPage() {
-  // Who may open this page is decided by PortalAuth (requireAccess: 'portal')
+  // Who may open this page is decided by PortalAuth (requireAccess: 'gang')
   // using the server's answer. Here we only decide whether to show edit buttons;
   // the server refuses writes from anyone below Secret anyway.
   USER_CLASS = (sessionStorage.getItem('cib_classification') || '').toLowerCase().trim().replace(/[\s-]+/g, '_');
-  CAN_CRUD = (USER_CLASS === 'top_secret' || USER_CLASS === 'secret');
+  CAN_CRUD = !!(window.PortalAuth && PortalAuth.level('gang') >= 2);
   if (CAN_CRUD) document.body.classList.add('can-crud');
 
   const dispName = sessionStorage.getItem('cib_name') || sessionStorage.getItem('cib_badge') || '—';
@@ -978,7 +984,7 @@ const PORTAL_AUTH_CFG = {
   loginHref: SELF_HREF, // failed verify / idle timeout → reload this page → in-page login form
   badgeEls: ['badgeDisplay'],
   clockEl:  'liveClock',
-  requireAccess: 'portal', // CIB member, or Secret / Top Secret
+  requireAccess: 'gang', // section rules (User Management → Access Control)
   onReady:  initGangPage
 };
 

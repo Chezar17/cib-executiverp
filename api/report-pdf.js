@@ -9,7 +9,7 @@
 import { existsSync } from 'fs'
 import path from 'path'
 import { launch, defaultArgs } from 'puppeteer-core'
-import { requirePortalSession } from './_lib/session.js'
+import { requireSection } from './_lib/session.js'
 import { getSupabase } from './_lib/supabase.js'
 import { buildPDFDocument, DEMO_REPORT, pdfFormIdFromReport, isGrdDivisionReport } from './_lib/pdf-html.js'
 import {
@@ -70,7 +70,7 @@ export default async function handler(req, res) {
   try {
     if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' })
 
-    const session = await requirePortalSession(req, res)
+    const session = await requireSection(req, res, 'reports', 1)
     if (!session) return
 
     const id = req.query?.id || (req.url && new URL('http://x' + req.url).searchParams.get('id'))

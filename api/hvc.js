@@ -59,7 +59,8 @@
 // ============================================================
 
 import { allowMethods } from './_lib/http.js'
-import { requirePortalSession, requireSession } from './_lib/session.js'
+import { requireSection, requireSession } from './_lib/session.js'
+import { canModify, levelMessage, OWN_ONLY_MSG } from './_lib/access.js'
 import { getSupabase } from './_lib/supabase.js'
 
 const PHOTO_BUCKET     = 'hvc-photos'
@@ -143,8 +144,8 @@ function computeDiff(oldRecord, newRecord) {
 // ══════════════════════════════════════════════════════════════
 export default async function handler(req, res) {
 
-  // CIB member, or Secret / Top Secret (api/_lib/access.js)
-  const session = await requirePortalSession(req, res)
+  // At least "View" on High Value Criminals (api/_lib/access.js)
+  const session = await requireSection(req, res, 'hvc', 1)
   if (!session) return
 
   const supabase = getSupabase()
@@ -167,6 +168,21 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, data })
     }
 
+    // ── Add needs "Contribute"; edit / delete needs "Manage" or own record ──
+    if (req.method === 'POST' && session.level < 2) {
+      return res.status(403).json({ error: levelMessage('hvc', 2) })
+    }
+    if (req.method === 'PUT' || req.method === 'DELETE') {
+      const targetId = req.method === 'PUT' ? req.body?.id : req.query.id
+      if (targetId) {
+        const { data: target } = await supabase.from(TABLE).select('*').eq('id', targetId).maybeSingle()
+        if (!target) return res.status(404).json({ error: 'Record not found' })
+        if (!canModify(session, 'hvc', target.created_by)) {
+          return res.status(403).json({ error: session.level >= 2 ? OWN_ONLY_MSG : levelMessage('hvc', 2) })
+        }
+      }
+    }
+
     // ── POST: Create new HVC record ───────────────────────────
     if (req.method === 'POST') {
       const { name, threat, warrant_status, affiliation, location, bio, crimes, handler, notes, photo_base64 } = req.body
@@ -185,11 +201,17 @@ export default async function handler(req, res) {
           : JSON.stringify(JSON.parse(crimes || '[]'))
       } catch(e) { crimesJson = '[]' }
 
-      const { data, error } = await supabase
+      // created_by lets "Contribute" users edit their own targets
+      // (column added by docs/sql/access-rules.sql; saved without it if missing)
+      const hvcRow = { name, threat, warrant_status: warrant_status||'active', affiliation, location, bio, crimes: crimesJson, handler, notes, photo_url }
+      let { data, error } = await supabase
         .from(TABLE)
-        .insert([{ name, threat, warrant_status: warrant_status||'active', affiliation, location, bio, crimes: crimesJson, handler, notes, photo_url }])
+        .insert([{ ...hvcRow, created_by: session.badge }])
         .select()
         .single()
+      if (error && /created_by/i.test(error.message || '')) {
+        ;({ data, error } = await supabase.from(TABLE).insert([hvcRow]).select().single())
+      }
 
       if (error) throw error
 

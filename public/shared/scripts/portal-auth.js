@@ -17,7 +17,9 @@
  *   classificationEls, clearanceEls
  *   (clearanceEls and classificationEls both receive formatted UPPER label)
  *   clockEl, idleMs, gateDelay, onReady
- *   requireAccess — optional: 'portal' | 'budget' | 'superAdmin' | 'giuWeekly'.
+ *   requireAccess — optional: a section key ('hvc', 'gang', 'informant', 'budget',
+ *     'announcements', 'reports', 'caseboard', …) needing at least "View",
+ *     or 'superAdmin' | 'giuWeekly' | 'giuArea'.
  *     Uses the server's answer from /api/verify-token (access rules live in
  *     api/_lib/access.js). Without that access the page shows ACCESS DENIED
  *     and returns to NEXUS. The server refuses the data anyway — this is
@@ -224,8 +226,8 @@
   // ── Access denied screen ────────────────────────────────────
 
   var DENIED_TEXT = {
-    portal: 'This section is for CIB members or Secret / Top Secret clearance.',
-    budget: 'Budget Ledger requires Secret or Top Secret clearance.',
+    portal: 'You do not have access to this section.',
+    budget: 'You do not have access to the Budget Ledger.',
     superAdmin: 'This page is only for super admins.',
     giuWeekly: 'This section is only for GIU members.'
   }
@@ -277,7 +279,11 @@
 
       // Page needs a specific access (decided by the server) — fail closed
       if (cfg.requireAccess) {
-        const ok = !!(vj && vj.access && vj.access[cfg.requireAccess] === true)
+        const a = (vj && vj.access) || {}
+        const sec = a.sections || {}
+        const ok = Object.prototype.hasOwnProperty.call(sec, cfg.requireAccess)
+          ? sec[cfg.requireAccess] >= 1
+          : a[cfg.requireAccess] === true
         if (!ok) { showAccessDenied(cfg.requireAccess); return }
       }
 
@@ -353,6 +359,17 @@
     formatClassificationUpper: formatClassificationUpper,
     showAccessDenied: showAccessDenied,
     lastVerify: null,
+    /** Access level in a section: 0 none · 1 view · 2 contribute · 3 manage */
+    level: function (section) {
+      const a = (PortalAuth.lastVerify && PortalAuth.lastVerify.access) || {}
+      return (a.sections && a.sections[section]) || 0
+    },
+    /** May the current user change an item owned by ownerBadge? (server checks too) */
+    canModify: function (section, ownerBadge) {
+      const l = PortalAuth.level(section)
+      if (l >= 3) return true
+      return l >= 2 && !!ownerBadge && ownerBadge === sessionStorage.getItem('cib_badge')
+    },
     /**
      * Manually re-apply session fields to the DOM (same keys as init).
      */

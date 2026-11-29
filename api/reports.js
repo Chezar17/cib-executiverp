@@ -7,7 +7,8 @@
 //  *    /api/reports?board=…             → Detective Case Board (api/_lib/case-board.js)
 // ============================================================
 import { allowMethods } from './_lib/http.js'
-import { requirePortalSession } from './_lib/session.js'
+import { requireSection } from './_lib/session.js'
+import { levelMessage } from './_lib/access.js'
 import { getSupabase } from './_lib/supabase.js'
 import { getNextCaseNumber } from './_lib/ir-case-number.js'
 import { jsonApiError } from './_lib/api-error.js'
@@ -43,7 +44,8 @@ export default async function handler(req, res) {
       return
     }
 
-    const session = await requirePortalSession(req, res)
+    // At least "View" on Investigation Reports (api/_lib/access.js)
+    const session = await requireSection(req, res, 'reports', 1)
     if (!session) return
 
     const supabase = getSupabase()
@@ -92,6 +94,7 @@ export default async function handler(req, res) {
 
     // ── POST: create new report ──────────────────────────────
     if (req.method === 'POST') {
+      if (session.level < 2) return res.status(403).json({ error: levelMessage('reports', 2) })
       const {
         victims = [], suspects = [], witnesses = [],
         evidences = [], debrief_entries = [],

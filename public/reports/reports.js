@@ -9,13 +9,18 @@
 
   // ── Bootstrap ───────────────────────────────────────────
   PortalAuth.init({
-    requireAccess: 'portal',  // server decides (api/_lib/access.js)
+    requireAccess: 'reports',  // server decides (api/_lib/access.js)
     loginHref:        '/Page_Login.html',
     badgeEls:  ['badgeDisplay'],
     clockEl:   'liveClock',
     gateElementId:    'access-gate',
     onReady: function () {
       document.getElementById('portalContent').style.display = 'block'
+      // "New Report" needs at least Contribute (User Management → Access Control)
+      if (PortalAuth.level('reports') < 2) {
+        const nb = document.querySelector('.btn-primary[onclick*="report-form.html"]')
+        if (nb) nb.style.display = 'none'
+      }
       loadReports()
     }
   })
@@ -83,8 +88,8 @@
         <td><span class="badge badge-${status.toLowerCase()}">${status}</span></td>
         <td>
           <div class="action-btns">
-            <button class="btn-icon view" title="View / Edit" onclick="editReport('${r.id}')">&#9998; Edit</button>
-            <button class="btn-icon del"  title="Delete"      onclick="openDeleteModal('${r.id}')">&#128465;</button>
+            <button class="btn-icon view" title="${PortalAuth.canModify('reports', r.created_by) ? 'View / Edit' : 'View'}" onclick="editReport('${r.id}')">${PortalAuth.canModify('reports', r.created_by) ? '&#9998; Edit' : '&#128065; View'}</button>
+            ${PortalAuth.canModify('reports', r.created_by) ? `<button class="btn-icon del"  title="Delete"      onclick="openDeleteModal('${r.id}')">&#128465;</button>` : ''}
           </div>
         </td>
       </tr>`

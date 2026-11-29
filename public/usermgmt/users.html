@@ -112,6 +112,44 @@
     </div>
   </section>
 
+  <!-- ACCESS CONTROL VIEW -->
+  <section id="viewAccess" hidden>
+    <div class="ac-head">
+      <div>
+        <div class="ac-title">Access Control</div>
+        <div class="ac-sub" id="acMeta">Loading rules…</div>
+      </div>
+      <div class="ac-actions">
+        <button class="um-btn um-btn-ghost" type="button" id="acDiscard" disabled>Discard</button>
+        <button class="um-btn um-btn-red" type="button" id="acReset">Reset to Default</button>
+        <button class="um-btn um-btn-gold" type="button" id="acSave" disabled>Save Changes</button>
+      </div>
+    </div>
+
+    <div class="ac-legend">
+      <span class="ac-chip lvl-0">No access</span><span class="ac-legend-txt">hidden &amp; locked</span>
+      <span class="ac-chip lvl-1">View</span><span class="ac-legend-txt">read only</span>
+      <span class="ac-chip lvl-2">Contribute</span><span class="ac-legend-txt">add + edit / delete own</span>
+      <span class="ac-chip lvl-3">Manage</span><span class="ac-legend-txt">edit / delete anyone's</span>
+    </div>
+
+    <div class="um-table-wrap ac-wrap">
+      <table class="ac-table" id="acTable"></table>
+    </div>
+
+    <div class="ac-fixed">
+      <div class="ac-fixed-title">🔒 Fixed rules (cannot be changed here)</div>
+      <ul>
+        <li><b>User Management</b> — super admins only.</li>
+        <li><b>GIU Weekly Report</b> — only users tagged as GIU.</li>
+        <li><b>Set total budget</b> — Top Secret only (and needs Budget Ledger access).</li>
+        <li><b>CIB Guidebook, Penal Codes, Nexus Mail, LEO Personnel Roster</b> — open to everyone who is logged in.</li>
+        <li>Google documents (Main Directory, Weekly Report, Weapons Tracker) can only be <b>No access</b> or <b>View</b> — who may edit them is set in Google Drive.</li>
+        <li>Changes apply to everyone within about <b>1 minute</b>. Every change is recorded in Activity History.</li>
+      </ul>
+    </div>
+  </section>
+
   <!-- ACTIVITY VIEW -->
   <section id="viewActivity" hidden>
     <div class="um-toolbar">

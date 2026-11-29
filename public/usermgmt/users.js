@@ -15,6 +15,7 @@
   const TABS = [
     { id: 'cib',      label: 'CIB Detectives',   kind: 'users',    filter: (u) => u.CIB === true,  cibDefault: true  },
     { id: 'noncib',   label: 'Non-CIB',          kind: 'users',    filter: (u) => u.CIB !== true,  cibDefault: false },
+    { id: 'access',   label: 'Access Control',   kind: 'access' },
     { id: 'activity', label: 'Activity History', kind: 'activity' },
   ]
 
@@ -29,6 +30,7 @@
     has_onboarded: 'Has onboarded', CIB: 'CIB', super_admin: 'Super admin', is_active: 'Active',
   }
   const ACTION_LABEL = {
+    update_access_rules: 'Access Rules', reset_access_rules: 'Rules Reset',
     create_user: 'Registered', update_user: 'Edited',
     deactivate_user: 'Deactivated', reactivate_user: 'Reactivated',
   }
@@ -36,6 +38,7 @@
   const YESNO_FIELDS = ['CIB', 'is_giu', 'must_change_password', 'has_onboarded']
 
   const state = {
+    ac: { loaded: false, data: null, draft: null },   // Access Control tab
     users: [],
     me: null,
     tab: 'cib',
@@ -121,7 +124,7 @@
   /** While a change is saving, lock every action button on the page. */
   function setWriting (on) {
     state.writing = on
-    document.querySelectorAll('[data-act], #umAddBtn, #umRefresh, #umActRefresh').forEach(function (b) {
+    document.querySelectorAll('[data-act], #umAddBtn, #umRefresh, #umActRefresh, #acSave, #acReset, #acDiscard, .ac-sel').forEach(function (b) {
       if (b.dataset.loading === '1') return
       if (on) {
         if (b.dataset.wl === '1') return            // already locked by us
@@ -282,12 +285,176 @@
     const tab = TABS.find((t) => t.id === state.tab)
     $('viewUsers').hidden = tab.kind !== 'users'
     $('viewActivity').hidden = tab.kind !== 'activity'
+    $('viewAccess').hidden = tab.kind !== 'access'
     if (tab.kind === 'users') renderUsers()
+    if (tab.kind === 'access') renderAccess()
+  }
+
+  // ── Access Control ───────────────────────────────────────────
+  const LVL_SHORT = ['No access', 'View', 'Contribute', 'Manage']
+
+  function acChanges () {
+    const d = state.ac.data
+    if (!d || !state.ac.draft) return []
+    const out = []
+    d.sections.forEach(function (sec) {
+      d.groups.forEach(function (g) {
+        if (state.ac.draft[sec.key][g] !== d.rules[sec.key][g]) out.push({ section: sec.key, group: g })
+      })
+    })
+    return out
+  }
+
+  function groupLabel (g) {
+    const d = state.ac.data
+    const parts = String(g).split('.')
+    const cls = (d && d.classLabels && d.classLabels[parts[0]]) || CLASS_LABEL[parts[0]] || parts[0]
+    return cls + ' · ' + (parts[1] === 'cib' ? 'CIB' : 'Non-CIB')
+  }
+  const SECTION_LABELS = {
+    directory: 'Main Directory', weekly_cib: 'Weekly Report (CIB)', weapons: 'Weapons Tracker',
+    gang: 'Gang Intel', informant: 'Informant Registry', hvc: 'High Value Criminals',
+    budget: 'Budget Ledger', announcements: 'Public Announcements', reports: 'Investigation Reports',
+    caseboard: 'Case Board',
+  }
+  function sectionLabel (key) {
+    const d = state.ac.data
+    const sec = d && d.sections.find((x) => x.key === key)
+    return sec ? sec.label : (SECTION_LABELS[key] || key)
+  }
+
+  async function loadRulesTab () {
+    const data = await api('GET', 'um-rules')
+    state.ac.data = data
+    state.ac.draft = JSON.parse(JSON.stringify(data.rules))
+    state.ac.loaded = true
+    renderAccess()
+  }
+
+  function renderAccess () {
+    const d = state.ac.data
+    if (!d) {
+      $('acTable').innerHTML = '<tbody><tr><td><div class="um-empty">Loading rules…</div></td></tr></tbody>'
+      return
+    }
+    const classes = d.classifications
+    const short = { top_secret: 'Top Secret', secret: 'Secret', confidential: 'Confidential', classified: 'Classified', unclassified: 'Unclass.' }
+    let html = '<thead><tr><th class="ac-first" rowspan="2">Section</th>' +
+      '<th class="ac-side" colspan="' + classes.length + '">CIB</th>' +
+      '<th class="ac-side non" colspan="' + classes.length + '">Non-CIB</th></tr><tr>'
+    ;['cib', 'noncib'].forEach(function (side) {
+      classes.forEach(function (c, i) { html += '<th class="' + (i === 0 ? 'ac-gstart' : '') + '">' + esc(short[c] || c) + '</th>' })
+    })
+    html += '</tr></thead><tbody>'
+    d.sections.forEach(function (sec) {
+      const desc = sec.kind === 'doc'
+        ? 'Google document — View or No access'
+        : 'Contribute: ' + (sec.contribute || '') + '<br/>Manage: ' + (sec.manage || '')
+      html += '<tr><td class="ac-first"><div class="ac-sec-name">' + esc(sec.label) +
+        (sec.kind === 'doc' ? '<span class="ac-doc">DOC</span>' : '') + '</div>' +
+        '<div class="ac-sec-desc">' + (sec.kind === 'doc' ? esc(desc) : 'Contribute: ' + esc(sec.contribute || '') + '<br/>Manage: ' + esc(sec.manage || '')) + '</div></td>'
+      ;['cib', 'noncib'].forEach(function (side) {
+        classes.forEach(function (c, i) {
+          const g = c + '.' + side
+          const v = state.ac.draft[sec.key][g]
+          const changed = v !== d.rules[sec.key][g]
+          const max = sec.kind === 'doc' ? 1 : 3
+          let opts = ''
+          for (let l = 0; l <= max; l++) opts += '<option value="' + l + '"' + (l === v ? ' selected' : '') + '>' + LVL_SHORT[l] + '</option>'
+          html += '<td class="' + (i === 0 ? 'ac-gstart' : '') + '"><select class="ac-sel lvl-' + v + (changed ? ' changed' : '') + '" data-sec="' + esc(sec.key) + '" data-g="' + esc(g) + '" title="' + esc(sec.label + ' — ' + groupLabel(g)) + '"' + (state.writing ? ' disabled' : '') + '>' + opts + '</select></td>'
+        })
+      })
+      html += '</tr>'
+    })
+    html += '</tbody>'
+    $('acTable').innerHTML = html
+    renderAccessMeta()
+  }
+
+  function renderAccessMeta () {
+    const d = state.ac.data
+    if (!d) return
+    const n = acChanges().length
+    const m = d.meta || {}
+    let txt
+    if (m.source === 'database') {
+      const when = m.updated_at ? new Date(m.updated_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '—'
+      txt = 'Saved rules · last changed <b>' + esc(when) + '</b> by <b>' + esc(m.updated_by || '—') + '</b>'
+    } else if (m.source === 'default-table-missing') {
+      txt = 'Using the <b>default rules</b>. To save changes, first run <b>docs/sql/access-rules.sql</b> in Supabase.'
+    } else {
+      txt = 'Using the <b>default rules</b> (nothing saved yet).'
+    }
+    if (n) txt += ' · <span class="ac-unsaved">' + n + ' unsaved change' + (n === 1 ? '' : 's') + '</span>'
+    $('acMeta').innerHTML = txt
+    if (!state.writing) {
+      $('acSave').disabled = n === 0
+      $('acDiscard').disabled = n === 0
+    }
+    $('acSave').textContent = n ? 'Save Changes (' + n + ')' : 'Save Changes'
+  }
+
+  function onAccessChange (e) {
+    const sel = e.target.closest('.ac-sel')
+    if (!sel || state.writing) return
+    const v = Number(sel.value)
+    state.ac.draft[sel.dataset.sec][sel.dataset.g] = v
+    sel.className = 'ac-sel lvl-' + v + (v !== state.ac.data.rules[sel.dataset.sec][sel.dataset.g] ? ' changed' : '')
+    renderAccessMeta()
+  }
+
+  function confirmSaveRules () {
+    const list = acChanges()
+    if (!list.length || state.writing) return
+    const d = state.ac.data
+    const items = list.slice(0, 12).map(function (c) {
+      return '<li><b>' + esc(sectionLabel(c.section)) + '</b> · ' + esc(groupLabel(c.group)) + ': ' +
+        esc(LVL_SHORT[d.rules[c.section][c.group]]) + ' → ' + esc(LVL_SHORT[state.ac.draft[c.section][c.group]]) + '</li>'
+    }).join('')
+    openConfirmAction({
+      title: 'Save Access Rules',
+      html: 'Save <b>' + list.length + '</b> change' + (list.length === 1 ? '' : 's') + '? They apply to everyone within about a minute.' +
+        '<ul class="um-act-changes" style="margin-top:10px;">' + items + (list.length > 12 ? '<li>…and ' + (list.length - 12) + ' more</li>' : '') + '</ul>',
+      btnClass: 'um-btn-gold', btnText: 'Save Rules', busyText: 'Saving…',
+      run: async function () {
+        const data = await api('POST', 'um-rules-save', { rules: state.ac.draft })
+        state.ac.data.rules = data.rules
+        state.ac.data.meta = data.meta || state.ac.data.meta
+        state.ac.draft = JSON.parse(JSON.stringify(data.rules))
+        state.act.loaded = false
+        toast(data.unchanged ? 'No changes to save.' : 'Access rules saved.')
+      },
+    })
+  }
+
+  function confirmResetRules () {
+    if (state.writing) return
+    openConfirmAction({
+      title: 'Reset to Default',
+      html: 'Put every section back to the <b>default rules</b> (CIB members or Secret / Top Secret, as before)? Unsaved changes are lost too.',
+      btnClass: 'um-btn-red', btnText: 'Reset Rules', busyText: 'Resetting…',
+      run: async function () {
+        const data = await api('POST', 'um-rules-reset', {})
+        state.ac.data.rules = data.rules
+        state.ac.data.meta = data.meta || state.ac.data.meta
+        state.ac.draft = JSON.parse(JSON.stringify(data.rules))
+        state.act.loaded = false
+        toast('Access rules reset to default.')
+      },
+    })
   }
 
   // ── Activity history ─────────────────────────────────────────
   function detailsHtml (item) {
     const d = item.details || {}
+    if ((item.action === 'update_access_rules' || item.action === 'reset_access_rules') && Array.isArray(d.rule_changes)) {
+      const lis = d.rule_changes.slice(0, 8).map(function (c) {
+        return '<li><b>' + esc(sectionLabel(c.section)) + '</b> · ' + esc(groupLabel(c.group)) + ': <span class="um-act-from">' +
+          esc(LVL_SHORT[c.from] || c.from) + '</span> → <span class="um-act-to">' + esc(LVL_SHORT[c.to] || c.to) + '</span></li>'
+      })
+      if (d.rule_changes.length > 8) lis.push('<li>…and ' + (d.rule_changes.length - 8) + ' more</li>')
+      return '<ul class="um-act-changes">' + lis.join('') + '</ul>'
+    }
     if (item.action === 'update_user' && d.changes) {
       const lis = Object.keys(d.changes).map(function (f) {
         const c = d.changes[f] || {}
@@ -557,8 +724,21 @@
 
   // ── Deactivate / reactivate ──────────────────────────────────
   let pendingToggle = null
+  let pendingAction = null   // { run, busyText } for Access Control confirms
+
+  function openConfirmAction (opt) {
+    pendingToggle = null
+    pendingAction = opt
+    const btn = $('umConfirmBtn')
+    $('umConfirmTitle').textContent = opt.title
+    btn.className = 'um-btn um-btn-wide ' + opt.btnClass
+    btn.textContent = opt.btnText
+    $('umConfirmMsg').innerHTML = opt.html
+    openModal('umConfirmModal')
+  }
 
   function openConfirm (user, activate) {
+    pendingAction = null
     pendingToggle = { user: user, activate: activate }
     const btn = $('umConfirmBtn')
     $('umConfirmTitle').textContent = activate ? 'Reactivate User' : 'Deactivate User'
@@ -571,6 +751,25 @@
   }
 
   async function confirmToggle () {
+    if (pendingAction) {
+      const a = pendingAction
+      if (state.writing) return
+      await withLoading($('umConfirmBtn'), a.busyText || 'Working…', async function () {
+        setWriting(true)
+        try {
+          await a.run()
+          setWriting(false)
+          closeModal('umConfirmModal')
+          pendingAction = null
+          renderAll()
+        } catch (err) {
+          setWriting(false)
+          if (err.status !== 401 && err.status !== 403) toast(err.message, 'error')
+          renderAll()
+        }
+      })
+      return
+    }
     const p = pendingToggle
     if (!p || state.writing) return
     await withLoading($('umConfirmBtn'), p.activate ? 'Reactivating…' : 'Deactivating…', async function () {
@@ -607,6 +806,9 @@
       state.tab = b.dataset.tab
       renderAll()
       const tab = TABS.find((t) => t.id === state.tab)
+      if (tab.kind === 'access' && !state.ac.loaded) {
+        try { await loadRulesTab() } catch (err) { if (err.status !== 401 && err.status !== 403) toast(err.message, 'error') }
+      }
       if (tab.kind === 'activity' && !state.act.loaded) {
         $('umActRows').innerHTML = '<tr><td colspan="6"><div class="um-empty">Loading…</div></td></tr>'
         $('umActEmpty').hidden = true
@@ -666,6 +868,20 @@
     })
 
     $('umConfirmBtn').addEventListener('click', confirmToggle)
+
+    // Access Control
+    $('acTable').addEventListener('change', onAccessChange)
+    $('acSave').addEventListener('click', confirmSaveRules)
+    $('acReset').addEventListener('click', confirmResetRules)
+    $('acDiscard').addEventListener('click', function () {
+      if (state.writing || !state.ac.data) return
+      state.ac.draft = JSON.parse(JSON.stringify(state.ac.data.rules))
+      renderAccess()
+      toast('Changes discarded.')
+    })
+    window.addEventListener('beforeunload', function (e) {
+      if (acChanges().length) { e.preventDefault(); e.returnValue = '' }
+    })
 
     document.querySelectorAll('.um-modal').forEach(function (m) {
       m.addEventListener('click', function (e) {

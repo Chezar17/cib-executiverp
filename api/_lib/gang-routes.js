@@ -5,9 +5,11 @@
 //  public key, so anyone could read or change the "gangs" table.
 //  Now everything goes through the server with the normal login.
 //
-//  ACCESS (checked in api/informants.js + here):
-//    view                 → CIB member, or Secret / Top Secret
-//    add / edit / delete  → Secret or Top Secret
+//  ACCESS (section "gang" in api/_lib/access.js — editable on
+//  User Management → Access Control):
+//    View        → see gangs
+//    Contribute  → add gangs; edit / delete gangs they added
+//    Manage      → edit / delete any gang
 //
 //  ROUTES:
 //    GET    /api/informants?type=gang           → all gangs (ordered by org_seq)
@@ -17,7 +19,7 @@
 //  Every write is recorded in gang_audit_log by the server.
 // ============================================================
 
-import { isHighClearance } from './access.js'
+import { canModify, deniedMessage, levelMessage, OWN_ONLY_MSG } from './access.js'
 
 const TABLE = 'gangs'
 const AUDIT = 'gang_audit_log'
@@ -124,17 +126,18 @@ async function audit(supabase, action, gang, badge) {
 
 export async function handleGang(req, res, supabase, session) {
   try {
-    // ── GET: everyone with portal access ───────────────────
+    const level = session.access?.sections?.gang || 0
+    if (level < 1) return res.status(403).json({ error: deniedMessage('gang') })
+
+    // ── GET: anyone with View ──────────────────────────────
     if (req.method === 'GET') {
       const { data, error } = await supabase.from(TABLE).select('*').order('org_seq', { ascending: true })
       if (error) throw error
       return res.status(200).json({ success: true, data: data || [] })
     }
 
-    // ── Writes: Secret / Top Secret only ───────────────────
-    if (!isHighClearance(session.classification)) {
-      return res.status(403).json({ error: 'Only SECRET or TOP SECRET personnel can add, edit or delete gang records.' })
-    }
+    // ── Writes: at least Contribute ────────────────────────
+    if (level < 2) return res.status(403).json({ error: levelMessage('gang', 2) })
 
     const body = req.body && typeof req.body === 'object' ? req.body : {}
     const now = new Date().toISOString()
@@ -162,6 +165,7 @@ export async function handleGang(req, res, supabase, session) {
     const { data: current, error: findErr } = await supabase.from(TABLE).select('*').eq('id', id).maybeSingle()
     if (findErr) throw findErr
     if (!current) return res.status(404).json({ error: 'Gang record not found.' })
+    if (!canModify(session, 'gang', current.created_by)) return res.status(403).json({ error: OWN_ONLY_MSG })
 
     if (req.method === 'PUT') {
       const fields = pickFields(body, { creating: false })

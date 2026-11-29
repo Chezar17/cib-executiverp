@@ -1,33 +1,44 @@
 // ── Access (decided by the server: api/_lib/access.js) ──────
   // Google document links are NOT written in this file any more — the server
   // only sends the links this user is allowed to open (verify-token → links).
-  let NX_ACCESS = { portal: false, budget: false, giuWeekly: false, superAdmin: false }
+  let NX_ACCESS = { sections: {}, giuWeekly: false, superAdmin: false }
   let NX_LINKS = {}
 
   /** Panels that need access. Anything not listed is open to everyone. */
   const PANEL_ACCESS = {
-    directory: 'portal', 'weekly-report': 'weekly', weapons: 'portal', gang: 'portal',
-    informant: 'portal', reports: 'portal', announcements: 'portal',
+    directory: 'directory', 'weekly-report': 'weekly', weapons: 'weapons', gang: 'gang',
+    informant: 'informant', reports: 'reports', announcements: 'announcements',
   }
+
+  function nxLevel(section) { return (NX_ACCESS.sections && NX_ACCESS.sections[section]) || 0 }
 
   function nxCanOpen(kind) {
     if (!kind) return true
-    if (kind === 'weekly') return NX_ACCESS.portal || NX_ACCESS.giuWeekly
-    return NX_ACCESS[kind] === true
+    if (kind === 'weekly') return nxLevel('weekly_cib') >= 1 || nxWeeklyReportGiuGateOk()
+    return nxLevel(kind) >= 1
   }
 
   /** Apply the server's answer: show/hide sections and remember allowed links. */
   function nxApplyAccess(verify) {
     const a = (verify && verify.access) || {}
     NX_ACCESS = {
-      portal: a.portal === true, budget: a.budget === true,
+      sections: a.sections || {},
       giuWeekly: a.giuWeekly === true, superAdmin: a.superAdmin === true,
     }
     NX_LINKS = (verify && verify.links) || {}
     const b = document.body.classList
-    b.toggle('nx-access-portal', NX_ACCESS.portal)
-    b.toggle('nx-access-budget', NX_ACCESS.budget)
+    b.toggle('nx-access-weeklycib', nxLevel('weekly_cib') >= 1 && !!NX_LINKS.weekly_cib)
     b.toggle('nx-access-giu', NX_ACCESS.giuWeekly && !!NX_LINKS.weekly_giu)
+
+    // Show each menu item / card whose section the user may open
+    document.querySelectorAll('[data-sec]').forEach(function (el) {
+      const key = el.getAttribute('data-sec')
+      el.classList.toggle('nx-sec-ok', nxCanOpen(key === 'weekly' ? 'weekly' : key))
+    })
+    // Hide group titles that have nothing left to show
+    document.querySelectorAll('[data-sec-group]').forEach(function (g) {
+      g.classList.toggle('nx-sec-empty', !g.querySelector('[data-sec].nx-sec-ok'))
+    })
     b.toggle('nx-weekly-report-giu-ok', NX_ACCESS.giuWeekly && !!NX_LINKS.weekly_giu)
     b.toggle('nx-superadmin-ok', NX_ACCESS.superAdmin)
     sessionStorage.setItem('cib_weekly_giu_allowed', NX_ACCESS.giuWeekly ? '1' : '0')
@@ -53,7 +64,7 @@
   }
 
   function nxDenied() {
-    showToast('Access denied — this section is for CIB members or Secret / Top Secret clearance.', 'error')
+    showToast('Access denied — you do not have access to this section.', 'error')
   }
 
   // ── Weekly Report (CIB / GIU Google Docs) ───────────────────
@@ -63,7 +74,7 @@
 
   function showWeeklyReport(kind, navEl) {
     let k = kind === 'giu' ? 'giu' : 'cib'
-    if (k === 'cib' && !NX_ACCESS.portal) {
+    if (k === 'cib' && nxLevel('weekly_cib') < 1) {
       if (nxWeeklyReportGiuGateOk()) k = 'giu'
       else { nxDenied(); return }
     }

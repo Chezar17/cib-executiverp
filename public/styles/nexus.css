@@ -52,11 +52,11 @@
     background:rgba(201,168,76,.92);border-color:rgba(201,168,76,.92);color:#1a1406;}
   /* Weekly Report GIU — shown only after verify-token: is_giu + top_secret (see nexus.js) */
   .nx-weekly-giu-gated{display:none!important;}
-  /* Access rules (api/_lib/access.js). Hidden until the server says yes. */
-  body:not(.nx-access-portal) .nx-gate-portal{display:none!important;}
-  body:not(.nx-access-budget) .nx-gate-budget{display:none!important;}
-  body:not(.nx-access-portal):not(.nx-access-giu) .nx-gate-weekly{display:none!important;}
-  body:not(.nx-access-portal) .nx-weekly-report-tab[data-weekly="cib"]{display:none!important;}
+  /* Access rules (api/_lib/access.js, editable on User Management → Access Control).
+     Every [data-sec] item stays hidden until nexus.js marks it allowed (.nx-sec-ok). */
+  [data-sec]:not(.nx-sec-ok){display:none!important;}
+  [data-sec-group].nx-sec-empty{display:none!important;}
+  body:not(.nx-access-weeklycib) .nx-weekly-report-tab[data-weekly="cib"]{display:none!important;}
   /* User Management link — only for super admins (body class set by nexus.js from verify-token) */
   .nx-superadmin-gated{display:none!important;}
   body.nx-superadmin-ok .nx-superadmin-gated{display:block!important;}

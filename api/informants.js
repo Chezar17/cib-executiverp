@@ -52,8 +52,8 @@
 // ============================================================
 
 import { allowMethods } from './_lib/http.js'
-import { requirePortalSession } from './_lib/session.js'
-import { isHighClearance } from './_lib/access.js'
+import { requireSession } from './_lib/session.js'
+import { isHighClearance, canModify, levelMessage, deniedMessage, OWN_ONLY_MSG } from './_lib/access.js'
 import { handleGang } from './_lib/gang-routes.js'
 import { getSupabase } from './_lib/supabase.js'
 
@@ -82,8 +82,8 @@ async function getUserCallsign(supabase, badge) {
 // ── Main handler ─────────────────────────────────────────────
 export default async function handler(req, res) {
 
-  // CIB member, or Secret / Top Secret (api/_lib/access.js)
-  const session = await requirePortalSession(req, res)
+  // Rules per section (api/_lib/access.js, editable on User Management → Access Control)
+  const session = await requireSession(req, res)
   if (!session) return
 
   const supabase = getSupabase()
@@ -97,6 +97,25 @@ export default async function handler(req, res) {
 
     // Gang Intel (was talking to the database directly — now goes through here)
     if (req.query.type === 'gang') return handleGang(req, res, supabase, session)
+
+    // GIU directives / members / map / directive chat — fixed rule:
+    // CIB member, or Secret / Top Secret (their own checks below still apply)
+    const bodyGang = String((req.body && req.body.gang) || '')
+    const isGiuChat = !!req.query.chat || bodyGang.startsWith('__chat__')
+    if (isDirective || isMember || isWarmap || isGiuChat) {
+      if (!session.access.giuArea) {
+        return res.status(403).json({ error: 'Access denied. CIB members or Secret / Top Secret clearance only.' })
+      }
+    }
+    if (isGiuChat && req.method !== 'GET' && !isHighClearance(session.classification)) {
+      return res.status(403).json({ error: 'Only SECRET or TOP SECRET personnel can post here.' })
+    }
+
+    // Informant Registry itself
+    const infLevel = session.access.sections.informant || 0
+    if (!isDirective && !isMember && !isWarmap && !isGiuChat && infLevel < 1) {
+      return res.status(403).json({ error: deniedMessage('informant') })
+    }
 
     if (isDirective) return handleDirective(req, res, supabase, session)
     if (isMember)    return handleMember(req, res, supabase, session)
@@ -137,9 +156,18 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, data })
     }
 
-    // ── Add / edit / delete informants: Secret or Top Secret only ──
-    if (req.method !== 'GET' && !isHighClearance(session.classification)) {
-      return res.status(403).json({ error: 'Only SECRET or TOP SECRET personnel can add, edit or delete informants.' })
+    // ── Add needs "Contribute"; edit / delete needs "Manage" or own record ──
+    if (!isGiuChat && req.method === 'POST' && infLevel < 2) {
+      return res.status(403).json({ error: levelMessage('informant', 2) })
+    }
+    if (!isGiuChat && (req.method === 'PUT' || req.method === 'DELETE')) {
+      const targetId = req.method === 'PUT' ? req.body?.id : req.query.id
+      if (!targetId) return res.status(400).json({ error: 'ID is required' })
+      const { data: target } = await supabase.from('informants').select('*').eq('id', targetId).maybeSingle()
+      if (!target) return res.status(404).json({ error: 'Informant not found' })
+      if (!canModify(session, 'informant', target.created_by)) {
+        return res.status(403).json({ error: infLevel >= 2 ? OWN_ONLY_MSG : levelMessage('informant', 2) })
+      }
     }
 
     // ── POST: Create new informant ──────────────────────────
@@ -148,11 +176,20 @@ export default async function handler(req, res) {
       if (!code || !name) {
         return res.status(400).json({ error: 'Code and name are required' })
       }
-      const { data, error } = await supabase
+      // created_by lets "Contribute" users edit their own records
+      // (column added by docs/sql/access-rules.sql; saved without it if missing)
+      let { data, error } = await supabase
         .from('informants')
-        .insert([{ code, name, status, handler, gang, task, notes }])
+        .insert([{ code, name, status, handler, gang, task, notes, created_by: session.badge }])
         .select()
         .single()
+      if (error && /created_by/i.test(error.message || '')) {
+        ;({ data, error } = await supabase
+          .from('informants')
+          .insert([{ code, name, status, handler, gang, task, notes }])
+          .select()
+          .single())
+      }
       if (error) throw error
       return res.status(201).json({ success: true, data })
     }

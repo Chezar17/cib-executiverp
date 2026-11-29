@@ -1467,7 +1467,7 @@ function applySessionDefaults() {
 
 // ── init ──────────────────────────────────────────────────────
 PortalAuth.init({
-  requireAccess: 'portal',  // server decides (api/_lib/access.js)
+  requireAccess: 'reports',  // server decides (api/_lib/access.js)
   loginHref: '/Page_Login.html',
   onReady(badge) {
     // Unhide main content

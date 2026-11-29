@@ -44,7 +44,7 @@
 
   // ── Boot ─────────────────────────────────────────────────
   PortalAuth.init({
-    requireAccess: 'portal',  // server decides (api/_lib/access.js)
+    requireAccess: 'caseboard',  // server decides (api/_lib/access.js)
     loginHref: '/Page_Login.html',
     badgeEls: ['badgeDisplay'],
     clockEl: 'liveClock',
@@ -260,6 +260,8 @@
     ;['fSearch', 'fDivision', 'fPriority', 'fAssignee', 'fMine'].forEach((id) => $(id).addEventListener('input', renderBoard))
     $('refreshBtn').addEventListener('click', () => guarded('refresh', $('refreshBtn'), 'Refreshing…', refreshCases))
     $('newCaseBtn').addEventListener('click', () => openNew('todo'))
+    // Creating / updating cases needs at least "Contribute" (User Management → Access Control)
+    if (!(window.PortalAuth && PortalAuth.level('caseboard') >= 2)) $('newCaseBtn').style.display = 'none'
 
     const board = $('board')
     board.addEventListener('click', (e) => {
@@ -508,7 +510,7 @@
     renderMeta()
     renderFeed()
     $('mCreateBar').hidden = mode !== 'create'
-    const canDelete = mode === 'edit' && (c.created_by === me.badge || me.classification === 'top_secret' || me.classification === 'secret')
+    const canDelete = mode === 'edit' && !!(window.PortalAuth && PortalAuth.canModify('caseboard', c.created_by))  // Manage = any, Contribute = own
     $('mDelete').hidden = !canDelete
     $('mCommentForm').classList.toggle('disabled', mode !== 'edit')
   }

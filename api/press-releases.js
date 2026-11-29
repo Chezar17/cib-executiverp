@@ -122,7 +122,8 @@
 // ============================================================
 
 import { allowMethods } from './_lib/http.js'
-import { requireSession } from './_lib/session.js'
+import { requireSession, requireSection } from './_lib/session.js'
+import { canModify, OWN_ONLY_MSG } from './_lib/access.js'
 import { getSupabase }    from './_lib/supabase.js'
 
 const PHOTO_BUCKET  = 'press-photos'
@@ -225,13 +226,24 @@ export default async function handler(req, res) {
 
   const resourceType = (req.query.type || 'press').toLowerCase()
 
-  // GET is always public; writes need clearance
-  if (req.method !== 'GET') {
-    const session = await requireSession(req, res)
-    if (!session) return
-    const cls = (session.classification || '').toLowerCase()
-    if (!WRITE_CLEARANCES.includes(cls)) {
-      return res.status(403).json({ error: 'Insufficient clearance. Secret or Top Secret required.' })
+  // GET is always public. Writes follow section "announcements"
+  // (api/_lib/access.js, editable on User Management → Access Control):
+  //   Contribute → publish; edit / delete own · Manage → edit / delete anyone's
+  if (req.method !== 'GET' && req.method !== 'OPTIONS') {
+    const isDismiss = resourceType === 'notification' && req.method === 'PUT' && req.query.action === 'dismiss'
+    if (!isDismiss) {
+      const session = await requireSection(req, res, 'announcements', 2)
+      if (!session) return
+      if (req.method === 'PUT' || req.method === 'DELETE') {
+        const table = resourceType === 'wanted' ? MW_TABLE : resourceType === 'notification' ? NT_TABLE : PR_TABLE
+        const targetId = req.query.id || (req.body && req.body.id)
+        if (targetId) {
+          const { data: target } = await getSupabase().from(table).select('*').eq('id', targetId).maybeSingle()
+          if (target && !canModify(session, 'announcements', target.created_by)) {
+            return res.status(403).json({ error: OWN_ONLY_MSG })
+          }
+        }
+      }
     }
   }
 
@@ -513,11 +525,7 @@ async function handleNotifications(req, res, supabase) {
     return res.status(200).json({ success: true })
   }
 
-  // Write clearance required for create / update / delete
-  const cls = (session.classification || '').toLowerCase()
-  if (!WRITE_CLEARANCES.includes(cls)) {
-    return res.status(403).json({ error: 'Insufficient clearance. Secret or Top Secret required.' })
-  }
+  // Create / update / delete: checked at the top of the handler (section "announcements")
 
   // POST — create
   if (req.method === 'POST') {

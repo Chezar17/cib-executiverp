@@ -17,7 +17,7 @@ import {
 } from './_lib/http.js'
 import { getSupabase } from './_lib/supabase.js'
 import { touchSession } from './_lib/session.js'
-import { accessFor, linksFor } from './_lib/access.js'
+import { accessFor, linksFor, loadRules } from './_lib/access.js'
 
 export default async function handler(req, res) {
 
@@ -76,6 +76,7 @@ export default async function handler(req, res) {
 
     // Still active → keep the login alive for another 2 hours
     const expiresAt = await touchSession(supabase, token, session.expires_at)
+    const access = accessFor(user || {}, await loadRules(supabase))
 
     // ✅ Token is valid — return badge + GIU access fields + classification
     return res.status(200).json({
@@ -86,10 +87,10 @@ export default async function handler(req, res) {
       classification: user?.classification  || null,
       super_admin:    user?.super_admin === true,
       cib:            user?.CIB === true,
-      // What this user may open (rules in api/_lib/access.js)
-      access:         accessFor(user || {}),
+      // What this user may open (rules in api/_lib/access.js, editable on User Management)
+      access:         access,
       // Google document links — only the ones this user is allowed to see
-      links:          linksFor(accessFor(user || {})),
+      links:          linksFor(access),
       expiresAt:      expiresAt.getTime(),
     })
 

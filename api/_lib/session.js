@@ -1,6 +1,6 @@
 import { getSupabase } from './supabase.js'
 import { SESSION_MINS, SESSION_EXTEND_WHEN_LEFT_MINS } from './config.js'
-import { ACCESS_DENIED_MSG, BUDGET_DENIED_MSG, accessFor } from './access.js'
+import { accessFor, loadRules, deniedMessage, levelMessage } from './access.js'
 
 /**
  * Sliding session: while the user is active, push `expires_at` back to
@@ -50,6 +50,7 @@ export async function getSessionFromToken(token) {
   }
 
   const expiresAt = await touchSession(supabase, token, session.expires_at)
+  const rules = await loadRules(supabase)   // editable on User Management → Access Control
 
   return {
     badge: session.badge,
@@ -58,7 +59,7 @@ export async function getSessionFromToken(token) {
     cib: user?.CIB === true,
     isGiu: user?.is_giu === true,
     superAdmin: user?.super_admin === true,
-    access: accessFor(user || {}),
+    access: accessFor(user || {}, rules),
     expiresAt: expiresAt.getTime(),
   }
 }
@@ -73,25 +74,30 @@ export async function requireSession(req, res) {
 }
 
 /**
- * Logged in AND allowed into the portal sections
- * (CIB member, or Secret / Top Secret). See api/_lib/access.js.
+ * Logged in AND at least `minLevel` in a section (0 none · 1 view · 2 contribute · 3 manage).
+ * Rules: api/_lib/access.js (editable on User Management → Access Control).
  */
-export async function requirePortalSession(req, res) {
+export async function requireSection(req, res, section, minLevel = 1) {
   const session = await requireSession(req, res)
   if (!session) return null
-  if (!session.access.portal) {
-    res.status(403).json({ error: ACCESS_DENIED_MSG, code: 'NO_PORTAL_ACCESS' })
+  const lvl = session.access.sections[section] || 0
+  if (lvl < minLevel) {
+    res.status(403).json({
+      error: lvl === 0 ? deniedMessage(section) : levelMessage(section, minLevel),
+      code: 'NO_SECTION_ACCESS',
+    })
     return null
   }
+  session.level = lvl
   return session
 }
 
-/** Logged in AND Secret / Top Secret (Budget Ledger). */
-export async function requireBudgetSession(req, res) {
+/** Fixed rule for the GIU directive / member / map pages: CIB member, or Secret / Top Secret. */
+export async function requireGiuArea(req, res) {
   const session = await requireSession(req, res)
   if (!session) return null
-  if (!session.access.budget) {
-    res.status(403).json({ error: BUDGET_DENIED_MSG, code: 'NO_BUDGET_ACCESS' })
+  if (!session.access.giuArea) {
+    res.status(403).json({ error: 'Access denied. CIB members or Secret / Top Secret clearance only.' })
     return null
   }
   return session

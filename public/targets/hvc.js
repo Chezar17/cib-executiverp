@@ -5,7 +5,7 @@
 
   // ── Auth + clock + idle timeout (via shared portal-auth.js) ──
   PortalAuth.init({
-    requireAccess: 'portal',  // server decides (api/_lib/access.js)
+    requireAccess: 'hvc',  // server decides (api/_lib/access.js)
     badgeEls: ['badgeDisplay'],
     clockEl:  'liveClock',
     onReady:  loadHVC,
@@ -99,10 +99,10 @@
         </div>
         ${r.notes ? `<div class="hvc-card-notes">${esc(r.notes)}</div>` : ''}
         <div class="hvc-warrant ${wc}"><div class="hvc-warrant-dot"></div> ${warrantyLabel(r.warrant_status)}</div>
-        <div class="hvc-card-actions">
+        ${(window.PortalAuth && PortalAuth.canModify('hvc', r.created_by)) ? `<div class="hvc-card-actions">
           <button class="hvc-edit-btn" onclick="editHvc(this)">✎ Edit</button>
           <button class="hvc-del-btn"  onclick="deleteHvc(this)">✕ Delete</button>
-        </div>
+        </div>` : ''}
       </div>`;
 
     // Click card body (not buttons) to open view modal
@@ -157,6 +157,9 @@
   // ── Init: load from DB (called by PortalAuth.init onReady) ──
   let RECORDS = [];
   async function loadHVC() {
+    // "Add" needs at least Contribute (User Management → Access Control)
+    const addBtn = document.querySelector('.hvc-add-btn')
+    if (addBtn && !(window.PortalAuth && PortalAuth.level('hvc') >= 2)) addBtn.style.display = 'none'
     try {
       const result = await apiCall('GET');
       RECORDS = result.data || [];
@@ -444,6 +447,10 @@
 
     document.getElementById('view-edit-btn').onclick = () => { closeViewModal(); openHvcModal(r); };
     document.getElementById('view-del-btn').onclick  = () => { closeViewModal(); deleteHvcById(r.id); };
+    // Edit / delete only for "Manage", or "Contribute" on own record (server checks too)
+    const mayEdit = !!(window.PortalAuth && PortalAuth.canModify('hvc', r.created_by));
+    document.getElementById('view-edit-btn').style.display = mayEdit ? '' : 'none';
+    document.getElementById('view-del-btn').style.display  = mayEdit ? '' : 'none';
 
     document.getElementById('hvc-view-modal').classList.add('open');
   }

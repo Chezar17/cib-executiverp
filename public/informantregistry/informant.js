@@ -1,6 +1,6 @@
 // ── AUTH + CLOCK + IDLE TIMEOUT ───────────────────────────────
   PortalAuth.init({
-    requireAccess: 'portal',  // server decides (api/_lib/access.js)
+    requireAccess: 'informant',  // server decides (api/_lib/access.js)
     badgeEls: ['badgeDisplay'],
     clockEl:  'liveClock',
     onReady:  loadInformants,
@@ -132,10 +132,10 @@
       </div>
       <div class="informant-footer">
         <div class="informant-status ${sc}"><div class="status-dot"></div> ${esc(r.status)}</div>
-        <div class="inf-card-actions">
+        ${(window.PortalAuth && PortalAuth.canModify('informant', r.created_by)) ? `<div class="inf-card-actions">
           <button class="inf-edit-btn" onclick="editInformant(this)">&#9998; Edit</button>
           ${deleteBtn}
-        </div>
+        </div>` : ''}
       </div>`;
     return div;
   }
@@ -179,9 +179,9 @@
   let RECORDS = [];
 
   async function loadInformants() {
-    // Add / edit / delete is for Secret and Top Secret only (the server enforces it too)
-    const cls = (sessionStorage.getItem('cib_classification') || '').toLowerCase().trim().replace(/[\s-]+/g, '_');
-    if (cls !== 'top_secret' && cls !== 'secret') document.body.classList.add('inf-readonly');
+    // Add needs "Contribute"; edit / delete needs "Manage" or own record (server checks too).
+    // Levels come from User Management → Access Control.
+    if (!(window.PortalAuth && PortalAuth.level('informant') >= 2)) document.body.classList.add('inf-readonly');
     try {
       const result = await apiCall('GET');
       RECORDS = result.data || [];

@@ -1098,10 +1098,12 @@ const WRITE_CL = ['secret', 'top_secret']
 let _releases    = []
 let _editingId   = null  
 let _photoBase64 = null   
-let _canWrite    = false
+let _canWrite    = false   // may publish (Contribute or Manage) — User Management → Access Control
+// May edit / delete this item? Manage = anyone's, Contribute = own (server checks too)
+function paCanEdit(rec) { return !!(window.PortalAuth && PortalAuth.canModify('announcements', rec && rec.created_by)) }
 
 PortalAuth.init({
-  requireAccess: 'portal',  // server decides (api/_lib/access.js)
+  requireAccess: 'announcements',  // server decides (api/_lib/access.js)
   loginHref:   '/Page_Login.html',
   nameEls:     [],
   badgeEls:    [],
@@ -1111,8 +1113,7 @@ PortalAuth.init({
   clearanceTitleEls: [],
   clockEl: null,
   onReady: function (badge, session) {
-    const cls = (session?.classification || '').toLowerCase().replace(/\s+/g, '_')
-    _canWrite  = WRITE_CL.includes(cls)
+    _canWrite  = !!(window.PortalAuth && PortalAuth.level('announcements') >= 2)
 
     const gate = document.getElementById('pa-access-gate')
     if (gate) { gate.style.opacity = '0'; gate.style.transition = 'opacity 0.4s'; setTimeout(() => gate.remove(), 400); }
@@ -1201,8 +1202,8 @@ function openEditForm(id) {
 
   document.getElementById('paFormEyebrow').textContent   = 'Editing · ' + (r.pr_number || '')
   document.getElementById('paFormTitleDisp').textContent = r.title || 'Edit Release'
-  document.getElementById('paDeleteBtn').style.display   = _canWrite ? 'inline-flex' : 'none'
-  document.getElementById('paDeleteBtn2').style.display  = _canWrite ? 'inline-flex' : 'none'
+  document.getElementById('paDeleteBtn').style.display   = paCanEdit(r) ? 'inline-flex' : 'none'
+  document.getElementById('paDeleteBtn2').style.display  = paCanEdit(r) ? 'inline-flex' : 'none'
 
   const shareUrl = buildShareUrl(r.pr_number)
   document.getElementById('paShareUrl').textContent    = shareUrl
@@ -1212,7 +1213,7 @@ function openEditForm(id) {
   document.getElementById('paDenied').style.display    = 'none'
   document.getElementById('paFormInner').style.display = 'block'
 
-  setFormReadOnly(!_canWrite)
+  setFormReadOnly(!paCanEdit(r))
 
   renderList()
 }
@@ -1544,11 +1545,11 @@ function openEditWantedForm(id) {
   populateWantedForm(w)
   document.getElementById('paWantedFormEyebrow').textContent = 'Editing · ' + (w.case_number || '')
   document.getElementById('paWantedFormTitle').textContent   = w.full_name || 'Edit Entry'
-  document.getElementById('paWantedDeleteBtn').style.display  = _canWrite ? 'inline-flex' : 'none'
-  document.getElementById('paWantedDeleteBtn2').style.display = _canWrite ? 'inline-flex' : 'none'
+  document.getElementById('paWantedDeleteBtn').style.display  = paCanEdit(w) ? 'inline-flex' : 'none'
+  document.getElementById('paWantedDeleteBtn2').style.display = paCanEdit(w) ? 'inline-flex' : 'none'
   document.getElementById('paWantedWelcome').style.display    = 'none'
   document.getElementById('paWantedFormInner').style.display  = 'block'
-  setWantedFormReadOnly(!_canWrite)
+  setWantedFormReadOnly(!paCanEdit(w))
   renderWantedList()
 }
 
@@ -1931,8 +1932,8 @@ function openEditNotifForm(id) {
   selectNotifType(n.type || 'announcement')
   document.getElementById('paNotifFormEyebrow').textContent  = 'Editing Notification'
   document.getElementById('paNotifFormTitle').textContent    = n.title || 'Edit'
-  document.getElementById('paNotifDeleteBtn').style.display  = _canWrite ? 'inline-flex' : 'none'
-  document.getElementById('paNotifDeleteBtn2').style.display = _canWrite ? 'inline-flex' : 'none'
+  document.getElementById('paNotifDeleteBtn').style.display  = paCanEdit(n) ? 'inline-flex' : 'none'
+  document.getElementById('paNotifDeleteBtn2').style.display = paCanEdit(n) ? 'inline-flex' : 'none'
   document.getElementById('paNotifFormInner').style.display  = 'block'
   renderNotifList()
 }

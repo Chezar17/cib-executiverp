@@ -1,11 +1,12 @@
 // Merged from api/finance-*.js — imported only by api/finance.js (one serverless function)
 
 import { allowMethods } from './http.js'
-import { requireBudgetSession } from './session.js'
+import { requireSection } from './session.js'
+import { canModify, levelMessage } from './access.js'
 import { getSupabase } from './supabase.js'
 
 export async function handleFinanceBalance(req, res) {
-  const session = await requireBudgetSession(req, res)  // Secret / Top Secret only
+  const session = await requireSection(req, res, 'budget', 1)  // rules: api/_lib/access.js
   if (!session) return
   const supabase = getSupabase()
   try {
@@ -69,7 +70,7 @@ export async function handleFinanceBalance(req, res) {
 }
 
 export async function handleFinanceCards(req, res) {
-  const session = await requireBudgetSession(req, res)  // Secret / Top Secret only
+  const session = await requireSection(req, res, 'budget', 1)  // rules: api/_lib/access.js
   if (!session) return
   const supabase = getSupabase()
   try {
@@ -90,6 +91,7 @@ export async function handleFinanceCards(req, res) {
       return res.status(200).json({ success: true, data: enriched })
     }
     if (req.method === 'POST') {
+      if (session.level < 2) return res.status(403).json({ error: levelMessage('budget', 2) })
       const { owner_badge, personal_balance, date_retrieved, label } = req.body
       if (owner_badge !== session.badge) {
         return res.status(403).json({ error: 'You can only create a card for yourself' })
@@ -148,7 +150,7 @@ export async function handleFinanceCards(req, res) {
         .eq('id', id)
         .single()
       if (!card) return res.status(404).json({ error: 'Card not found' })
-      if (card.owner_badge !== session.badge && session.classification !== 'top_secret') {
+      if (!canModify(session, 'budget', card.owner_badge)) {
         return res.status(403).json({ error: 'You can only delete your own card' })
       }
       const { error } = await supabase
@@ -166,7 +168,7 @@ export async function handleFinanceCards(req, res) {
 }
 
 export async function handleFinanceExpenses(req, res) {
-  const session = await requireBudgetSession(req, res)  // Secret / Top Secret only
+  const session = await requireSection(req, res, 'budget', 1)  // rules: api/_lib/access.js
   if (!session) return
   const supabase = getSupabase()
   try {
@@ -184,6 +186,7 @@ export async function handleFinanceExpenses(req, res) {
       return res.status(200).json({ success: true, data })
     }
     if (req.method === 'POST') {
+      if (session.level < 2) return res.status(403).json({ error: levelMessage('budget', 2) })
       const { card_id, description, expense_date, amount } = req.body
       if (!card_id)      return res.status(400).json({ error: 'card_id required' })
       if (!description)  return res.status(400).json({ error: 'Description required' })
@@ -240,7 +243,7 @@ export async function handleFinanceExpenses(req, res) {
         .eq('is_deleted', false)
         .single()
       if (!card) return res.status(404).json({ error: 'Card not found' })
-      if (card.owner_badge !== session.badge && session.classification !== 'top_secret') {
+      if (!canModify(session, 'budget', card.owner_badge)) {
         return res.status(403).json({ error: 'You can only edit your own expenses' })
       }
       const { data: otherExp } = await supabase
@@ -286,7 +289,7 @@ export async function handleFinanceExpenses(req, res) {
         .eq('id', expense.card_id)
         .single()
       if (!card) return res.status(404).json({ error: 'Card not found' })
-      if (card.owner_badge !== session.badge && session.classification !== 'top_secret') {
+      if (!canModify(session, 'budget', card.owner_badge)) {
         return res.status(403).json({ error: 'You can only delete your own expenses' })
       }
       const { error } = await supabase
@@ -304,7 +307,7 @@ export async function handleFinanceExpenses(req, res) {
 }
 
 export async function handleFinanceIncome(req, res) {
-  const session = await requireBudgetSession(req, res)  // Secret / Top Secret only
+  const session = await requireSection(req, res, 'budget', 1)  // rules: api/_lib/access.js
   if (!session) return
   const supabase = getSupabase()
   try {
@@ -322,6 +325,7 @@ export async function handleFinanceIncome(req, res) {
       return res.status(200).json({ success: true, data })
     }
     if (req.method === 'POST') {
+      if (session.level < 2) return res.status(403).json({ error: levelMessage('budget', 2) })
       const { card_id, description, income_date, amount } = req.body
       if (!card_id)     return res.status(400).json({ error: 'card_id required' })
       if (!description) return res.status(400).json({ error: 'Description required' })
@@ -360,7 +364,7 @@ export async function handleFinanceIncome(req, res) {
         .eq('id', income.card_id)
         .single()
       if (!card) return res.status(404).json({ error: 'Card not found' })
-      if (card.owner_badge !== session.badge && session.classification !== 'top_secret') {
+      if (!canModify(session, 'budget', card.owner_badge)) {
         return res.status(403).json({ error: 'You can only delete your own income entries' })
       }
       const { error } = await supabase

@@ -9,6 +9,9 @@
 //    POST /api/login?action=um-create               → register a new user
 //    POST /api/login?action=um-update               → edit a user  { id, changes }
 //    POST /api/login?action=um-set-active           → deactivate / reactivate { id, active }
+//    GET  /api/login?action=um-rules                → access rules (Access Control tab)
+//    POST /api/login?action=um-rules-save           → save rules { rules }
+//    POST /api/login?action=um-rules-reset          → back to the default rules
 //
 //  DATABASE: run docs/sql/user-management.sql first.
 // ============================================================
@@ -16,6 +19,10 @@
 import crypto from 'crypto'
 import { ALL_CLASSIFICATIONS } from './config.js'
 import { touchSession } from './session.js'
+import {
+  SECTIONS, GROUPS, CLASSIFICATIONS, CLASS_LABELS, LEVEL_NAMES,
+  defaultRules, sanitizeRules, loadRules, saveRules, resetRules, clearRulesCache,
+} from './access.js'
 
 const LOG_TABLE = 'user_activity_log'
 const ACTIVITY_PAGE = 50
@@ -297,12 +304,77 @@ async function setActive(supabase, actor, body, res) {
   return res.status(200).json({ user: data })
 }
 
+// ── ACCESS CONTROL (rules per section × classification × CIB) ──
+function diffRules(before, after) {
+  const changes = []
+  for (const sec of SECTIONS) {
+    for (const g of GROUPS) {
+      const a = before[sec.key][g], b = after[sec.key][g]
+      if (a !== b) changes.push({ section: sec.key, group: g, from: a, to: b })
+    }
+  }
+  return changes
+}
+
+async function getRules(supabase, res) {
+  clearRulesCache()
+  const { rules, meta } = await loadRules(supabase, { withMeta: true })
+  return res.status(200).json({
+    sections: SECTIONS, groups: GROUPS, classifications: CLASSIFICATIONS,
+    classLabels: CLASS_LABELS, levels: LEVEL_NAMES,
+    rules, defaults: defaultRules(), meta,
+  })
+}
+
+async function saveRulesRoute(supabase, actor, body, res) {
+  if (!body.rules || typeof body.rules !== 'object') throw new InputError('Rules are missing.')
+  for (const sec of SECTIONS) {
+    const row = body.rules[sec.key]
+    if (!row || typeof row !== 'object') throw new InputError(`Rules for ${sec.label} are missing.`)
+    for (const g of GROUPS) {
+      const v = row[g]
+      if (!Number.isInteger(v) || v < 0 || v > 3) throw new InputError(`Invalid level for ${sec.label}.`)
+      if (sec.kind === 'doc' && v > 1) throw new InputError(`${sec.label} can only be "No access" or "View".`)
+    }
+  }
+  clearRulesCache()
+  const { rules: before, meta } = await loadRules(supabase, { withMeta: true })
+  const next = sanitizeRules(body.rules)
+  const changes = diffRules(before, next)
+  if (!changes.length) return res.status(200).json({ rules: before, unchanged: true, meta })
+  try {
+    await saveRules(supabase, next, actor.badge)
+  } catch (err) {
+    console.error('um-rules-save error:', err)
+    return res.status(500).json({ error: 'Could not save the rules. Has docs/sql/access-rules.sql been run in Supabase?' })
+  }
+  await writeLog(supabase, actor, 'update_access_rules', { badge: null, name: 'Access Control' }, { rule_changes: changes })
+  const fresh = await loadRules(supabase, { withMeta: true })
+  return res.status(200).json({ rules: fresh.rules, meta: fresh.meta, changed: changes.length })
+}
+
+async function resetRulesRoute(supabase, actor, res) {
+  clearRulesCache()
+  const { rules: before } = await loadRules(supabase, { withMeta: true })
+  const def = defaultRules()
+  const changes = diffRules(before, def)
+  try {
+    await resetRules(supabase)
+  } catch (err) {
+    console.error('um-rules-reset error:', err)
+    return res.status(500).json({ error: 'Could not reset the rules. Has docs/sql/access-rules.sql been run in Supabase?' })
+  }
+  if (changes.length) await writeLog(supabase, actor, 'reset_access_rules', { badge: null, name: 'Access Control' }, { rule_changes: changes })
+  const fresh = await loadRules(supabase, { withMeta: true })
+  return res.status(200).json({ rules: fresh.rules, meta: fresh.meta, changed: changes.length })
+}
+
 // ── ENTRY POINT (called from api/login.js) ───────────────────
 export async function handleUserManagement(req, res, supabase, action) {
   res.setHeader('Cache-Control', 'no-store')
 
-  const READ = { 'um-list': true, 'um-activity': true }
-  const WRITE = { 'um-create': true, 'um-update': true, 'um-set-active': true }
+  const READ = { 'um-list': true, 'um-activity': true, 'um-rules': true }
+  const WRITE = { 'um-create': true, 'um-update': true, 'um-set-active': true, 'um-rules-save': true, 'um-rules-reset': true }
   if (!READ[action] && !WRITE[action]) return res.status(404).json({ error: 'Not found' })
   if (READ[action] && req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' })
   if (WRITE[action] && req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
@@ -317,6 +389,9 @@ export async function handleUserManagement(req, res, supabase, action) {
     if (action === 'um-create')     return await createUser(supabase, actor, body, res)
     if (action === 'um-update')     return await updateUser(supabase, actor, body, res)
     if (action === 'um-set-active') return await setActive(supabase, actor, body, res)
+    if (action === 'um-rules')       return await getRules(supabase, res)
+    if (action === 'um-rules-save')  return await saveRulesRoute(supabase, actor, body, res)
+    if (action === 'um-rules-reset') return await resetRulesRoute(supabase, actor, res)
   } catch (err) {
     if (err instanceof InputError) return res.status(400).json({ error: err.message })
     console.error('User management error:', err)
