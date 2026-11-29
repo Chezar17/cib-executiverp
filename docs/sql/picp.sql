@@ -34,12 +34,17 @@ CREATE TABLE IF NOT EXISTS public.picp_certificates (
   issued_by    text
 );
 
--- The number can never be deleted or changed (not even from the Supabase table editor)
+-- The number can never be changed, and cannot be deleted from the Supabase table editor.
+-- Only the super admin "Delete" button on the PICP page can remove it (through
+-- picp_delete_certificate below). A removed number is never given to anyone again.
 CREATE OR REPLACE FUNCTION public.picp_certificates_lock()
 RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN
-    RAISE EXCEPTION 'PICP certificate numbers cannot be deleted (%).', OLD.cert_number;
+    IF current_setting('picp.allow_delete', true) = 'on' THEN
+      RETURN OLD;
+    END IF;
+    RAISE EXCEPTION 'PICP certificate numbers can only be deleted from the PICP page (%).', OLD.cert_number;
   END IF;
   IF NEW.cert_number IS DISTINCT FROM OLD.cert_number OR NEW.badge IS DISTINCT FROM OLD.badge THEN
     RAISE EXCEPTION 'PICP certificate numbers cannot be changed (%).', OLD.cert_number;
@@ -51,6 +56,18 @@ DROP TRIGGER IF EXISTS picp_certificates_lock_trg ON public.picp_certificates;
 CREATE TRIGGER picp_certificates_lock_trg
   BEFORE UPDATE OR DELETE ON public.picp_certificates
   FOR EACH ROW EXECUTE FUNCTION public.picp_certificates_lock();
+
+-- Used only by the server when a super admin deletes an approved registration
+CREATE OR REPLACE FUNCTION public.picp_delete_certificate(p_badge text)
+RETURNS text LANGUAGE plpgsql AS $$
+DECLARE v text;
+BEGIN
+  PERFORM set_config('picp.allow_delete', 'on', true);
+  DELETE FROM public.picp_certificates WHERE badge = p_badge RETURNING cert_number INTO v;
+  PERFORM set_config('picp.allow_delete', 'off', true);
+  RETURN v;
+END $$;
+REVOKE ALL ON FUNCTION public.picp_delete_certificate(text) FROM PUBLIC, anon, authenticated;
 
 -- Give a person their number (returns the existing one if they already have it)
 CREATE OR REPLACE FUNCTION public.picp_issue_certificate(p_badge text, p_issued_by text)

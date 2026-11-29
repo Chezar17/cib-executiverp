@@ -6,12 +6,16 @@
 //    POST /api/onboarding?action=picp-register → register { agree: true }
 //    GET  /api/onboarding?action=picp-list     → all registrations   [super admin]
 //    POST /api/onboarding?action=picp-review   → { id, decision: 'approve'|'reject', reason } [super admin]
+//    POST /api/onboarding?action=picp-delete   → { id }  delete a registration (any status) [super admin]
+//         Deleting an APPROVED registration also deletes that person's TPIC number.
+//         The number is never given to anyone again (the counter keeps going).
 //
 //  Rules:
 //    - Anyone logged in can open the page.
 //    - CIB members (CIB = true) can read it but cannot register.
 //    - One pending registration at a time; after a rejection you may register again.
-//    - Approved → a permanent number TPIC-0001… (picp_certificates, locked in the database).
+//    - Approved → a number TPIC-0001… (picp_certificates, locked in the database —
+//      only the super admin Delete on the PICP page can remove it).
 //    - Approve / reject sends a notification to the bell 🔔 and is recorded in
 //      User Management → Activity History.
 //  Database: docs/sql/picp.sql
@@ -233,11 +237,41 @@ async function review(supabase, session, body, res) {
   return res.status(200).json({ registration: data })
 }
 
+async function remove(supabase, session, body, res) {
+  const admin = await requireSuperAdmin(supabase, session, res)
+  if (!admin) return
+  const id = Number(body.id)
+  if (!Number.isInteger(id) || id <= 0) throw new InputError('Invalid registration id.')
+
+  const { data: reg, error: findErr } = await supabase.from(REG).select('*').eq('id', id).maybeSingle()
+  if (findErr) throw findErr
+  if (!reg) return res.status(404).json({ error: 'This registration was already deleted.' })
+
+  // Approved → remove the certificate number first, so a half-finished delete
+  // never leaves someone "certified" without a registration behind it.
+  let removedCert = null
+  if (reg.status === 'approved') {
+    const { data: certNo, error: certErr } = await supabase.rpc('picp_delete_certificate', { p_badge: reg.badge })
+    if (certErr) {
+      console.error('picp_delete_certificate error:', certErr)
+      return res.status(500).json({ error: 'Could not delete the certificate number. Has docs/sql/picp-delete.sql been run?' })
+    }
+    removedCert = certNo || reg.cert_number || null
+  }
+
+  const { error } = await supabase.from(REG).delete().eq('id', id)
+  if (error) throw error
+
+  await logActivity(supabase, admin, 'picp_delete', { badge: reg.badge, name: reg.profile?.name || reg.badge },
+    { status: reg.status, cert_number: removedCert || undefined })
+  return res.status(200).json({ deleted: id, status: reg.status, cert_number: removedCert })
+}
+
 /** Entry point (called from api/onboarding.js after the login check). */
 export async function handlePicp(req, res, supabase, session, action) {
   res.setHeader('Cache-Control', 'no-store')
   const READ = { 'picp-me': 1, 'picp-list': 1 }
-  const WRITE = { 'picp-register': 1, 'picp-review': 1 }
+  const WRITE = { 'picp-register': 1, 'picp-review': 1, 'picp-delete': 1 }
   if (!READ[action] && !WRITE[action]) return res.status(404).json({ error: 'Not found' })
   if (READ[action] && req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' })
   if (WRITE[action] && req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
@@ -247,6 +281,7 @@ export async function handlePicp(req, res, supabase, session, action) {
     if (action === 'picp-register') return await register(supabase, session, body, res)
     if (action === 'picp-list') return await list(supabase, session, res)
     if (action === 'picp-review') return await review(supabase, session, body, res)
+    if (action === 'picp-delete') return await remove(supabase, session, body, res)
   } catch (err) {
     if (err instanceof InputError) return res.status(400).json({ error: err.message })
     if (tableMissing(err)) return sqlHint(res)

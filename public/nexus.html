@@ -98,7 +98,7 @@
         <span class="nx-nav-badge" style="background:rgba(39,174,96,0.1);color:#27AE60;border:1px solid rgba(39,174,96,0.35);">LIVE</span>
       </a>
       <a class="nx-nav-item" href="/picp/picp.html" style="text-decoration:none;">
-        <div class="nx-nav-icon"><svg viewBox="0 0 24 24"><path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1.2 15.2-3.6-3.6 1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4-6.6 6.6z"/></svg></div>
+        <div class="nx-nav-icon"><svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1.2 15.2l-3.6-3.6 1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4-6.6 6.6z"/></svg></div>
         <span class="nx-nav-label">PICP Certification</span>
         <span class="nx-nav-badge" style="background:rgba(79,195,247,0.1);color:#4fc3f7;border:1px solid rgba(79,195,247,0.35);">NEW</span>
       </a>
@@ -356,19 +356,19 @@
               </div>
             </a>
 
-            <!-- PATROL INVESTIGATOR CERTIFICATION PROGRAMME — open to everyone logged in -->
-            <a class="dash-mod" href="/picp/picp.html" style="text-decoration:none;border-top:2px solid #4fc3f7;background:linear-gradient(135deg,rgba(10,30,45,0.45),transparent);">
+            <!-- PATROL INVESTIGATOR CERTIFICATION PROGRAMME — open to everyone -->
+            <a class="dash-mod mod-gold" href="/picp/picp.html" style="text-decoration:none;border-color:rgba(79,195,247,0.35);">
               <div class="dash-mod-top">
-                <div class="dash-mod-icon" style="border-color:rgba(79,195,247,0.3);background:rgba(79,195,247,0.06);">
-                  <svg viewBox="0 0 24 24" style="fill:#4fc3f7;"><path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1.2 15.2-3.6-3.6 1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4-6.6 6.6z"/></svg>
+                <div class="dash-mod-icon" style="color:#4fc3f7;">
+                  <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1.2 15.2l-3.6-3.6 1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4-6.6 6.6z"/></svg>
                 </div>
-                <span class="dash-mod-badge" style="background:rgba(79,195,247,0.1);color:#4fc3f7;border-color:rgba(79,195,247,0.35);">Open Registration</span>
+                <span class="dash-mod-badge" style="background:rgba(79,195,247,0.1);color:#4fc3f7;border-color:rgba(79,195,247,0.35);">Registration Open</span>
               </div>
-              <div class="dash-mod-name" style="color:#4fc3f7;">Patrol Investigator Certification</div>
-              <div class="dash-mod-desc">PICP · Register · Training &amp; exams · Investigation &amp; interrogation rights for patrol</div>
+              <div class="dash-mod-name">Patrol Investigator Certification</div>
+              <div class="dash-mod-desc">PICP · Register · Interactive case simulation · English / Bahasa Indonesia</div>
               <div class="dash-mod-footer">
-                <span class="dash-mod-meta">Officers &amp; Deputies</span>
-                <span class="dash-mod-arrow" style="color:#4fc3f7;">›</span>
+                <span class="dash-mod-meta">CIB × Patrol</span>
+                <span class="dash-mod-arrow">›</span>
               </div>
             </a>
 
@@ -3374,7 +3374,9 @@ document.addEventListener('DOMContentLoaded', () => {
   function today () { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') }
   function set (id, v) { const el = document.getElementById(id); if (el) el.textContent = v }
 
-  const blocked = {}   // e.g. no Case Board access → stop asking for cases (the bell still works)
+  // No access to one part (e.g. no Case Board access) → stop asking for that part only.
+  // The bell itself works for everyone who is logged in (Case Board + PICP notifications).
+  const blocked = {}
   async function get (what) {
     if (blocked[what]) throw new Error('no access')
     const r = await fetch(API + what, { headers: { 'x-session-token': token() } })
@@ -3388,13 +3390,16 @@ document.addEventListener('DOMContentLoaded', () => {
       const j = await get('notifications')
       list = j.notifications || []
     } catch (_) { list = [] }
-    // Case Board counters count only Case Board notifications (the bell shows all, incl. PICP)
-    const unread = list.filter(n => !n.is_read && n.kind !== 'picp' && n.case_id).length
-    set('cbfUnread', unread)
+    const unread = list.filter(n => !n.is_read).length
+    const cbUnread = list.filter(n => !n.is_read && !isPicp(n)).length   // Case Board counter: Case Board only
+    set('cbfUnread', cbUnread)
     const nav = document.getElementById('cbNavCount')
-    if (nav) { nav.style.display = unread ? '' : 'none'; nav.textContent = unread > 9 ? '9+' : String(unread) }
+    if (nav) { nav.style.display = cbUnread ? '' : 'none'; nav.textContent = cbUnread > 9 ? '9+' : String(cbUnread) }
     if (window.nxRefreshNotifBell) window.nxRefreshNotifBell()
   }
+
+  /** PICP notifications are not about a Case Board case */
+  function isPicp (n) { return n.kind === 'picp' || !n.case_id }
 
   async function loadSummary () {
     try {
@@ -3424,10 +3429,9 @@ document.addEventListener('DOMContentLoaded', () => {
         list.slice(0, 15).map(n => {
           const lines = n.lines || []
           const sub = (n.count || 1) > 1 ? lines.slice(-2).map(l => l.text).join(' · ') : (n.case_title || '')
-          // PICP notifications (no case) open the PICP page
-          if (n.kind === 'picp' || !n.case_id) {
-            return '<a class="cbt-item cbt-item--picp' + (n.is_read ? '' : ' unread') + '" href="/picp/picp.html" onclick="CBNotif.openId(event,\'' + esc(n.id) + '\')">' +
-              '<div class="cbt-code">PICP</div>' +
+          if (isPicp(n)) {
+            return '<a class="cbt-item' + (n.is_read ? '' : ' unread') + '" href="/picp/picp.html" onclick="CBNotif.openId(event,\'' + esc(n.id) + '\')">' +
+              '<div class="cbt-code" style="color:#4fc3f7;">PICP</div>' +
               '<div class="cbt-title">' + esc(title(n)) + '</div>' +
               '<div class="cbt-line">' + esc(n.case_title || 'Patrol Investigator Certification') + '</div>' +
               '<div class="cbt-meta">' + esc(ago(n.updated_at)) + '</div></a>'
@@ -3446,6 +3450,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } catch (_) {}
     },
     openId: function (e, id) {
+      // single notification (PICP) → mark read in the background, then follow the link
       try {
         fetch(API + 'notifications', { method: 'PUT', keepalive: true, headers: { 'x-session-token': token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id }) })
       } catch (_) {}
