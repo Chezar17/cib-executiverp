@@ -6,7 +6,7 @@
 //  POST /api/reports                     → create new report + all sub-items
 //  *    /api/reports?board=…             → Detective Case Board (api/_lib/case-board.js)
 //  GET  /api/reports?public=<code>      → COURT REPORT (no login): the report that the
-//                                          link /report/<code> shows. Read-only.
+//                                          link /report?k=<code> shows. Read-only.
 //  GET  /api/reports?people=cib         → CIB detectives (Lead Investigator list)
 // ============================================================
 import { randomBytes } from 'crypto'

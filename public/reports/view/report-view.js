@@ -9,7 +9,7 @@
   const $ = (id) => document.getElementById(id)
   const paper = $('rvPaper')
 
-  // ── Which report? /report/<code>  (or ?k=<code> when testing locally)
+  // ── Which report? /report?k=<code>  (the form /report/<code> is also accepted)
   function linkCode() {
     const m = location.pathname.match(/\/report\/([A-Fa-f0-9]{32,96})\/?$/)
     if (m) return m[1]
@@ -340,7 +340,7 @@
   $('rvPrint').addEventListener('click', () => window.print())
   $('rvCopy').addEventListener('click', async () => {
     const code = linkCode()
-    const url = code ? location.origin + '/report/' + code : location.href
+    const url = code ? location.origin + '/report?k=' + code : location.href
     try { await navigator.clipboard.writeText(url) }
     catch (_) {
       const ta = document.createElement('textarea'); ta.value = url; document.body.appendChild(ta); ta.select()

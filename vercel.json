@@ -35,7 +35,7 @@
     { "src": "/portal/finance",          "dest": "/public/budget/finance.html"  },
     { "src": "/portal/users",            "dest": "/public/usermgmt/users.html"  },
     { "src": "/portal",                  "dest": "/public/nexus.html"           },
-    { "src": "/report/([A-Fa-f0-9]+)/?", "dest": "/public/reports/view/report-view.html" },
+    { "src": "/report/([A-Fa-f0-9]+)/?", "dest": "/public/report.html" },
 
     { "src": "/(.*)", "dest": "/public/$1" }
   ],

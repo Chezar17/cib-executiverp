@@ -291,7 +291,7 @@ function fmtDateTimeShort(iso) {
 
 // ── Court report link ───────────────────────────────────────
 let publicKey = null;
-function reportLink() { return publicKey ? location.origin + '/report/' + publicKey : ''; }
+function reportLink() { return publicKey ? location.origin + '/report?k=' + publicKey : ''; }
 function paintLinkBar() {
   const bar = document.getElementById('irLinkBar');
   const url = reportLink();
