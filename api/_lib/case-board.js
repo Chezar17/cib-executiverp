@@ -63,7 +63,7 @@ const CASE_COLUMNS =
   'created_by,created_by_name,created_at,updated_by,updated_at,completed_at,case_type'
 const NOTIF_COLUMNS = 'id,case_id,case_no,case_title,kind,count,lines,actor_name,is_read,created_at,updated_at'
 
-const LIMITS = { title: 200, description: 20000, tag: 30, tags: 12, checklist: 60, checkText: 300, comment: 5000, assignees: 20 }
+const LIMITS = { title: 200, description: 60000, tag: 30, tags: 12, checklist: 60, checkText: 300, comment: 5000, assignees: 20 }
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const MENTION_RE = /@\[([^\]\n]{1,80})\]\(([^()\s\[\]]{1,120})\)/g
@@ -108,6 +108,67 @@ function viewFor(kind, badge, c) {
   // Patrol members have no access to investigation reports
   if (kind !== 'full') { out.linked_report_id = null; out.linked_report_number = null }
   return out
+}
+
+// ── Rich text case notes: keep only safe formatting ─────────
+//  Allowed: paragraphs, line breaks, bold, italic, underline, strike,
+//  headings, bullet / numbered lists, quotes, code, and http(s) links.
+//  Everything else (scripts, styles, images, event handlers…) is removed.
+const RICH_TAGS = { p: 'p', div: 'div', br: 'br', b: 'b', strong: 'b', i: 'i', em: 'i', u: 'u', s: 's', strike: 's', del: 's',
+  h2: 'h2', h3: 'h3', h4: 'h3', ul: 'ul', ol: 'ol', li: 'li', blockquote: 'blockquote', code: 'code', pre: 'pre' }
+function richEscText(t) {
+  return String(t).replace(/&(?!(#\d{1,7}|#x[0-9a-f]{1,6}|[a-z][a-z0-9]{1,31});)/gi, '&amp;')
+    .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+function richDecode(t) {
+  return String(t).replace(/&quot;/g, '"').replace(/&#0*39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+}
+function richTag(tag) {
+  const m = /^<\s*(\/?)\s*([a-z][a-z0-9]*)\b([^>]*)>$/i.exec(tag)
+  if (!m) return ''
+  const close = m[1] === '/'
+  const name = m[2].toLowerCase()
+  if (name === 'a') {
+    if (close) return '</a>'
+    const h = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(m[3])
+    const url = h ? richDecode(h[1] != null ? h[1] : h[2] != null ? h[2] : h[3]).trim() : ''
+    if (!/^https?:\/\/[^\s<>"']+$/i.test(url)) return '<a>'
+    return '<a href="' + richEscText(url) + '" target="_blank" rel="noopener noreferrer">'
+  }
+  const t = RICH_TAGS[name]
+  if (!t) return ''
+  if (t === 'br') return close ? '' : '<br>'
+  return close ? '</' + t + '>' : '<' + t + '>'
+}
+function cleanRich(html, max) {
+  let s = String(html == null ? '' : html).replace(/\u0000/g, '')
+  if (max && s.length > max) s = s.slice(0, max)
+  // Drop whole blocks whose content must never show (scripts, styles…)
+  s = s.replace(/<(script|style|iframe|object|embed|template|noscript|svg|math)\b[\s\S]*?<\/\1\s*>/gi, '')
+  s = s.replace(/<!--[\s\S]*?-->/g, '')
+  let out = ''
+  let last = 0
+  const re = /<[^<>]*>/g
+  let m
+  while ((m = re.exec(s))) {
+    out += richEscText(s.slice(last, m.index))
+    out += richTag(m[0])
+    last = re.lastIndex
+  }
+  out += richEscText(s.slice(last))
+  // A list / heading / quote can't sit inside a paragraph — unwrap it
+  out = out.replace(/<(p|div)>(\s*<(ul|ol|h2|h3|blockquote|pre)>)/g, '$2')
+    .replace(/(<\/(ul|ol|h2|h3|blockquote|pre)>\s*)<\/(p|div)>/g, '$1')
+  const textOnly = out.replace(/<[^>]*>/g, '').replace(/&nbsp;|&#160;| /g, '').trim()
+  return textOnly ? out.trim() : ''
+}
+/** Rich notes start with a tag; older notes are plain text */
+function isRichNotes(s) { return /^\s*</.test(String(s || '')) }
+
+/** Case notes: rich (HTML) notes are cleaned; older plain-text notes stay plain */
+function cleanNotes(v) {
+  if (v == null) return ''
+  return isRichNotes(v) ? cleanRich(v, LIMITS.description) : cleanText(v, LIMITS.description)
 }
 
 // ── Small helpers ─────────────────────────────────────────────
@@ -415,7 +476,7 @@ export async function handleCaseBoard(req, res) {
           if (!badges.includes(me)) badges = [me, ...badges].slice(0, LIMITS.assignees)
         }
       }
-      const description = cleanText(body.description, LIMITS.description)
+      const description = cleanNotes(body.description)
       const checklist = cleanChecklist(body.checklist)
       const descMent = await validUsers(sb, mentionsIn(description), 50)
       const checkMent = await validUsers(sb, checklistMentions(checklist), 50)
@@ -515,7 +576,7 @@ export async function handleCaseBoard(req, res) {
         if (t !== old.title) { patch.title = t; events.push(`renamed the case to "${t}"`) }
       }
       if (has('description')) {
-        const d = cleanText(body.description, LIMITS.description)
+        const d = cleanNotes(body.description)
         if (d !== (old.description || '')) {
           patch.description = d
           events.push('updated the case notes')

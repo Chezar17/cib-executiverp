@@ -178,8 +178,6 @@
       try { saved = sessionStorage.getItem(TAB_KEY) } catch (_) {}
       // Patrol opens on Patrol Cases; CIB opens on CIB Cases
       tab = saved === 'patrol' || saved === 'cib' ? saved : (viewer.kind === 'full' && viewer.cib ? 'cib' : 'patrol')
-      // Classified Patrol sees their own cases first (they can untick it)
-      if (viewer.kind === 'patrol') $('fMine').checked = true
     }
     paintTabs()
   }
@@ -254,7 +252,7 @@
       if (mine && !(c.assignees || []).includes(me.badge) && c.created_by !== me.badge) return false
       if (q) {
         const hay = [
-          code(c), c.title, toEdit(c.description), (c.tags || []).join(' '), c.linked_report_number,
+          code(c), c.title, notesPlain(c.description), (c.tags || []).join(' '), c.linked_report_number,
           (c.assignees || []).map(nameOf).join(' '),
         ].join(' ').toLowerCase()
         if (!hay.includes(q)) return false
@@ -285,6 +283,18 @@
     }).join('')
   }
 
+  /** Full names of the people on a case, shown right on the card */
+  function peopleRow(list) {
+    list = list || []
+    if (!list.length) return '<div class="cb-card-people none">Unassigned</div>'
+    const shown = list.slice(0, 3)
+    const rest = list.slice(3)
+    return '<div class="cb-card-people">' +
+      shown.map((b) => `<span class="cb-pp${b === me.badge ? ' me' : ''}" title="${esc(nameOf(b))}">${avatar(b, 'sm')}<span class="cb-pp-n">${esc(nameOf(b))}</span></span>`).join('') +
+      (rest.length ? `<span class="cb-pp more" title="${esc(rest.map(nameOf).join(', '))}">+${rest.length} more</span>` : '') +
+      '</div>'
+  }
+
   function lockedCardHtml(c) {
     return `
       <article class="cb-card locked" draggable="false" tabindex="0" data-id="${esc(c.id)}" data-locked="1" title="You are not assigned to this case">
@@ -294,7 +304,7 @@
           <span class="cb-lock" style="margin-left:auto">&#128274; LOCKED</span>
         </div>
         <div class="cb-card-title">${esc(c.title)}</div>
-        <div class="cb-card-foot"><span class="cb-avatars">${(c.assignees || []).slice(0, 4).map(avatar).join('')}${(c.assignees || []).length > 4 ? `<span class="cb-av" style="background:#334">+${c.assignees.length - 4}</span>` : ''}</span></div>
+        ${peopleRow(c.assignees)}
       </article>`
   }
 
@@ -318,7 +328,8 @@
         </div>
         <div class="cb-card-title">${esc(c.title)}</div>
         ${(c.tags || []).length ? `<div class="cb-card-tags">${c.tags.map((t) => `<span class="cb-chip">${esc(t)}</span>`).join('')}</div>` : ''}
-        <div class="cb-card-foot">${foot.join('')}<span class="cb-avatars">${(c.assignees || []).slice(0, 4).map(avatar).join('')}${(c.assignees || []).length > 4 ? `<span class="cb-av" style="background:#334">+${c.assignees.length - 4}</span>` : ''}</span></div>
+        ${peopleRow(c.assignees)}
+        ${foot.length ? `<div class="cb-card-foot">${foot.join('')}</div>` : ''}
       </article>`
   }
 
@@ -452,23 +463,12 @@
     })
 
     // Case notes: shown with highlighted @mentions; click to edit, leaves edit mode on blur (saves)
-    const d = $('mDesc')
     const view = $('mDescView')
     view.addEventListener('click', (e) => { if (!e.target.closest('a')) startDescEdit() })
     view.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); startDescEdit() } })
-    d.addEventListener('input', () => autoGrow(d, 180))
-    d.addEventListener('blur', () => {
-      if (!current) return
-      const val = toStore(d.value).trim()
-      d.hidden = true
-      view.hidden = false
-      if (mode === 'create') { current.description = val; renderDescView() }
-      else if (mode === 'edit' && val !== (current.description || '')) change({ description: val })
-      else renderDescView()
-    })
+    bindNotesEditor()
 
     attachMentions($('mComment'))
-    attachMentions(d)
     attachMentions($('mCheckInput'))
 
     $('mStatus').addEventListener('change', (e) => { paintStatus(e.target.value); change({ status: e.target.value }) })
@@ -581,7 +581,7 @@
     $('mDivision').value = c.division
     $('mStart').value = c.start_date || ''
     $('mDue').value = c.due_date || ''
-    if ($('mDesc').hidden) renderDescView()
+    if ($('mDescWrap').hidden) renderDescView()
     setReportField(c)
     renderAssignees()
     renderTags()
@@ -597,10 +597,13 @@
   }
 
   function closeModal() {
+    // Save notes that are still being edited before the window closes
+    if (current && !$('mDescWrap').hidden) finishDescEdit()
     if (document.activeElement && $('caseModal').contains(document.activeElement)) document.activeElement.blur()
     closePicker()
     closeMentionBox()
-    $('mDesc').hidden = true
+    $('mDescWrap').hidden = true
+    $('mDescLink').hidden = true
     $('mDescView').hidden = false
     $('caseModal').hidden = true
     document.body.style.overflow = ''
@@ -675,7 +678,7 @@
 
   async function createCase() {
     current.title = $('mTitle').value.trim()
-    if (!$('mDesc').hidden) current.description = toStore($('mDesc').value).trim()
+    if (!$('mDescWrap').hidden) current.description = notesFromEditor()
     if (!current.title) { toast('Give the case a title first', 'error'); $('mTitle').focus(); return }
     return guarded('create', $('mCreate'), 'Creating…', async () => {
       $('mCancel').disabled = true
@@ -884,18 +887,289 @@
   function renderDescView() {
     const v = $('mDescView')
     const txt = current && current.description
+    const isRich = !!txt && isRichNotes(txt)
     v.classList.toggle('empty', !txt)
-    v.innerHTML = txt ? rich(txt) : 'Click to add case notes… Type @ to mention a detective.'
+    v.classList.toggle('is-rich', isRich)
+    v.innerHTML = !txt ? 'Click to add case notes… Type @ to mention a detective.'
+      : isRich ? mentionChips(cleanRich(txt)) : rich(txt)
   }
   function startDescEdit() {
     if (!current) return
     const d = $('mDesc')
-    d.value = toEdit(current.description)
+    d.innerHTML = notesToEditor(current.description)
     $('mDescView').hidden = true
-    d.hidden = false
-    autoGrow(d, 180)
+    $('mDescLink').hidden = true
+    $('mDescWrap').hidden = false
+    paintEmpty()
     d.focus()
-    d.setSelectionRange(d.value.length, d.value.length)
+    try { document.execCommand('styleWithCSS', false, false); document.execCommand('defaultParagraphSeparator', false, 'p') } catch (_) {}
+    const r = document.createRange()
+    r.selectNodeContents(d)
+    r.collapse(false)
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r)
+    paintToolbar()
+  }
+  function finishDescEdit() {
+    if (!current || $('mDescWrap').hidden) return
+    const val = notesFromEditor()
+    $('mDescWrap').hidden = true
+    $('mDescLink').hidden = true
+    $('mDescView').hidden = false
+    closeMentionBox()
+    if (mode === 'create') { current.description = val; renderDescView() }
+    else if (mode === 'edit' && val !== (current.description || '')) change({ description: val })
+    else renderDescView()
+  }
+
+  // ── Rich text case notes: keep only safe formatting ─────────
+  //  Allowed: paragraphs, line breaks, bold, italic, underline, strike,
+  //  headings, bullet / numbered lists, quotes, code, and http(s) links.
+  //  Everything else (scripts, styles, images, event handlers…) is removed.
+  const RICH_TAGS = { p: 'p', div: 'div', br: 'br', b: 'b', strong: 'b', i: 'i', em: 'i', u: 'u', s: 's', strike: 's', del: 's',
+    h2: 'h2', h3: 'h3', h4: 'h3', ul: 'ul', ol: 'ol', li: 'li', blockquote: 'blockquote', code: 'code', pre: 'pre' }
+  function richEscText(t) {
+    return String(t).replace(/&(?!(#\d{1,7}|#x[0-9a-f]{1,6}|[a-z][a-z0-9]{1,31});)/gi, '&amp;')
+      .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  }
+  function richDecode(t) {
+    return String(t).replace(/&quot;/g, '"').replace(/&#0*39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+  }
+  function richTag(tag) {
+    const m = /^<\s*(\/?)\s*([a-z][a-z0-9]*)\b([^>]*)>$/i.exec(tag)
+    if (!m) return ''
+    const close = m[1] === '/'
+    const name = m[2].toLowerCase()
+    if (name === 'a') {
+      if (close) return '</a>'
+      const h = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(m[3])
+      const url = h ? richDecode(h[1] != null ? h[1] : h[2] != null ? h[2] : h[3]).trim() : ''
+      if (!/^https?:\/\/[^\s<>"']+$/i.test(url)) return '<a>'
+      return '<a href="' + richEscText(url) + '" target="_blank" rel="noopener noreferrer">'
+    }
+    const t = RICH_TAGS[name]
+    if (!t) return ''
+    if (t === 'br') return close ? '' : '<br>'
+    return close ? '</' + t + '>' : '<' + t + '>'
+  }
+  function cleanRich(html, max) {
+    let s = String(html == null ? '' : html).replace(/\u0000/g, '')
+    if (max && s.length > max) s = s.slice(0, max)
+    // Drop whole blocks whose content must never show (scripts, styles…)
+    s = s.replace(/<(script|style|iframe|object|embed|template|noscript|svg|math)\b[\s\S]*?<\/\1\s*>/gi, '')
+    s = s.replace(/<!--[\s\S]*?-->/g, '')
+    let out = ''
+    let last = 0
+    const re = /<[^<>]*>/g
+    let m
+    while ((m = re.exec(s))) {
+      out += richEscText(s.slice(last, m.index))
+      out += richTag(m[0])
+      last = re.lastIndex
+    }
+    out += richEscText(s.slice(last))
+    // A list / heading / quote can't sit inside a paragraph — unwrap it
+    out = out.replace(/<(p|div)>(\s*<(ul|ol|h2|h3|blockquote|pre)>)/g, '$2')
+      .replace(/(<\/(ul|ol|h2|h3|blockquote|pre)>\s*)<\/(p|div)>/g, '$1')
+    const textOnly = out.replace(/<[^>]*>/g, '').replace(/&nbsp;|&#160;| /g, '').trim()
+    return textOnly ? out.trim() : ''
+  }
+  /** Rich notes start with a tag; older notes are plain text */
+  function isRichNotes(s) { return /^\s*</.test(String(s || '')) }
+
+  /** Mention codes @[Name](BADGE) → gold name chips (input already cleaned) */
+  function mentionChips(html) {
+    return html.replace(MENTION_RE, (m, n, b) => peopleByBadge[richDecode(b)]
+      ? `<span class="cb-mention${richDecode(b) === me.badge ? ' me' : ''}" title="${b}">@${n}</span>`
+      : '@' + n)
+  }
+  /** Notes as plain words (for search) */
+  function notesPlain(t) {
+    t = String(t || '')
+    if (isRichNotes(t)) t = richDecode(t.replace(/<br>|<\/(p|div|li|h2|h3|blockquote)>/g, ' ').replace(/<[^>]*>/g, ''))
+    return toEdit(t)
+  }
+  /** Stored notes → editor content (mentions become chips that can't be half-deleted) */
+  function notesToEditor(t) {
+    t = String(t || '')
+    let html = !t ? '' : isRichNotes(t) ? cleanRich(t) : '<p>' + esc(t).replace(/\n/g, '<br>') + '</p>'
+    html = html.replace(MENTION_RE, (m, n, b) => `<span class="cb-mention" contenteditable="false" data-badge="${b}">@${n}</span>`)
+    return html || '<p><br></p>'
+  }
+  /** Editor content → what is saved */
+  function notesFromEditor() {
+    const clone = $('mDesc').cloneNode(true)
+    clone.querySelectorAll('[data-badge]').forEach((sp) => {
+      const name = sp.textContent.replace(/^@/, '').replace(/[\]\n]/g, '').trim()
+      sp.replaceWith(document.createTextNode('@[' + name + '](' + sp.dataset.badge + ')'))
+    })
+    return cleanRich(toStore(clone.innerHTML), 60000)
+  }
+  function paintEmpty() {
+    const d = $('mDesc')
+    d.classList.toggle('is-empty', !d.textContent.trim() && !d.querySelector('li,[data-badge]'))
+  }
+  function paintToolbar() {
+    const bar = $('mDescBar')
+    let block = ''
+    try { block = String(document.queryCommandValue('formatBlock') || '').toLowerCase() } catch (_) {}
+    bar.querySelectorAll('[data-cmd]').forEach((b) => {
+      const c = b.dataset.cmd
+      let on = false
+      try {
+        if (c === 'h3') on = block === 'h3'
+        else if (c === 'blockquote') on = block === 'blockquote'
+        else if (['bold', 'italic', 'underline', 'strikeThrough', 'insertUnorderedList', 'insertOrderedList'].includes(c)) on = document.queryCommandState(c)
+      } catch (_) {}
+      b.classList.toggle('on', on)
+    })
+  }
+  let savedRange = null
+  function bindNotesEditor() {
+    const wrap = $('mDescWrap')
+    const d = $('mDesc')
+    const bar = $('mDescBar')
+    // Keep the cursor in the text while pressing toolbar buttons
+    bar.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault() })
+    bar.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-cmd]')
+      if (!b) return
+      const c = b.dataset.cmd
+      d.focus()
+      let block = ''
+      try { block = String(document.queryCommandValue('formatBlock') || '').toLowerCase() } catch (_) {}
+      if (c === 'h3' || c === 'blockquote') document.execCommand('formatBlock', false, block === c ? 'p' : c)
+      else if (c === 'clear') { document.execCommand('removeFormat'); document.execCommand('unlink'); document.execCommand('formatBlock', false, 'p') }
+      else if (c === 'link') {
+        const sel = getSelection()
+        savedRange = sel.rangeCount && d.contains(sel.getRangeAt(0).commonAncestorContainer) ? sel.getRangeAt(0).cloneRange() : null
+        $('mDescLink').hidden = false
+        $('mDescLinkInput').value = ''
+        $('mDescLinkInput').focus()
+        return
+      } else document.execCommand(c)
+      paintToolbar(); paintEmpty()
+    })
+    function addLink() {
+      let url = $('mDescLinkInput').value.trim()
+      $('mDescLink').hidden = true
+      d.focus()
+      if (savedRange) { const sel = getSelection(); sel.removeAllRanges(); sel.addRange(savedRange) }
+      if (!url) return
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url
+      if (!/^https?:\/\/[^\s<>"']+$/i.test(url)) { toast('That does not look like a web link', 'error'); return }
+      const sel = getSelection()
+      if (sel.rangeCount && !sel.isCollapsed) document.execCommand('createLink', false, url)
+      else document.execCommand('insertHTML', false, '<a href="' + esc(url) + '">' + esc(url) + '</a>&nbsp;')
+      paintEmpty()
+    }
+    $('mDescLink').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-link]')
+      if (!b) return
+      if (b.dataset.link === 'ok') addLink()
+      else { $('mDescLink').hidden = true; d.focus(); if (savedRange) { const s2 = getSelection(); s2.removeAllRanges(); s2.addRange(savedRange) } }
+    })
+    $('mDescLinkInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); addLink() }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); $('mDescLink').hidden = true; d.focus() }
+    })
+    // Pasted text comes in as plain text (no hidden formatting from other sites)
+    d.addEventListener('paste', (e) => {
+      e.preventDefault()
+      const t = (e.clipboardData || window.clipboardData).getData('text/plain')
+      document.execCommand('insertText', false, t)
+    })
+    d.addEventListener('drop', (e) => e.preventDefault())
+    d.addEventListener('input', paintEmpty)
+    document.addEventListener('selectionchange', () => { if (!wrap.hidden && document.activeElement === d) paintToolbar() })
+    // Leaving the editor (clicking anywhere outside it) saves the notes
+    wrap.addEventListener('focusout', (e) => {
+      if (e.relatedTarget && wrap.contains(e.relatedTarget)) return
+      setTimeout(() => { if (!wrap.contains(document.activeElement)) finishDescEdit() }, 0)
+    })
+    attachRichMentions(d)
+  }
+
+  /** @mentions inside the rich editor */
+  function attachRichMentions(el) {
+    function caretInfo() {
+      const sel = getSelection()
+      if (!sel.rangeCount || !sel.isCollapsed) return null
+      const r = sel.getRangeAt(0)
+      const node = r.startContainer
+      if (node.nodeType !== 3 || !el.contains(node)) return null
+      const before = node.data.slice(0, r.startOffset)
+      const m = /(^|[\s(\u00a0])@([^\s@\[\]\u00a0]{0,25})$/.exec(before)
+      if (!m) return null
+      let rect = r.getBoundingClientRect()
+      if (!rect || (!rect.width && !rect.height && !rect.top)) rect = el.getBoundingClientRect()
+      return { node, start: r.startOffset - m[2].length - 1, end: r.startOffset, q: m[2].toLowerCase(), rect }
+    }
+    function update() {
+      const info = caretInfo()
+      if (!info) { if (mBox && mBox.input === el) closeMentionBox(); return }
+      const q = info.q
+      const items = people.filter((p) => {
+        const n = (p.name || '').toLowerCase()
+        return !q || n.startsWith(q) || n.split(/\s+/).some((w) => w.startsWith(q)) || String(p.badge).toLowerCase().startsWith(q)
+      }).slice(0, 7)
+      if (!items.length) { closeMentionBox(); return }
+      if (!mBox || mBox.input !== el) { closeMentionBox(); mBox = { el: document.createElement('div'), input: el, idx: 0 }; mBox.el.className = 'cb-mention-box'; document.body.appendChild(mBox.el) }
+      mBox.items = items; mBox.info = info
+      if (mBox.idx >= items.length) mBox.idx = 0
+      draw()
+    }
+    function draw() {
+      const b = mBox
+      b.el.innerHTML = '<div class="cb-mention-hint">MENTION A DETECTIVE</div>' + b.items.map((p, i) => `
+        <div class="cb-picker-row ${i === b.idx ? 'on' : ''}" data-i="${i}">${avatar(p.badge)}<span>${esc(p.name || p.badge)}</span><small>${esc(p.badge)}</small></div>`).join('')
+      const r = b.info.rect
+      const h = Math.min(260, 30 + b.items.length * 36)
+      const below = r.bottom + 4 + h < window.innerHeight
+      b.el.style.left = Math.min(r.left, window.innerWidth - 270) + 'px'
+      b.el.style.top = (below ? r.bottom + 4 : Math.max(8, r.top - 4 - h)) + 'px'
+      b.el.onmousedown = (e) => {
+        e.preventDefault()
+        const row = e.target.closest('[data-i]')
+        if (row) pick(b.items[Number(row.dataset.i)])
+      }
+    }
+    function pick(p) {
+      if (!mBox || !p) return
+      const { node, start, end } = mBox.info
+      const range = document.createRange()
+      range.setStart(node, start)
+      range.setEnd(node, end)
+      range.deleteContents()
+      const chip = document.createElement('span')
+      chip.className = 'cb-mention'
+      chip.contentEditable = 'false'
+      chip.dataset.badge = p.badge
+      chip.textContent = '@' + (p.name || p.badge)
+      const space = document.createTextNode('\u00a0')
+      range.insertNode(space)
+      range.insertNode(chip)
+      const after = document.createRange()
+      after.setStart(space, 1); after.collapse(true)
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(after)
+      closeMentionBox()
+      paintEmpty()
+    }
+    el.addEventListener('input', update)
+    el.addEventListener('click', update)
+    el.addEventListener('keydown', (e) => {
+      if (!mBox || mBox.input !== el) return
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); e.stopImmediatePropagation()
+        mBox.idx = (mBox.idx + (e.key === 'ArrowDown' ? 1 : -1) + mBox.items.length) % mBox.items.length
+        draw()
+      } else if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault(); e.stopImmediatePropagation()
+        pick(mBox.items[mBox.idx])
+      } else if (e.key === 'Escape') {
+        e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation()
+        closeMentionBox()
+      }
+    }, true)
   }
 
   // ── @mentions ────────────────────────────────────────────
@@ -1073,8 +1347,8 @@
     return ((parts[0] || '')[0] || '?').toUpperCase() + ((parts[1] || '')[0] || '').toUpperCase()
   }
   function hue(s) { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 360; return h }
-  function avatar(b) {
-    return `<span class="cb-av" style="background:hsl(${hue(b)},55%,68%)" title="${esc(nameOf(b))}">${esc(initials(b))}</span>`
+  function avatar(b, size) {
+    return `<span class="cb-av${size ? ' ' + size : ''}" style="background:hsl(${hue(b)},55%,68%)" title="${esc(nameOf(b))}">${esc(initials(b))}</span>`
   }
   function todayStr() {
     const d = new Date()

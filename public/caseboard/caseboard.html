@@ -163,7 +163,30 @@
         <div class="cb-section">
           <div class="cb-section-h">Case Notes</div>
           <div id="mDescView" class="cb-desc-view" tabindex="0" title="Click to edit"></div>
-          <textarea id="mDesc" class="cb-desc" maxlength="20000" hidden placeholder="Summary, leads, suspects, what needs to happen next... Type @ to mention a detective."></textarea>
+          <div class="cb-rte" id="mDescWrap" hidden>
+            <div class="cb-rte-bar" id="mDescBar" role="toolbar" aria-label="Text formatting">
+              <button type="button" data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+              <button type="button" data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+              <button type="button" data-cmd="underline" title="Underline (Ctrl+U)"><u>U</u></button>
+              <button type="button" data-cmd="strikeThrough" title="Strikethrough"><s>S</s></button>
+              <span class="cb-rte-sep"></span>
+              <button type="button" data-cmd="h3" title="Heading">H</button>
+              <button type="button" data-cmd="insertUnorderedList" title="Bullet list">&#8226;&#8801;</button>
+              <button type="button" data-cmd="insertOrderedList" title="Numbered list">1.&#8801;</button>
+              <button type="button" data-cmd="blockquote" title="Quote">&#10077;</button>
+              <span class="cb-rte-sep"></span>
+              <button type="button" data-cmd="link" title="Add link">&#128279;</button>
+              <button type="button" data-cmd="clear" title="Clear formatting">&#10005;<small>Clear</small></button>
+              <span class="cb-rte-hint">Type @ to mention</span>
+            </div>
+            <div class="cb-rte-link" id="mDescLink" hidden>
+              <input id="mDescLinkInput" class="cb-input" placeholder="Paste a link, e.g. https://example.com"/>
+              <button type="button" class="cb-btn cb-btn-gold" data-link="ok">Add link</button>
+              <button type="button" class="cb-btn cb-btn-ghost" data-link="cancel">Cancel</button>
+            </div>
+            <div id="mDesc" class="cb-desc cb-rte-body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Case notes"
+                 data-placeholder="Summary, leads, suspects, what needs to happen next... Type @ to mention a detective."></div>
+          </div>
         </div>
 
         <div class="cb-section">
