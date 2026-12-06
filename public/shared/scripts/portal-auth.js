@@ -68,6 +68,94 @@
   restorePersistedSession()
   global.CIBSession = { persist: persistSessionLocally, clear: clearPersistedSession }
 
+  // ── Loading screen ───────────────────────────────────────────
+  // Portal pages start invisible (body without .page-visible) until the
+  // login check passes, and they fade out again when a link is clicked.
+  // Because the whole body is invisible, any loading screen placed inside
+  // it is invisible too — so the user only saw a blank page.
+  // This loading screen is placed OUTSIDE the body, so it stays visible,
+  // and it shows whenever the body is hidden.
+  var LOADER_ID = 'cib-page-loader'
+
+  function injectLoaderStyles () {
+    if (document.getElementById(LOADER_ID + '-style')) return
+    var css =
+      '#' + LOADER_ID + '{position:fixed;inset:0;z-index:2147483000;background:#0A0F1E;display:flex;align-items:center;justify-content:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease .12s,visibility 0s linear .37s;}' +
+      '#' + LOADER_ID + '.cpl-on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .25s ease .12s,visibility 0s;}' +
+      '#' + LOADER_ID + '.cpl-instant{transition:none;}' +
+      '#' + LOADER_ID + ' .cpl-top{position:absolute;top:0;left:0;right:0;height:3px;background:rgba(201,168,76,.15);overflow:hidden;}' +
+      '#' + LOADER_ID + ' .cpl-top span{position:absolute;top:0;left:0;height:100%;width:35%;background:#C9A84C;box-shadow:0 0 8px rgba(201,168,76,.7);animation:cplSlide 1.1s ease-in-out infinite;}' +
+      '#' + LOADER_ID + ' .cpl-box{display:flex;flex-direction:column;align-items:center;gap:16px;}' +
+      '#' + LOADER_ID + ' .cpl-logo{width:64px;height:64px;border:2px solid #C9A84C;border-radius:50%;display:flex;align-items:center;justify-content:center;animation:cplPulse 1.6s ease-in-out infinite;}' +
+      '#' + LOADER_ID + ' .cpl-logo img{width:48px;height:48px;object-fit:contain;}' +
+      '#' + LOADER_ID + ' .cpl-text{font-family:"Roboto Mono",monospace;font-size:11px;letter-spacing:3px;color:#C9A84C;text-transform:uppercase;}' +
+      '#' + LOADER_ID + ' .cpl-bar{width:200px;height:2px;background:rgba(201,168,76,.15);overflow:hidden;position:relative;}' +
+      '#' + LOADER_ID + ' .cpl-bar span{position:absolute;top:0;left:0;height:100%;width:40%;background:#C9A84C;animation:cplSlide 1.1s ease-in-out infinite;}' +
+      '@keyframes cplSlide{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}' +
+      '@keyframes cplPulse{0%,100%{box-shadow:0 0 0 0 rgba(201,168,76,.35)}50%{box-shadow:0 0 0 8px rgba(201,168,76,0)}}' +
+      '@media (prefers-reduced-motion:reduce){#' + LOADER_ID + ' .cpl-top span,#' + LOADER_ID + ' .cpl-bar span{animation-duration:2.5s}#' + LOADER_ID + ' .cpl-logo{animation:none}}'
+    var style = document.createElement('style')
+    style.id = LOADER_ID + '-style'
+    style.textContent = css
+    ;(document.head || document.documentElement).appendChild(style)
+  }
+
+  function buildLoader () {
+    var el = document.createElement('div')
+    el.id = LOADER_ID
+    el.setAttribute('role', 'status')
+    el.setAttribute('aria-live', 'polite')
+    el.innerHTML =
+      '<div class="cpl-top"><span></span></div>' +
+      '<div class="cpl-box">' +
+        '<div class="cpl-logo"><img src="/images/cib-logo.png" alt="CIB" onerror="this.style.display=\'none\'"/></div>' +
+        '<div class="cpl-text">Loading…</div>' +
+        '<div class="cpl-bar"><span></span></div>' +
+      '</div>'
+    // Outside <body> on purpose — see note above.
+    document.documentElement.appendChild(el)
+    return el
+  }
+
+  function setupPageLoader () {
+    var body = document.body
+    if (!body) return
+    // Only for pages that hide the body while loading (pages using base.css).
+    // Pages that are already visible (e.g. Gang Intel with its own password
+    // screen) are left alone so nothing gets covered.
+    if (!body.classList.contains('page-visible') &&
+        parseFloat(global.getComputedStyle(body).opacity) >= 1) return
+
+    injectLoaderStyles()
+    var loader = document.getElementById(LOADER_ID) || buildLoader()
+
+    function sync (instant) {
+      var loading = !body.classList.contains('page-visible')
+      if (instant) loader.classList.add('cpl-instant')
+      loader.classList.toggle('cpl-on', loading)
+      if (instant) { void loader.offsetWidth; loader.classList.remove('cpl-instant') }
+    }
+
+    // Show it straight away on first load (no fade-in delay)
+    sync(true)
+    new MutationObserver(function () { sync(false) })
+      .observe(body, { attributes: true, attributeFilter: ['class'] })
+  }
+
+  if (document.body) setupPageLoader()
+  else document.addEventListener('DOMContentLoaded', setupPageLoader)
+
+  // ── Coming back with the browser's Back / Forward button ─────
+  // Chrome keeps a frozen copy of the page you left. Our links fade the page
+  // out before leaving, so that frozen copy is invisible — pressing Back
+  // showed a blank page. When the page is restored like this, check the
+  // login is still valid, then make the page visible again.
+  global.addEventListener('pageshow', function (e) {
+    if (!e.persisted) return
+    if (!getToken() || isSessionExpired()) { redirectToLogin(LOGIN_HREF, true); return }
+    if (document.body) document.body.classList.add('page-visible')
+  })
+
   // ── Session keys ─────────────────────────────────────────────
 
   function getToken () {

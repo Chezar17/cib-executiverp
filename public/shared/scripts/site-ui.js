@@ -13,6 +13,16 @@
       })
     }
 
+    // Browser Back / Forward: Chrome restores a frozen copy of the page as it
+    // was when we left — faded out — so make it visible again.
+    // (Pages that wait for a login check — skipInitialFadeIn — are handled
+    // by portal-auth.js, which checks the login first.)
+    if (!skipInitialFadeIn) {
+      window.addEventListener('pageshow', function (e) {
+        if (e.persisted) document.body.classList.add('page-visible')
+      })
+    }
+
     document.querySelectorAll('a[href]').forEach(function (link) {
       link.addEventListener('click', function (e) {
         var href = this.getAttribute('href')
