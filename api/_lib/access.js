@@ -18,7 +18,8 @@
 //    User Management       → super admins only
 //    GIU Weekly Report     → users tagged GIU
 //    Set total budget      → Top Secret (and Budget access)
-//    Guidebook, Penal Codes, Nexus Mail, LEO Roster → everyone logged in
+//    CIB Guidebook         → CIB members only (CIB = yes)
+//    Penal Codes, Nexus Mail, LEO Roster → everyone logged in
 //    GIU directives / map  → CIB member, or Secret / Top Secret (+ own checks)
 // ============================================================
 
@@ -188,6 +189,8 @@ export function accessFor(user, rules) {
     giuArea:    user?.CIB === true || isHighClearance(user?.classification),
     giuWeekly:  user?.is_giu === true,
     superAdmin: user?.super_admin === true,
+    // Fixed: CIB Guidebook is only for CIB members
+    cib:        user?.CIB === true,
     budgetTotal: isTopSecret(user?.classification) && sections.budget >= 1,
     // Kept for older pages: true if the user can open at least one portal section
     portal:     Object.values(sections).some((v) => v >= 1),
@@ -204,9 +207,13 @@ export function canModify(session, section, ownerBadge) {
 
 /**
  * Google documents that are only sent to users who may open them.
- * (Guidebook and Penal Codes are open to everyone, so they stay in nexus.html.)
+ * (Penal Codes is open to everyone, so it stays in nexus.html.)
  */
 const DOC_LINKS = {
+  guidebook: {
+    preview: 'https://docs.google.com/document/d/1AqyEHm18HAws6M6kuhnnZkzt_lNFBJFM1PvcHn5tsnw/preview',
+    open:    'https://docs.google.com/document/d/1AqyEHm18HAws6M6kuhnnZkzt_lNFBJFM1PvcHn5tsnw/edit?tab=t.e55r4u2wvp0u',
+  },
   directory: {
     preview: 'https://drive.google.com/embeddedfolderview?id=1Aq1wuqoL7xIWeykTtMWuWfHOltEPtMyN#list',
     open:    'https://drive.google.com/drive/folders/1Aq1wuqoL7xIWeykTtMWuWfHOltEPtMyN?usp=sharing',
@@ -229,6 +236,7 @@ const DOC_LINKS = {
 export function linksFor(access) {
   const out = {}
   const s = access.sections || {}
+  if (access.cib === true) out.guidebook = DOC_LINKS.guidebook
   if (s.directory >= 1)  out.directory  = DOC_LINKS.directory
   if (s.weekly_cib >= 1) out.weekly_cib = DOC_LINKS.weekly_cib
   if (s.weapons >= 1)    out.weapons    = DOC_LINKS.weapons

@@ -83,15 +83,16 @@
 
     <div class="nx-nav-group">
       <div class="nx-nav-group-label">Documents</div>
-      <div class="nx-nav-item" onclick="showPanel('guidebook',this)">
+      <div class="nx-nav-item" data-sec="guidebook" onclick="showPanel('guidebook',this)">
         <div class="nx-nav-icon"><svg viewBox="0 0 24 24"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-1 14H7v-2h10v2zm0-4H7v-2h10v2zm0-4H7V6h10v2z"/></svg></div>
         <span class="nx-nav-label">CIB Guidebook</span>
         <span class="nx-nav-badge badge-r">INTERNAL</span>
       </div>
-      <div class="nx-nav-item" onclick="showPanel('penal',this)">
+      <a class="nx-nav-item" href="https://www.codex.executiverp.com/" target="_blank" rel="noopener noreferrer" data-penal style="text-decoration:none;" title="Opens the Executive RP Codex in a new tab">
         <div class="nx-nav-icon"><svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1 14l-3-3 1.41-1.41L11 12.17l4.59-4.58L17 9l-6 6z"/></svg></div>
         <span class="nx-nav-label">Penal Codes</span>
-      </div>
+        <span class="nx-nav-badge" style="background:rgba(201,168,76,0.08);color:var(--gold);border:1px solid rgba(201,168,76,0.3);">&#8599;</span>
+      </a>
       <a class="nx-nav-item" href="/roster/roster.html" style="text-decoration:none;">
         <div class="nx-nav-icon"><svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></div>
         <span class="nx-nav-label">LEO Personnel Roster</span>
@@ -287,7 +288,7 @@
         <a class="cbf" data-sec="caseboard" id="cbFeature" href="caseboard/caseboard.html">
           <div class="cbf-left">
             <div class="cbf-eyebrow"><span class="cbf-pulse"></span>Priority Module &middot; Detective Workflow</div>
-            <div class="cbf-title">Investigation Case Board</div>
+            <div class="cbf-title">Detective Case Board</div>
             <div class="cbf-desc">Your active cases, assignments and team updates &mdash; from first lead to closure.</div>
           </div>
           <div class="cbf-stats" aria-label="Your cases">
@@ -310,7 +311,7 @@
           <div class="dash-cat-label">Documents</div>
           <div class="dash-mod-grid cols-4">
 
-            <div class="dash-mod mod-gold" onclick="showPanelByName('guidebook')">
+            <div class="dash-mod mod-gold" data-sec="guidebook" onclick="showPanelByName('guidebook')">
               <div class="dash-mod-top">
                 <div class="dash-mod-icon">
                   <svg viewBox="0 0 24 24"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-1 14H7v-2h10v2zm0-4H7v-2h10v2zm0-4H7V6h10v2z"/></svg>
@@ -320,25 +321,25 @@
               <div class="dash-mod-name">CIB Guidebook</div>
               <div class="dash-mod-desc">Standard operating procedures · Chain of command · Rules of engagement</div>
               <div class="dash-mod-footer">
-                <span class="dash-mod-meta">All Personnel</span>
+                <span class="dash-mod-meta">CIB Personnel</span>
                 <span class="dash-mod-arrow">›</span>
               </div>
             </div>
 
-            <div class="dash-mod mod-gold" onclick="showPanelByName('penal')">
+            <a class="dash-mod mod-gold" data-penal href="https://www.codex.executiverp.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;" title="Opens the Executive RP Codex in a new tab">
               <div class="dash-mod-top">
                 <div class="dash-mod-icon">
                   <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1 14l-3-3 1.41-1.41L11 12.17l4.59-4.58L17 9l-6 6z"/></svg>
                 </div>
-                <span class="dash-mod-badge">SA Legislature</span>
+                <span class="dash-mod-badge">Executive RP Codex</span>
               </div>
               <div class="dash-mod-name">Penal Codes</div>
               <div class="dash-mod-desc">Criminal statutes · Charge reference · Sentencing guidelines</div>
               <div class="dash-mod-footer">
-                <span class="dash-mod-meta">LEO Reference</span>
-                <span class="dash-mod-arrow">›</span>
+                <span class="dash-mod-meta">Opens in new tab</span>
+                <span class="dash-mod-arrow">&#8599;</span>
               </div>
-            </div>
+            </a>
 
             <!-- LEO PUBLIC PERSONNEL ROSTER — all classifications; data from the Office of Administration sheet -->
             <a class="dash-mod mod-gold" href="/roster/roster.html" style="text-decoration:none;">
@@ -575,11 +576,11 @@
         <div class="lp-tags"><span class="lp-tag lp-tag-r">Internal</span><span class="lp-tag lp-tag-i">All Personnel</span></div>
       </div>
       <div class="lp-embed" aria-label="CIB Guidebook document">
-        <iframe class="lp-embed-frame" title="CIB Official Guidebook" src="https://docs.google.com/document/d/1AqyEHm18HAws6M6kuhnnZkzt_lNFBJFM1PvcHn5tsnw/preview" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+        <iframe class="lp-embed-frame" title="CIB Official Guidebook" src="about:blank" data-doc="guidebook" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
       </div>
       <div class="lp-embed-bar">
         <span class="lp-embed-hint">Preview below · Use new tab for full editor</span>
-        <a class="lp-open-btn" href="https://docs.google.com/document/d/1AqyEHm18HAws6M6kuhnnZkzt_lNFBJFM1PvcHn5tsnw/edit?tab=t.e55r4u2wvp0u" target="_blank" rel="noopener noreferrer">Open in new tab <span class="lp-open-btn-arrow">↗</span></a>
+        <a class="lp-open-btn" href="#" data-doc-open="guidebook" target="_blank" rel="noopener noreferrer">Open in new tab <span class="lp-open-btn-arrow">↗</span></a>
       </div>
       <div class="lp-info-strip">
         <div class="lp-info-cell"><div class="lp-info-cell-label">Maintained By</div><div class="lp-info-cell-value">CIB Command</div></div>
@@ -598,16 +599,15 @@
         <div class="lp-tags"><span class="lp-tag lp-tag-i">LEO Reference</span><span class="lp-tag lp-tag-i">State Legislature</span></div>
       </div>
       <div class="lp-embed" aria-label="San Andreas Penal Code">
-        <iframe class="lp-embed-frame" title="San Andreas Penal Code" src="https://docs.google.com/document/d/11KqBKzRIlBSm6-fL9W4aWeq9xRutCo7H/preview" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
       </div>
       <div class="lp-embed-bar">
-        <span class="lp-embed-hint">Preview below · Use new tab for full editor</span>
-        <a class="lp-open-btn" href="https://docs.google.com/document/d/11KqBKzRIlBSm6-fL9W4aWeq9xRutCo7H/edit" target="_blank" rel="noopener noreferrer">Open in new tab <span class="lp-open-btn-arrow">↗</span></a>
+        <span class="lp-embed-hint">The Penal Code is on the Executive RP Codex</span>
+        <a class="lp-open-btn" href="https://www.codex.executiverp.com/" target="_blank" rel="noopener noreferrer">Open Penal Codes <span class="lp-open-btn-arrow">↗</span></a>
       </div>
       <div class="lp-info-strip">
         <div class="lp-info-cell"><div class="lp-info-cell-label">Jurisdiction</div><div class="lp-info-cell-value">State of San Andreas</div></div>
         <div class="lp-info-cell"><div class="lp-info-cell-label">Authority</div><div class="lp-info-cell-value">SAPD Commissioner's Office</div></div>
-        <div class="lp-info-cell"><div class="lp-info-cell-label">Format</div><div class="lp-info-cell-value">Google Document</div></div>
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Format</div><div class="lp-info-cell-value">Executive RP Codex</div></div>
       </div>
     </div>
 
@@ -1230,7 +1230,7 @@
 <script src="scripts/nexus.js"></script>
 
 <!-- ═══════════════════════════════════════════════════════════
-     ONBOARDING SYSTEM — Lt. Jadda Quetzalli
+     ONBOARDING SYSTEM — CPT. Jadda Quetzalli
      Bahasa Indonesia · Audio per step · Highlight overlay
      ═══════════════════════════════════════════════════════════ -->
 <style>
@@ -1717,12 +1717,12 @@ input#obConfirmVolSlider::-moz-range-track { background:transparent; }
   <div class="ob-confirm-box">
     <div class="ob-confirm-header">
       <div class="ob-confirm-photo">
-        <img src="images/jadda_va.jpg" alt="Lt. Jadda Quetzalli"
+        <img src="images/jadda_va.jpg" alt="CPT. Jadda Quetzalli"
              onerror="this.parentElement.style.display='none'"/>
       </div>
       <div class="ob-confirm-intro">
         <div class="ob-confirm-eyebrow">CIB · Panduan Sistem</div>
-        <div class="ob-confirm-name">Lt. Jadda Quetzalli</div>
+        <div class="ob-confirm-name">CPT. Jadda Quetzalli</div>
         <div class="ob-confirm-sub">Officer Guidance · NEXUS Portal</div>
       </div>
     </div>
@@ -1763,13 +1763,13 @@ input#obConfirmVolSlider::-moz-range-track { background:transparent; }
 <div id="ob-card" style="display:none;">
   <div class="ob-card-header">
     <div class="ob-guide-photo-wrap">
-      <img class="ob-guide-photo" src="images/jadda_va.jpg" alt="Lt. Jadda Quetzalli"
+      <img class="ob-guide-photo" src="images/jadda_va.jpg" alt="CPT. Jadda Quetzalli"
            onerror="this.parentElement.style.background='#111'"/>
       <div class="ob-guide-photo-scan"></div>
     </div>
     <div class="ob-guide-info">
-      <div class="ob-guide-eyebrow">Secretary of CIB</div>
-      <div class="ob-guide-name">Lt. Jadda Quetzalli</div>
+      <div class="ob-guide-eyebrow">Head of CID</div>
+      <div class="ob-guide-name">CPT. Jadda Quetzalli</div>
       <div class="ob-guide-rank">CIB · System Guide</div>
       <div class="ob-audio-indicator" id="obAudioIndicator">
         <div class="ob-audio-bar"></div>
@@ -1848,7 +1848,7 @@ input#obConfirmVolSlider::-moz-range-track { background:transparent; }
   Folder:      audio/onboarding/
   Full path:   audio/onboarding/ob_confirm_welcome.mp3
 
-  Tip: Keep it short (10–20 seconds) — just Lt. Jadda introducing herself
+  Tip: Keep it short (10–20 seconds) — just CPT. Jadda introducing herself
        and asking if the user wants the portal guide.
 -->
 <audio id="ob-confirm-audio" preload="none"
@@ -1922,7 +1922,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script>
 // ═══════════════════════════════════════════════════════════
 //  NEXUS ONBOARDING SYSTEM
-//  Guide: Lt. Jadda Quetzalli · Bahasa Indonesia
+//  Guide: CPT. Jadda Quetzalli · Bahasa Indonesia
 //  Reads rank+name from PortalAuth session
 // ═══════════════════════════════════════════════════════════
 
@@ -1945,7 +1945,7 @@ document.addEventListener('DOMContentLoaded', () => {
         target: null,
         pos:    'centre',
         audio:  'ob_step_01_welcome.mp3',
-        text:   `Halo, ${rank} ${name}! Saya Letnan Jadda Quetzalli, yang akan memandu kamu di NEXUS.\n\nNEXUS adalah pusat kendali internal CIB — tempat kamu mengakses semua dokumen, intelijen, dan operasi yang bersifat rahasia.\n\nMari saya tunjukkan fitur-fitur utamanya.`,
+        text:   `Halo, ${rank} ${name}! Saya Kapten Jadda Quetzalli, Head of CID, yang akan memandu kamu di NEXUS.\n\nNEXUS adalah pusat kendali internal CIB — tempat kamu mengakses semua dokumen, intelijen, dan operasi yang bersifat rahasia.\n\nMari saya tunjukkan fitur-fitur utamanya.`,
       },
       // ── Step 2 · Dashboard overview ─────────────────────────
       {
@@ -1982,7 +1982,7 @@ document.addEventListener('DOMContentLoaded', () => {
       // ── Step 6 · Documents section ───────────────────────────
       {
         label:  'Seksi Documents',
-        target: '#panel-dashboard [onclick*="guidebook"]',
+        target: '#panel-dashboard [data-penal]',
         pos:    'below',
         audio:  'ob_step_06_documents.mp3',
         text:   `Section Documents berisi tiga dokumen fundamental yang wajib kamu kuasai sebagai anggota CIB.\n\nMasing-masing dokumen memiliki tingkat akses yang berbeda — pastikan kamu membaca sesuai clearance-mu.`,
@@ -1999,7 +1999,7 @@ document.addEventListener('DOMContentLoaded', () => {
       // ── Step 8 · Penal Codes ─────────────────────────────────
       {
         label:  'Penal Codes',
-        target: '#panel-dashboard [onclick*="penal"]',
+        target: '#panel-dashboard [data-penal]',
         pos:    'right',
         audio:  'ob_step_08_penal.mp3',
         text:   `Penal Codes berisi kode hukum pidana resmi Negara Bagian San Andreas.\n\nGunakan ini sebagai referensi saat melakukan penangkapan, pengajuan dakwaan, atau konsultasi hukum dalam operasi lapangan.`,

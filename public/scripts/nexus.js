@@ -1,11 +1,13 @@
 // ── Access (decided by the server: api/_lib/access.js) ──────
   // Google document links are NOT written in this file any more — the server
   // only sends the links this user is allowed to open (verify-token → links).
-  let NX_ACCESS = { sections: {}, giuWeekly: false, superAdmin: false }
+  let NX_ACCESS = { sections: {}, giuWeekly: false, superAdmin: false, cib: false }
+  const NX_PENAL_URL = 'https://www.codex.executiverp.com/'
   let NX_LINKS = {}
 
   /** Panels that need access. Anything not listed is open to everyone. */
   const PANEL_ACCESS = {
+    guidebook: 'guidebook',
     directory: 'directory', 'weekly-report': 'weekly', weapons: 'weapons', gang: 'gang',
     informant: 'informant', reports: 'reports', announcements: 'announcements',
   }
@@ -15,6 +17,7 @@
   function nxCanOpen(kind) {
     if (!kind) return true
     if (kind === 'weekly') return nxLevel('weekly_cib') >= 1 || nxWeeklyReportGiuGateOk()
+    if (kind === 'guidebook') return NX_ACCESS.cib === true && !!NX_LINKS.guidebook   // CIB members only
     return nxLevel(kind) >= 1
   }
 
@@ -24,6 +27,7 @@
     NX_ACCESS = {
       sections: a.sections || {},
       giuWeekly: a.giuWeekly === true, superAdmin: a.superAdmin === true,
+      cib: a.cib === true,
     }
     NX_LINKS = (verify && verify.links) || {}
     const b = document.body.classList
@@ -119,6 +123,8 @@
   };
 
   function showPanel(name, navEl) {
+    // Penal Codes lives on the Executive RP Codex — open it in a new tab
+    if (name === 'penal') { window.open(NX_PENAL_URL, '_blank', 'noopener'); return }
     if (!nxCanOpen(PANEL_ACCESS[name])) { nxDenied(); return }
     nxLoadDocFrames(name)
     document.querySelectorAll('.nx-panel').forEach(p => p.classList.remove('panel-active'));
