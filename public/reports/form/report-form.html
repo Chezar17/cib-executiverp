@@ -58,7 +58,7 @@
     </div>
     <div class="ir-nav-actions">
       <button class="btn btn-ghost" onclick="window.location.href='../reports.html'">CANCEL</button>
-      <button class="btn btn-ghost" id="exportBtn" onclick="exportPDF()">&#128196; EXPORT PDF</button>
+      <button class="btn btn-ghost" id="linkBtn" onclick="copyReportLink()" title="Copy the court report link">&#128279; COPY REPORT LINK</button>
       <button class="btn btn-gold" onclick="saveReport()" id="saveBtn">SAVE REPORT</button>
     </div>
   </div>
@@ -68,6 +68,17 @@
       <div class="ir-header-badge">CRIMINAL INVESTIGATION DIVISION &mdash; STATE OF SAN ANDREAS</div>
       <h1>INVESTIGATION REPORT</h1>
       <p>FORM 0001 (CID/DDMMYY) &mdash; CONFIDENTIAL DOCUMENT</p>
+    </div>
+
+    <!-- COURT REPORT LINK -->
+    <div class="ir-linkbar" id="irLinkBar">
+      <div class="ir-linkbar-label">&#9878; COURT REPORT LINK</div>
+      <div class="ir-linkbar-url" id="irLinkUrl">Save the report first &mdash; the link appears here.</div>
+      <div class="ir-linkbar-actions">
+        <button type="button" class="btn btn-ghost" id="irLinkCopy" onclick="copyReportLink()" disabled>COPY</button>
+        <a class="btn btn-gold" id="irLinkOpen" target="_blank" rel="noopener" aria-disabled="true">OPEN &#8599;</a>
+      </div>
+      <div class="ir-linkbar-note">Anyone with this link can read the report without logging in (for court). It always shows the latest saved version.</div>
     </div>
 
     <!-- PROGRESS TABS -->
@@ -98,164 +109,83 @@
               <input type="text" id="case_number" placeholder="00001" readonly aria-readonly="true"/>
             </div>
           </div>
-          <div class="form-grid form-grid-4" style="margin-bottom:14px">
+          <div class="form-grid form-grid-2" style="margin-bottom:14px">
             <div class="form-group">
-              <label>1. Category</label>
-              <select id="category">
-                <option value="A">Category A</option>
-                <option value="B">Category B</option>
-                <option value="C">Category C</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>3. Highest Type of Offense</label>
+              <label>Highest Type of Offense</label>
               <input type="text" id="offense_type" placeholder="e.g. 1st Degree Murder"/>
             </div>
             <div class="form-group">
-              <label>4. MDW Incident No.</label>
+              <label>MDW Incident Number</label>
               <input type="text" id="mdw_incident_number" placeholder="#310"/>
             </div>
-            <div class="form-group">
-              <label>8. Agency / Bureau Code</label>
-              <select id="agency_code">
-                <option value="VICE">VICE</option>
-                <option value="CID">CID</option>
-                <option value="GRD">GRD</option>
-                <option value="CMD">CMD</option>
-              </select>
-            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:14px">
+            <label>Location of Incident</label>
+            <input type="text" id="specific_location" placeholder="e.g. Rear of Mission Row PD, Los Santos"/>
           </div>
           <div class="form-grid form-grid-3" style="margin-bottom:14px">
             <div class="form-group">
-              <label>7. Bureau Name</label>
-              <input type="text" id="bureau_name" value="CID"/>
+              <label>Date of Incident</label>
+              <input type="date" id="date_of_offense"/>
             </div>
             <div class="form-group">
-              <label>5. Building Number</label>
-              <input type="text" id="building_number" placeholder="Not Identified"/>
+              <label>Time of Incident</label>
+              <input type="text" id="time_of_offense" placeholder="02:15 UTC+7"/>
             </div>
             <div class="form-group">
-              <label>10. Location Code</label>
-              <input type="text" id="location_code" placeholder="Not Identified"/>
+              <label>Day of Incident <span class="hint">(auto)</span></label>
+              <input type="text" id="day_of_offense" readonly aria-readonly="true" placeholder="Picks itself from the date"/>
             </div>
           </div>
           <div class="form-grid form-grid-2" style="margin-bottom:14px">
             <div class="form-group">
-              <label>6. Address</label>
-              <input type="text" id="address" placeholder="Municipal Area"/>
-            </div>
-            <div class="form-group">
-              <label>9. Specific Location</label>
-              <input type="text" id="specific_location" placeholder="Rear of Mission Row PD (Primary)"/>
-            </div>
-          </div>
-          <div class="form-grid form-grid-4" style="margin-bottom:14px">
-            <div class="form-group">
-              <label>11a. Date of Offense</label>
-              <input type="date" id="date_of_offense"/>
-            </div>
-            <div class="form-group">
-              <label>11b. Time of Offense</label>
-              <input type="text" id="time_of_offense" placeholder="02:15 UTC+7"/>
-            </div>
-            <div class="form-group">
-              <label>12. Day</label>
-              <input type="text" id="day_of_offense" placeholder="Saturday"/>
-            </div>
-            <div class="form-group">
-              <label>13a. Date Reported</label>
+              <label>Date Reported to Lead Investigator</label>
               <input type="date" id="date_reported"/>
             </div>
-          </div>
-          <div class="form-grid form-grid-4" style="margin-bottom:14px">
             <div class="form-group">
-              <label>13b. Day Reported</label>
-              <input type="text" id="day_reported" placeholder="Saturday"/>
-            </div>
-            <div class="form-group span-3">
-              <label>14. Jurisdiction</label>
-              <div class="check-group">
-                <label class="check-item"><input type="checkbox" id="jur_lspd"/><span>LSPD</span></label>
-                <label class="check-item"><input type="checkbox" id="jur_sast"/><span>SAST</span></label>
-                <label class="check-item"><input type="checkbox" id="jur_lscs"/><span>LSCS</span></label>
-                <label class="check-item"><input type="checkbox" id="jur_state"/><span>STATE</span></label>
-              </div>
+              <label>Day Reported to Lead Investigator <span class="hint">(auto)</span></label>
+              <input type="text" id="day_reported" readonly aria-readonly="true" placeholder="Picks itself from the date"/>
             </div>
           </div>
-          <div class="form-grid form-grid-4">
-            <div class="form-group span-2">
-              <label>15. Lead Investigators</label>
-              <input type="text" id="lead_investigators" placeholder="Detective III Scott Hawkes"/>
+          <div class="form-grid form-grid-2">
+            <div class="form-group">
+              <label>Lead Investigator</label>
+              <select id="lead_investigator_select"><option value="">Loading CIB detectives&hellip;</option></select>
+              <input type="hidden" id="lead_investigators"/>
+              <input type="hidden" id="lead_investigator_badge"/>
             </div>
             <div class="form-group">
-              <label>16a. Prosecutor</label>
+              <label>Prosecutor</label>
               <input type="text" id="prosecutor" placeholder="TBA"/>
             </div>
-            <div class="form-group">
-              <label>16b. Prosecutor Time Start</label>
-              <input type="date" id="prosecutor_time_start"/>
-            </div>
           </div>
         </div>
       </div>
 
       <div class="ir-card">
-        <div class="ir-card-header"><div class="ir-card-title">FIRST RESPONDER &amp; MEDIC</div></div>
-        <div class="ir-card-body">
-          <div class="form-grid form-grid-2" style="margin-bottom:12px">
-            <div class="form-group">
-              <label>First Responder &mdash; Name</label>
-              <input type="text" id="first_responder_name" placeholder=""/>
-            </div>
-            <div class="form-group">
-              <label>First Responder &mdash; Occupation</label>
-              <input type="text" id="first_responder_occupation" placeholder=""/>
-            </div>
-            <div class="form-group">
-              <label>Medic Involved &mdash; Name</label>
-              <input type="text" id="medic_involved_name" placeholder=""/>
-            </div>
-            <div class="form-group">
-              <label>Medic Involved &mdash; Role</label>
-              <select id="medic_involved_role">
-                <option value="">&mdash;</option>
-                <option value="Forensic">Forensic</option>
-                <option value="Autopsy">Autopsy</option>
-                <option value="Visum">Visum</option>
-              </select>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="ir-card">
-        <div class="ir-card-header"><div class="ir-card-title">SUSPECT STATUS &amp; DISPOSITION</div></div>
+        <div class="ir-card-header"><div class="ir-card-title">FIRST RESPONDERS</div></div>
         <div class="ir-card-body">
           <div class="form-grid form-grid-2">
             <div class="form-group">
-              <label>19. Suspect Status</label>
-              <div class="check-group" style="flex-direction:column;gap:6px">
-                <label class="check-item"><input type="radio" name="suspectStatus" value="NOT_IDENTIFIED"/><span>NOT IDENTIFIED</span></label>
-                <label class="check-item"><input type="radio" name="suspectStatus" value="GOVT_EMPLOYEE"/><span>GOVERNMENT EMPLOYEE</span></label>
-                <label class="check-item"><input type="radio" name="suspectStatus" value="GOVT_CONTRACT"/><span>GOVERNMENT CONTRACT</span></label>
-                <label class="check-item"><input type="radio" name="suspectStatus" value="CITATION"/><span>CITATION ISSUED</span></label>
-                <label class="check-item"><input type="radio" name="suspectStatus" value="NON_GOVT" checked/><span>NON-GOVERNMENT EMPLOYEE</span></label>
-                <label class="check-item"><input type="radio" name="suspectStatus" value="NA"/><span>N/A</span></label>
-              </div>
+              <label>First Responder LEO &mdash; Name &amp; Rank</label>
+              <input type="text" id="first_responder_name" placeholder="e.g. Officer II John Doe"/>
             </div>
             <div class="form-group">
-              <label>20. Disposition of Suspect</label>
-              <div class="check-group" style="flex-direction:column;gap:6px">
-                <label class="check-item"><input type="radio" name="suspectDisp" value="ARRESTED" checked/><span>ARRESTED</span></label>
-                <label class="check-item"><input type="radio" name="suspectDisp" value="NOT_ARRESTED"/><span>NOT ARRESTED</span></label>
-                <label class="check-item"><input type="radio" name="suspectDisp" value="RELEASED"/><span>RELEASED</span></label>
-                <label class="check-item"><input type="radio" name="suspectDisp" value="NA"/><span>N/A</span></label>
-              </div>
-              <br/>
-              <label>Notes</label>
-              <input type="text" id="suspect_notes" placeholder="Additional notes..."/>
+              <label>First Responder SAHD &mdash; Name &amp; Rank</label>
+              <input type="text" id="medic_involved_name" placeholder="e.g. Paramedic Jane Roe"/>
             </div>
           </div>
+        </div>
+      </div>
+
+      <div class="ir-card">
+        <div class="ir-card-header">
+          <div class="ir-card-title">SUSPECTS</div>
+          <button class="btn-add" style="width:auto;padding:4px 12px;font-size:9px" onclick="addClassSuspect()">+ ADD SUSPECT</button>
+        </div>
+        <div class="ir-card-body">
+          <div class="repeat-container" id="classSuspectContainer"></div>
+          <button class="btn-add" onclick="addClassSuspect()">+ ADD SUSPECT</button>
         </div>
       </div>
 
@@ -363,111 +293,54 @@
 
       <div class="ir-card">
         <div class="ir-card-header"><div class="ir-card-title">I. SUMMARY OF INVESTIGATION</div></div>
-        <div class="ir-card-body"><textarea id="closure_summary" rows="5" placeholder="Overview of how the investigation concluded..."></textarea></div>
+        <div class="ir-card-body"><textarea id="closure_summary" rows="6" placeholder="Overview of how the investigation concluded..."></textarea></div>
       </div>
       <div class="ir-card">
         <div class="ir-card-header"><div class="ir-card-title">II. FORENSIC FINDINGS &amp; CAUSE OF DEATH</div></div>
-        <div class="ir-card-body"><textarea id="closure_forensic" rows="5" placeholder="Summary of autopsy, forensic evidence, and cause of death..."></textarea></div>
-      </div>
-      <div class="ir-card">
-        <div class="ir-card-header"><div class="ir-card-title">III. SUSPECT IDENTIFICATION &amp; CULPABILITY</div></div>
-        <div class="ir-card-body"><textarea id="closure_suspect_id" rows="5" placeholder="Evidence connecting suspects to the crime..."></textarea></div>
-      </div>
-      <div class="ir-card">
-        <div class="ir-card-header"><div class="ir-card-title">IV. FINAL DISPOSITION</div></div>
-        <div class="ir-card-body"><textarea id="closure_final_disposition" rows="4" placeholder="Final classification and referral details..."></textarea></div>
+        <div class="ir-card-body"><textarea id="closure_forensic" rows="6" placeholder="Summary of autopsy, forensic evidence, and cause of death..."></textarea></div>
       </div>
 
       <div class="ir-card">
         <div class="ir-card-header"><div class="ir-card-title">CASE REFERRED TO &amp; DETECTIVE STATUS</div></div>
         <div class="ir-card-body">
-          <div class="form-grid form-grid-3" style="margin-bottom:14px">
+          <div class="form-grid form-grid-2" style="margin-bottom:14px">
             <div class="form-group">
-              <label>26. Case Referred To</label>
-              <div class="check-group" style="flex-direction:column;gap:5px;margin-top:4px">
-                <label class="check-item"><input type="checkbox" id="ref_lspd"/><span>LSPD</span></label>
-                <label class="check-item"><input type="checkbox" id="ref_lscs"/><span>LSCS</span></label>
-                <label class="check-item"><input type="checkbox" id="ref_sast"/><span>SAST</span></label>
-                <label class="check-item"><input type="checkbox" id="ref_doj"/><span>DOJ</span></label>
-                <label class="check-item"><input type="checkbox" id="ref_doc"/><span>DOC</span></label>
-              </div>
-            </div>
-            <div class="form-group">
-              <label>27. Case Status</label>
+              <label>Case Status</label>
               <select id="case_status">
                 <option value="OPEN">OPEN</option>
                 <option value="CLOSED">CLOSED</option>
                 <option value="COLD">COLD</option>
               </select>
-              <br/>
-              <label>29b. How Closed</label>
-              <select id="detective_how_closed">
-                <option value="">&mdash;</option>
-                <option value="INACTIVE">INACTIVE</option>
-                <option value="ARREST">ARREST</option>
-                <option value="OTHER">OTHER MEANS</option>
-              </select>
             </div>
             <div class="form-group">
-              <label>Primary Detective Name</label>
-              <input type="text" id="closure_detective_name" placeholder="e.g. Detective III Scott Hawkes"/>
-              <br/>
-              <label>Detective Division</label>
-              <div class="check-group" style="margin-top:6px">
-                <label class="check-item"><input type="radio" name="closure_type" value="CID" checked/><span>CID</span></label>
-                <label class="check-item"><input type="radio" name="closure_type" value="GRD"/><span>GRD</span></label>
-              </div>
+              <label>Lead Investigator Name <span class="hint">(from Section A)</span></label>
+              <input type="text" id="closure_detective_name" readonly aria-readonly="true" placeholder="Choose the Lead Investigator in Section A"/>
+            </div>
+            <div class="form-group">
+              <label>Investigation Report &mdash; Date Completed</label>
+              <input type="date" id="report_date_completed"/>
+            </div>
+            <div class="form-group">
+              <label>Investigation Report &mdash; Date Submitted</label>
+              <input type="date" id="report_date_submitted"/>
             </div>
           </div>
-          <div class="form-grid form-grid-2" style="margin-bottom:14px">
-            <div class="form-group">
-              <label>24a. Time Received</label>
-              <input type="date" id="closure_time_received"/>
+
+          <div class="form-group">
+            <label>Lead Investigator Signature</label>
+            <div class="sig-box" id="sigBox">
+              <canvas id="sigCanvas" width="1000" height="300" aria-label="Signature box. Draw your signature here."></canvas>
+              <img id="sigImage" alt="Saved signature" hidden/>
+              <div class="sig-line"></div>
+              <div class="sig-hint" id="sigHint">Sign here with your mouse or finger</div>
             </div>
-            <div class="form-group">
-              <label>24b. Time Arrived</label>
-              <input type="date" id="closure_time_arrived"/>
+            <div class="sig-actions">
+              <span class="sig-meta" id="sigMeta">Not signed yet</span>
+              <button type="button" class="btn btn-ghost sig-btn" id="sigRedo" hidden>&#9998; Change signature</button>
+              <button type="button" class="btn btn-ghost sig-btn" id="sigClear">Clear</button>
+              <button type="button" class="btn btn-ghost sig-btn sig-del" id="sigDelete" hidden>&#128465; Delete signature</button>
             </div>
-            <div class="form-group">
-              <label>Signature Date</label>
-              <input type="date" id="closure_date"/>
-            </div>
-            <div class="form-group">
-              <label>Returned to Service</label>
-              <input type="date" id="closure_returned_to_service"/>
-            </div>
-          </div>
-          <div class="form-grid form-grid-2" style="margin-bottom:14px">
-            <div class="form-group">
-              <label>28a. Prosecutor Name</label>
-              <input type="text" id="prosecutor_final_name"/>
-            </div>
-            <div class="form-group">
-              <label>28c. Prosecutor Occupation</label>
-              <input type="text" id="prosecutor_final_occupation"/>
-            </div>
-          </div>
-          <div class="form-grid form-grid-2" style="margin-bottom:14px">
-            <div class="form-group">
-              <label>29 Detective Checkboxes</label>
-              <div class="check-group" style="flex-wrap:wrap;gap:8px;margin-top:4px">
-                <label class="check-item"><input type="checkbox" id="det_suspect_developed"/><span>Suspect Developed</span></label>
-                <label class="check-item"><input type="checkbox" id="det_suspect_arrested"/><span>Suspect Arrested</span></label>
-                <label class="check-item"><input type="checkbox" id="det_entered_forensics"/><span>Entered Forensics</span></label>
-                <label class="check-item"><input type="checkbox" id="det_evidence_recovered"/><span>Evidence Recovered</span></label>
-                <label class="check-item"><input type="checkbox" id="det_cleared_forensics"/><span>Cleared Forensics</span></label>
-              </div>
-            </div>
-            <div class="form-group">
-              <label>f. Value of Property</label>
-              <input type="text" id="detective_value_of_property" placeholder="N/A"/>
-              <br/>
-              <label>h. Referred To</label>
-              <input type="text" id="detective_referred_to"/>
-              <br/>
-              <label>i. Date Referral Accepted</label>
-              <input type="date" id="detective_date_referral"/>
-            </div>
+            <div class="sig-note">The signature is saved when you press SAVE REPORT.</div>
           </div>
         </div>
       </div>

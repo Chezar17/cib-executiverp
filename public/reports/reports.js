@@ -77,11 +77,10 @@
     const html = rows.map(r => {
       const dateStr = r.date_of_offense ? formatDate(r.date_of_offense) : '&ndash;'
       const status  = r.case_status || 'OPEN'
-      const cat     = r.category    || 'A'
       return `<tr>
         <td><span style="font-family:'Roboto Mono',monospace;color:var(--gold)">${esc(r.case_number || '&ndash;')}</span></td>
         <td>${esc(r.case_title || '&ndash;')}</td>
-        <td><span class="badge badge-${cat.toLowerCase()}">${esc(cat)}</span></td>
+        <td>${r.public_key ? `<button class="btn-icon view" title="Copy the court report link" onclick="copyCourtLink('${esc(r.public_key)}')">&#128279; Copy</button> <a class="btn-icon view" style="text-decoration:none" href="/report/${esc(r.public_key)}" target="_blank" rel="noopener" title="Open the court report">&#8599;</a>` : '<span style="color:var(--muted);font-size:11px">Open the report once</span>'}</td>
         <td>${esc(r.offense_type || '&ndash;')}</td>
         <td style="font-family:'Roboto Mono',monospace;font-size:12px">${dateStr}</td>
         <td>${esc(r.lead_investigators || '&ndash;')}</td>
@@ -112,6 +111,18 @@
       return matchSearch && matchStatus
     })
     renderTable(filtered)
+  }
+
+  // ── Court report link ────────────────────────────────────
+  window.copyCourtLink = async function (key) {
+    if (!/^[a-f0-9]+$/i.test(key)) return
+    const url = location.origin + '/report/' + key
+    try { await navigator.clipboard.writeText(url) }
+    catch (_) {
+      const t = document.createElement('textarea'); t.value = url; document.body.appendChild(t); t.select()
+      try { document.execCommand('copy') } catch (__) {} t.remove()
+    }
+    PortalAuth.showToast('Court report link copied', 'success', 'toast-container')
   }
 
   // ── Navigation ───────────────────────────────────────────

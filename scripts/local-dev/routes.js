@@ -24,6 +24,9 @@ export function resolveRoute(pathname) {
     return { kind: 'api' }
   }
 
+  // Court report link: /report/<code>
+  if (/^\/report\/[A-Fa-f0-9]+\/?$/.test(pathname)) return { kind: 'static', mappedFile: 'reports/view/report-view.html' }
+
   const mapped = STATIC_ROUTES[pathname]
   if (mapped) return { kind: 'static', mappedFile: mapped }
 

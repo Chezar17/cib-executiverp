@@ -5,7 +5,11 @@
 //  GET  /api/reports?imageProxy=1&url= → fetch allow-listed HTTPS image for Cropper (same-origin blob)
 //  POST /api/reports                     → create new report + all sub-items
 //  *    /api/reports?board=…             → Detective Case Board (api/_lib/case-board.js)
+//  GET  /api/reports?public=<code>      → COURT REPORT (no login): the report that the
+//                                          link /report/<code> shows. Read-only.
+//  GET  /api/reports?people=cib         → CIB detectives (Lead Investigator list)
 // ============================================================
+import { randomBytes } from 'crypto'
 import { allowMethods } from './_lib/http.js'
 import { requireSection } from './_lib/session.js'
 import { levelMessage } from './_lib/access.js'
@@ -14,6 +18,83 @@ import { getNextCaseNumber } from './_lib/ir-case-number.js'
 import { jsonApiError } from './_lib/api-error.js'
 import { handleReportImageProxy } from './_lib/image-proxy-handler.js'
 import { handleCaseBoard } from './_lib/case-board.js'
+
+// ── Report v2 helpers (shared with api/reports/[id].js) ──────
+export const SUSPECT_STATUSES = ['NOT_IDENTIFIED', 'GOVT_EMPLOYEE', 'NON_GOVT']
+export const SUSPECT_DISPOSITIONS = ['ARRESTED', 'NOT_ARRESTED']
+const SIG_MAX = 400000 // ~300 KB image
+
+/** Secret code for the court report link — 48 random characters, impossible to guess */
+export function newPublicKey() {
+  return randomBytes(24).toString('hex')
+}
+
+function clip(v, max) {
+  if (v == null) return null
+  const t = String(v).replace(/\u0000/g, '').trim().slice(0, max)
+  return t || null
+}
+
+/** Section A suspects: [{ name, occupation, affiliation, status, disposition }] */
+export function sanitizeClassSuspects(list) {
+  if (!Array.isArray(list)) return []
+  return list.slice(0, 40).map((x) => ({
+    name:        clip(x?.name, 160),
+    occupation:  clip(x?.occupation, 160),
+    affiliation: clip(x?.affiliation, 160),
+    status:      SUSPECT_STATUSES.includes(x?.status) ? x.status : null,
+    disposition: SUSPECT_DISPOSITIONS.includes(x?.disposition) ? x.disposition : null,
+  })).filter((x) => x.name || x.occupation || x.affiliation || x.status || x.disposition)
+}
+
+/** Signature must be a PNG image made by the signature box, or nothing */
+export function cleanSignature(v) {
+  if (v == null || v === '') return null
+  const t = String(v)
+  if (t.length > SIG_MAX) return undefined
+  return /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(t) ? t : undefined
+}
+
+/** Fields only the server may set */
+export const SERVER_ONLY_FIELDS = ['public_key', 'lead_signed_at', 'lead_signed_by']
+
+// Never shown on the public court report
+const PRIVATE_MAIN = ['id', 'public_key', 'created_by', 'modified_by', 'deleted_by', 'deleted_at',
+  'is_deleted', 'lead_investigator_badge']
+const PRIVATE_SUB = ['id', 'report_id', 'created_by', 'modified_by', 'modified_at', 'updated_at',
+  'created_at', 'is_deleted', 'deleted_at', 'deleted_by']
+function strip(obj, keys) {
+  const o = { ...obj }
+  keys.forEach((k) => { delete o[k] })
+  return o
+}
+
+/** The court report: anyone with the link may read it, nobody may change it */
+async function handlePublicReport(req, res) {
+  res.setHeader('Cache-Control', 'no-store')
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow')
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' })
+  const key = String(req.query.public || '')
+  if (!/^[a-f0-9]{32,96}$/i.test(key)) return res.status(404).json({ error: 'Report not found' })
+  const supabase = getSupabase()
+  const { data: report, error } = await supabase
+    .from('investigation_reports').select('*')
+    .eq('public_key', key).eq('is_deleted', false).maybeSingle()
+  if (error) return jsonApiError(res, 500, 'Could not load this report', { supabase: error, context: 'reports public' })
+  if (!report) return res.status(404).json({ error: 'Report not found' })
+  const tables = ['ir_debrief_entries', 'ir_suspects', 'ir_victims', 'ir_witnesses', 'ir_evidences']
+  const subs = await Promise.all(tables.map((t) =>
+    supabase.from(t).select('*').eq('report_id', report.id).eq('is_deleted', false).order('sort_order')))
+  const bad = subs.find((x) => x.error)
+  if (bad) return jsonApiError(res, 500, 'Could not load this report', { supabase: bad.error, context: 'reports public sub' })
+  const [debrief, suspects, victims, witnesses, evidences] = subs.map((x) => (x.data || []).map((r) => strip(r, PRIVATE_SUB)))
+  return res.status(200).json({
+    report: {
+      ...strip(report, PRIVATE_MAIN),
+      debrief_entries: debrief, suspects, victims, witnesses, evidences,
+    },
+  })
+}
 
 function actorFrom(req, session) {
   return req.headers['x-actor'] || session.badge || null
@@ -35,6 +116,8 @@ export default async function handler(req, res) {
   try {
     // Detective Case Board (kanban) shares this function — see api/_lib/case-board.js
     if (req.query?.board) return handleCaseBoard(req, res)
+    // Court report link — the only part of this API that needs no login
+    if (req.query?.public != null) return handlePublicReport(req, res)
 
     if (!allowMethods(req, res, ['GET', 'POST', 'OPTIONS'])) return
 
@@ -60,6 +143,17 @@ export default async function handler(req, res) {
       return
     }
 
+    // ── GET: CIB detectives for the Lead Investigator list ────
+    if (req.method === 'GET' && req.query?.people === 'cib') {
+      const { data, error } = await supabase
+        .from('users').select('badge,name,rank,is_active').eq('CIB', true)
+        .order('name', { ascending: true }).limit(500)
+      if (error) return jsonApiError(res, 500, 'Failed to load CIB detectives', { supabase: error, context: 'reports people' })
+      const people = (data || []).filter((u) => u.is_active !== false)
+        .map((u) => ({ badge: u.badge, name: u.name || u.badge, rank: u.rank || '' }))
+      return res.status(200).json({ people })
+    }
+
     // ── GET: next case number (preview for new form) ─────────
     if (req.method === 'GET' && (req.query?.nextCaseNumber === '1' || req.query?.next === '1')) {
       try {
@@ -78,7 +172,7 @@ export default async function handler(req, res) {
       const { data, error } = await supabase
         .from('investigation_reports')
         .select(
-          'id,case_number,case_title,category,offense_type,date_of_offense,case_status,lead_investigators,created_at,created_by,updated_at,modified_at,modified_by,is_deleted',
+          'id,case_number,case_title,category,offense_type,date_of_offense,case_status,lead_investigators,public_key,created_at,created_by,updated_at,modified_at,modified_by,is_deleted',
         )
         .eq('is_deleted', false)
         .order('created_at', { ascending: false })
@@ -101,6 +195,8 @@ export default async function handler(req, res) {
         ...main
       } = req.body || {}
 
+      const signature = cleanSignature(main.lead_signature)
+      if (signature === undefined) return res.status(400).json({ error: 'The signature image is not valid. Please sign again.' })
       const nextCase = await getNextCaseNumber(supabase)
       const actor = actorFrom(req, session)
       const nowIso = new Date().toISOString()
@@ -161,6 +257,15 @@ export default async function handler(req, res) {
       medic_involved_role:        main.medic_involved_role        || null,
       incident_report_optional:   main.incident_report_optional   || null,
       incident_report_written_by: main.incident_report_written_by || null,
+      // ── Report v2 ──
+      public_key:               newPublicKey(),
+      classification_suspects:  sanitizeClassSuspects(main.classification_suspects),
+      lead_investigator_badge:  clip(main.lead_investigator_badge, 120),
+      report_date_completed:    main.report_date_completed    || null,
+      report_date_submitted:    main.report_date_submitted    || null,
+      lead_signature:           signature,
+      lead_signed_by:           signature ? (session.name || session.badge) : null,
+      lead_signed_at:           signature ? nowIso : null,
       is_deleted:               false,
       created_by:               actor,
       modified_at:              nowIso,

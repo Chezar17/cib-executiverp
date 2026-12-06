@@ -8,7 +8,7 @@ import { allowMethods }   from '../_lib/http.js'
 import { requireSection } from '../_lib/session.js'
 import { canModify, levelMessage, OWN_ONLY_MSG } from '../_lib/access.js'
 import { getSupabase }    from '../_lib/supabase.js'
-import { insertSubItems } from '../reports.js'
+import { insertSubItems, newPublicKey, sanitizeClassSuspects, cleanSignature, SERVER_ONLY_FIELDS } from '../reports.js'
 import { jsonApiError } from '../_lib/api-error.js'
 
 const SUB_TABLES = ['ir_victims','ir_suspects','ir_witnesses','ir_evidences','ir_debrief_entries']
@@ -51,6 +51,12 @@ export default async function handler(req, res) {
         supabase.from('ir_debrief_entries').select('*').eq('report_id', id).eq('is_deleted', false).order('sort_order'),
       ])
 
+      // Every report has a court report link — older ones get their code now
+      if (!report.public_key) {
+        const key = newPublicKey()
+        const { error: kErr } = await supabase.from('investigation_reports').update({ public_key: key }).eq('id', id)
+        if (!kErr) report.public_key = key
+      }
       const subErrors = [victims, suspects, witnesses, evidences, debrief]
         .map((x, i) => (x.error ? { table: ['ir_victims','ir_suspects','ir_witnesses','ir_evidences','ir_debrief_entries'][i], error: x.error } : null))
         .filter(Boolean)
@@ -75,9 +81,10 @@ export default async function handler(req, res) {
     }
 
     // ── Edit / delete: "Manage", or "Contribute" on a report you wrote ──
+    let own = null
     if (req.method === 'PUT' || req.method === 'DELETE') {
-      const { data: own } = await supabase
-        .from('investigation_reports').select('id, created_by').eq('id', id).eq('is_deleted', false).maybeSingle()
+      ;({ data: own } = await supabase
+        .from('investigation_reports').select('id, created_by, lead_signature').eq('id', id).eq('is_deleted', false).maybeSingle())
       if (!own) return res.status(404).json({ error: 'Report not found' })
       if (!canModify(session, 'reports', own.created_by)) {
         return res.status(403).json({ error: session.level >= 2 ? OWN_ONLY_MSG : levelMessage('reports', 2) })
@@ -102,9 +109,22 @@ export default async function handler(req, res) {
         deleted_by,
         ...updateFields
       } = main
-
+      SERVER_ONLY_FIELDS.forEach((k) => { delete updateFields[k] })
       const now = new Date().toISOString()
       const actor = actorFrom(req, session)
+      if (Object.prototype.hasOwnProperty.call(updateFields, 'classification_suspects')) {
+        updateFields.classification_suspects = sanitizeClassSuspects(updateFields.classification_suspects)
+      }
+      // Signature: stays as it is unless someone draws a new one or deletes it
+      if (Object.prototype.hasOwnProperty.call(updateFields, 'lead_signature')) {
+        const sig = cleanSignature(updateFields.lead_signature)
+        if (sig === undefined) return res.status(400).json({ error: 'The signature image is not valid. Please sign again.' })
+        updateFields.lead_signature = sig
+        if (sig !== (own.lead_signature || null)) {
+          updateFields.lead_signed_by = sig ? (session.name || session.badge) : null
+          updateFields.lead_signed_at = sig ? now : null
+        }
+      }
 
       const { error: upErr } = await supabase
         .from('investigation_reports')

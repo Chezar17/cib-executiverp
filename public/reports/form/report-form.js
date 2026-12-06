@@ -94,6 +94,225 @@ function removeItem(id) {
   if (el) el.remove();
 }
 
+// ── SECTION A: Suspects (as many as the case needs) ─────────
+let classSuspectCount = 0;
+const CS_STATUS = [['NOT_IDENTIFIED', 'NOT IDENTIFIED'], ['GOVT_EMPLOYEE', 'GOVERNMENT EMPLOYEE'], ['NON_GOVT', 'NON GOVERNMENT EMPLOYEE']];
+const CS_DISP   = [['ARRESTED', 'ARRESTED'], ['NOT_ARRESTED', 'NOT ARRESTED']];
+function addClassSuspect(data) {
+  classSuspectCount++;
+  const n = classSuspectCount;
+  const div = document.createElement('div');
+  div.className = 'repeat-item';
+  div.id = `csus-${n}`;
+  const opts = (list, val) => '<option value="">&mdash; Select &mdash;</option>' +
+    list.map(([v, l]) => `<option value="${v}" ${val === v ? 'selected' : ''}>${l}</option>`).join('');
+  div.innerHTML = `
+    <div class="repeat-item-header">
+      <div class="repeat-item-id">SUSPECT #<span class="cs-num"></span></div>
+      <button class="btn-remove" onclick="removeItem('csus-${n}'); renumberClassSuspects()">REMOVE</button>
+    </div>
+    <div class="cs-row">
+      <div class="form-group"><label>Name</label><input type="text" id="cs-name-${n}" placeholder="Full name, or Unknown" value="${esc(data?.name)}"/></div>
+      <div class="form-group"><label>Occupation</label><input type="text" id="cs-occ-${n}" placeholder="e.g. Mechanic" value="${esc(data?.occupation)}"/></div>
+      <div class="form-group"><label>Affiliation</label><input type="text" id="cs-aff-${n}" placeholder="Gang / Community" value="${esc(data?.affiliation)}"/></div>
+    </div>
+    <div class="cs-row-2">
+      <div class="form-group"><label>Suspect Status</label><select id="cs-status-${n}">${opts(CS_STATUS, data?.status)}</select></div>
+      <div class="form-group"><label>Disposition of Suspect</label><select id="cs-disp-${n}">${opts(CS_DISP, data?.disposition)}</select></div>
+    </div>`;
+  document.getElementById('classSuspectContainer').appendChild(div);
+  renumberClassSuspects();
+}
+function renumberClassSuspects() {
+  document.querySelectorAll('#classSuspectContainer .cs-num').forEach((el, i) => { el.textContent = i + 1; });
+}
+function collectClassSuspects() {
+  const out = [];
+  document.querySelectorAll('#classSuspectContainer .repeat-item').forEach((row) => {
+    const n = row.id.replace('csus-', '');
+    const item = {
+      name: getVal(`cs-name-${n}`) || null,
+      occupation: getVal(`cs-occ-${n}`) || null,
+      affiliation: getVal(`cs-aff-${n}`) || null,
+      status: getVal(`cs-status-${n}`) || null,
+      disposition: getVal(`cs-disp-${n}`) || null,
+    };
+    if (item.name || item.occupation || item.affiliation || item.status || item.disposition) out.push(item);
+  });
+  return out;
+}
+
+// ── SECTION A: Lead Investigator (list of CIB detectives) ───
+let cibPeople = [];
+let pendingLead = null;  // what a loaded report has, applied once the list is ready
+function leadLabel(p) { return normalizeDetectiveRankRoman([p.rank, p.name].filter(Boolean).join(' ')); }
+async function loadCibPeople() {
+  try {
+    const res = await fetch('/api/reports?people=cib', { headers: { 'x-session-token': sessionStorage.getItem('cib_token') || '' } });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not load');
+    cibPeople = data.people || [];
+  } catch (e) {
+    cibPeople = [];
+    PortalAuth.showToast('Could not load the CIB detective list: ' + e.message, 'error');
+  }
+  fillLeadSelect();
+}
+function fillLeadSelect() {
+  const sel = document.getElementById('lead_investigator_select');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">&mdash; Select Lead Investigator &mdash;</option>' +
+    cibPeople.map((p) => `<option value="${esc(p.badge)}">${esc(leadLabel(p))}</option>`).join('');
+  const want = pendingLead || { badge: getVal('lead_investigator_badge'), text: getVal('lead_investigators') };
+  if (want.badge && cibPeople.some((p) => p.badge === want.badge)) sel.value = want.badge;
+  else if (want.text) {
+    // Older report: the name was typed by hand — keep it as it was
+    const o = document.createElement('option');
+    o.value = '__saved__'; o.textContent = want.text + ' (as saved)';
+    sel.appendChild(o); sel.value = '__saved__';
+  }
+  syncLead();
+}
+function syncLead() {
+  const sel = document.getElementById('lead_investigator_select');
+  if (!sel) return;
+  if (sel.value === '__saved__') {
+    const text = sel.options[sel.selectedIndex].textContent.replace(/ \(as saved\)$/, '');
+    setVal('lead_investigators', text);
+    setVal('lead_investigator_badge', (pendingLead && pendingLead.badge) || '');
+  } else {
+    const p = cibPeople.find((x) => x.badge === sel.value);
+    setVal('lead_investigators', p ? leadLabel(p) : '');
+    setVal('lead_investigator_badge', p ? p.badge : '');
+  }
+  setVal('closure_detective_name', getVal('lead_investigators'));
+}
+
+// ── Day names fill themselves from the dates ────────────────
+function bindAutoDays() {
+  [['date_of_offense', 'day_of_offense'], ['date_reported', 'day_reported']].forEach(([d, day]) => {
+    const el = document.getElementById(d);
+    if (el) el.addEventListener('change', () => setVal(day, dayNameForIsoDate(getVal(d))));
+  });
+}
+
+// ── SECTION G: Signature box ────────────────────────────────
+const Sig = {
+  saved: null,      // signature already saved on the report (image)
+  drawn: false,     // something new was drawn in the box
+  deleted: false,   // the saved signature should be removed on save
+  editing: false,   // drawing a replacement for a saved signature
+  canvas: null, ctx: null, drawing: false, last: null,
+};
+function sigInit() {
+  const c = document.getElementById('sigCanvas');
+  if (!c) return;
+  Sig.canvas = c;
+  Sig.ctx = c.getContext('2d');
+  const pos = (e) => {
+    const r = c.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * (c.width / r.width), y: (e.clientY - r.top) * (c.height / r.height) };
+  };
+  c.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    c.setPointerCapture(e.pointerId);
+    Sig.drawing = true;
+    Sig.last = pos(e);
+    const ctx = Sig.ctx;
+    ctx.fillStyle = '#10204a';
+    ctx.beginPath(); ctx.arc(Sig.last.x, Sig.last.y, 2.2, 0, Math.PI * 2); ctx.fill();
+    sigMarkDrawn();
+  });
+  c.addEventListener('pointermove', (e) => {
+    if (!Sig.drawing) return;
+    const p = pos(e);
+    const ctx = Sig.ctx;
+    ctx.strokeStyle = '#10204a'; ctx.lineWidth = 4.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(Sig.last.x, Sig.last.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+    Sig.last = p;
+  });
+  const stop = () => { Sig.drawing = false; };
+  c.addEventListener('pointerup', stop);
+  c.addEventListener('pointercancel', stop);
+  document.getElementById('sigClear').addEventListener('click', () => { sigClearCanvas(); sigPaint(); });
+  document.getElementById('sigRedo').addEventListener('click', () => {
+    if (Sig.editing) { Sig.editing = false; sigClearCanvas(); }   // keep the saved one
+    else { Sig.editing = true; Sig.deleted = false; sigClearCanvas(); }
+    sigPaint();
+  });
+  document.getElementById('sigDelete').addEventListener('click', () => {
+    Sig.deleted = true; Sig.editing = false; sigClearCanvas(); sigPaint();
+    PortalAuth.showToast('Signature will be deleted when you save the report', 'success');
+  });
+  sigPaint();
+}
+function sigMarkDrawn() { if (!Sig.drawn) { Sig.drawn = true; sigPaint(); } }
+function sigClearCanvas() {
+  if (Sig.ctx) Sig.ctx.clearRect(0, 0, Sig.canvas.width, Sig.canvas.height);
+  Sig.drawn = false;
+}
+function sigSetSaved(dataUrl, by, at) {
+  Sig.saved = dataUrl || null;
+  Sig.savedBy = by || ''; Sig.savedAt = at || '';
+  Sig.deleted = false; Sig.editing = false;
+  sigClearCanvas();
+  sigPaint();
+}
+function sigPaint() {
+  const box = document.getElementById('sigBox');
+  if (!box) return;
+  const img = document.getElementById('sigImage');
+  const showSaved = !!Sig.saved && !Sig.deleted && !Sig.editing;
+  box.classList.toggle('has-image', showSaved);
+  box.classList.toggle('drawn', Sig.drawn);
+  img.hidden = !showSaved;
+  if (showSaved) img.src = Sig.saved;
+  document.getElementById('sigRedo').hidden = !Sig.saved || Sig.deleted;
+  document.getElementById('sigRedo').innerHTML = Sig.editing ? '&#8634; Keep saved signature' : '&#9998; Change signature';
+  document.getElementById('sigDelete').hidden = !Sig.saved || Sig.deleted;
+  document.getElementById('sigClear').hidden = showSaved;
+  const meta = document.getElementById('sigMeta');
+  meta.classList.toggle('ok', showSaved);
+  if (Sig.deleted) meta.textContent = 'Signature will be deleted when you save';
+  else if (Sig.editing || (!Sig.saved && Sig.drawn)) meta.textContent = Sig.drawn ? 'New signature — press SAVE REPORT to keep it' : 'Draw the new signature';
+  else if (showSaved) meta.textContent = 'Signed' + (Sig.savedBy ? ' by ' + Sig.savedBy : '') + (Sig.savedAt ? ' · ' + fmtDateTimeShort(Sig.savedAt) : '');
+  else meta.textContent = 'Not signed yet';
+}
+/** What to send for the signature: a new image, null (delete), or nothing (unchanged) */
+function sigPayload() {
+  if (Sig.drawn) return { lead_signature: Sig.canvas.toDataURL('image/png') };
+  if (Sig.deleted) return { lead_signature: null };
+  return {};
+}
+function fmtDateTimeShort(iso) {
+  const d = new Date(iso);
+  return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+// ── Court report link ───────────────────────────────────────
+let publicKey = null;
+function reportLink() { return publicKey ? location.origin + '/report/' + publicKey : ''; }
+function paintLinkBar() {
+  const bar = document.getElementById('irLinkBar');
+  const url = reportLink();
+  bar.classList.toggle('empty', !url);
+  document.getElementById('irLinkUrl').textContent = url || 'Save the report first — the link appears here.';
+  document.getElementById('irLinkCopy').disabled = !url;
+  const open = document.getElementById('irLinkOpen');
+  if (url) { open.href = url; open.removeAttribute('aria-disabled'); }
+  else { open.removeAttribute('href'); open.setAttribute('aria-disabled', 'true'); }
+}
+async function copyReportLink() {
+  const url = reportLink();
+  if (!url) { PortalAuth.showToast('Save the report first to get its link', 'error'); return; }
+  try { await navigator.clipboard.writeText(url); }
+  catch (_) {
+    const t = document.createElement('textarea'); t.value = url; document.body.appendChild(t); t.select();
+    try { document.execCommand('copy'); } catch (__) {} t.remove();
+  }
+  PortalAuth.showToast('Court report link copied', 'success');
+}
+
 // ── SECTION B: Debrief entries ───────────────────────────────
 function addDebrief(data) {
   debriefCount++;
@@ -1101,67 +1320,34 @@ function collectEvidences() {
 
 // ── build full save payload ──────────────────────────────────
 function buildPayload() {
-  // case_referred_to — collect checked checkboxes, join as CSV
-  const refIds = ['ref_lspd','ref_lscs','ref_sast','ref_doj','ref_doc'];
-  const refs = refIds.filter(id => getCheckboxValue(id)).map(id => id.replace('ref_','').toUpperCase());
-
+  // Only the fields the form shows are sent; older fields already saved on a
+  // report are left as they are.
   return {
     case_title               : getVal('case_title') || null,
     case_number              : getVal('case_number') || null,
-    category                 : getVal('category') || 'A',
     offense_type             : getVal('offense_type') || null,
     mdw_incident_number      : getVal('mdw_incident_number') || null,
-    building_number          : getVal('building_number') || null,
-    address                  : getVal('address') || null,
-    bureau_name              : getVal('bureau_name') || null,
-    agency_code              : getVal('agency_code') || null,
     specific_location        : getVal('specific_location') || null,
-    location_code            : getVal('location_code') || null,
     date_of_offense          : getVal('date_of_offense') || null,
     time_of_offense          : getVal('time_of_offense') || null,
-    day_of_offense           : getVal('day_of_offense') || null,
+    day_of_offense           : dayNameForIsoDate(getVal('date_of_offense')) || null,
     date_reported            : getVal('date_reported') || null,
-    day_reported             : getVal('day_reported') || null,
-    jurisdiction_lspd        : getCheckboxValue('jur_lspd'),
-    jurisdiction_sast        : getCheckboxValue('jur_sast'),
-    jurisdiction_lscs        : getCheckboxValue('jur_lscs'),
-    jurisdiction_state       : getCheckboxValue('jur_state'),
-    lead_investigators       : normalizeDetectiveRankRoman(getVal('lead_investigators')) || null,
+    day_reported             : dayNameForIsoDate(getVal('date_reported')) || null,
+    lead_investigators       : getVal('lead_investigators') || null,
+    lead_investigator_badge  : getVal('lead_investigator_badge') || null,
     prosecutor               : getVal('prosecutor') || null,
-    prosecutor_time_start    : getVal('prosecutor_time_start') || null,
-    prosecutor_time_end      : getVal('prosecutor_time_end') || null,
-    suspect_status           : getCheckedRadio('suspectStatus') || null,
-    suspect_disposition      : getCheckedRadio('suspectDisp') || null,
-    suspect_notes            : getVal('suspect_notes') || null,
-    first_responder_name       : getVal('first_responder_name') || null,
-    first_responder_occupation : getVal('first_responder_occupation') || null,
-    medic_involved_name        : getVal('medic_involved_name') || null,
-    medic_involved_role        : getVal('medic_involved_role') || null,
+    first_responder_name     : getVal('first_responder_name') || null,
+    medic_involved_name      : getVal('medic_involved_name') || null,
+    classification_suspects  : collectClassSuspects(),
     incident_report_optional   : getVal('incident_report_optional') || null,
     incident_report_written_by : getVal('incident_report_written_by') || null,
     closure_summary          : getVal('closure_summary') || null,
     closure_forensic         : getVal('closure_forensic') || null,
-    closure_suspect_id       : getVal('closure_suspect_id') || null,
-    closure_final_disposition: getVal('closure_final_disposition') || null,
-    closure_time_received    : getVal('closure_time_received') || null,
-    closure_time_arrived     : getVal('closure_time_arrived') || null,
-    closure_type             : getCheckedRadio('closure_type') || 'CID',
-    closure_detective_name   : normalizeDetectiveRankRoman(getVal('closure_detective_name')) || null,
-    closure_date             : getVal('closure_date') || null,
-    closure_returned_to_service: getVal('closure_returned_to_service') || null,
-    case_referred_to         : refs.join(',') || null,
     case_status              : getVal('case_status') || 'OPEN',
-    prosecutor_final_name    : getVal('prosecutor_final_name') || null,
-    prosecutor_final_occupation: getVal('prosecutor_final_occupation') || null,
-    detective_how_closed     : getVal('detective_how_closed') || null,
-    detective_suspect_developed : getCheckboxValue('det_suspect_developed'),
-    detective_suspect_arrested  : getCheckboxValue('det_suspect_arrested'),
-    detective_entered_forensics : getCheckboxValue('det_entered_forensics'),
-    detective_evidence_recovered: getCheckboxValue('det_evidence_recovered'),
-    detective_value_of_property : getVal('detective_value_of_property') || null,
-    detective_cleared_forensics : getCheckboxValue('det_cleared_forensics'),
-    detective_referred_to    : getVal('detective_referred_to') || null,
-    detective_date_referral  : getVal('detective_date_referral') || null,
+    closure_detective_name   : getVal('lead_investigators') || null,
+    report_date_completed    : getVal('report_date_completed') || null,
+    report_date_submitted    : getVal('report_date_submitted') || null,
+    ...sigPayload(),
     debrief_entries          : collectDebriefs(),
     victims                  : collectVictims(),
     suspects                 : collectSuspects(),
@@ -1214,12 +1400,26 @@ async function saveReport() {
       window.history.replaceState(null, '', `?id=${reportId}`);
     }
     PortalAuth.showToast('Report saved successfully', 'success');
+    refreshAfterSave();
   } catch (err) {
     PortalAuth.showToast('Save failed: ' + err.message, 'error');
   } finally {
     hideLoad();
     if (btn) { btn.disabled = false; btn.textContent = 'SAVE REPORT'; }
   }
+}
+
+/** After saving: pick up the link code and the signature details from the server */
+async function refreshAfterSave() {
+  if (!reportId) return;
+  try {
+    const res = await fetch(`/api/reports/${reportId}`, { headers: { 'x-session-token': sessionStorage.getItem('cib_token') } });
+    const data = await res.json();
+    if (!res.ok || !data.report) return;
+    publicKey = data.report.public_key || publicKey;
+    paintLinkBar();
+    sigSetSaved(data.report.lead_signature, data.report.lead_signed_by, data.report.lead_signed_at);
+  } catch (_) {}
 }
 
 // ── API: load report ─────────────────────────────────────────
@@ -1251,65 +1451,39 @@ function populateForm(r) {
   // Main fields
   setVal('case_title',    r.case_title);
   setVal('case_number',   r.case_number);
-  setVal('category',      r.category);
   setVal('offense_type',  r.offense_type);
   setVal('mdw_incident_number', r.mdw_incident_number);
-  setVal('building_number',  r.building_number);
-  setVal('address',          r.address);
-  setVal('bureau_name',      r.bureau_name);
-  setVal('agency_code',      r.agency_code);
-  setVal('specific_location',r.specific_location);
-  setVal('location_code',    r.location_code);
+  // Older reports kept the place in two fields
+  setVal('specific_location', r.specific_location || r.address || '');
   setVal('date_of_offense',  r.date_of_offense);
   setVal('time_of_offense',  r.time_of_offense);
-  setVal('day_of_offense',   r.day_of_offense);
+  setVal('day_of_offense',   dayNameForIsoDate(r.date_of_offense) || r.day_of_offense);
   setVal('date_reported',    r.date_reported);
-  setVal('day_reported',     r.day_reported);
-  setCheckbox('jur_lspd',  r.jurisdiction_lspd);
-  setCheckbox('jur_sast',  r.jurisdiction_sast);
-  setCheckbox('jur_lscs',  r.jurisdiction_lscs);
-  setCheckbox('jur_state', r.jurisdiction_state);
-  setVal('lead_investigators',    r.lead_investigators);
-  setVal('first_responder_name',       r.first_responder_name);
-  setVal('first_responder_occupation', r.first_responder_occupation);
-  setVal('medic_involved_name',        r.medic_involved_name);
-  setVal('medic_involved_role',        r.medic_involved_role || '');
+  setVal('day_reported',     dayNameForIsoDate(r.date_reported) || r.day_reported);
+  setVal('lead_investigators',      r.lead_investigators);
+  setVal('lead_investigator_badge', r.lead_investigator_badge);
+  pendingLead = { badge: r.lead_investigator_badge || '', text: r.lead_investigators || '' };
+  fillLeadSelect();
+  setVal('prosecutor',           r.prosecutor);
+  setVal('first_responder_name', r.first_responder_name);
+  setVal('medic_involved_name',  r.medic_involved_name);
   setVal('incident_report_optional',   r.incident_report_optional);
   setVal('incident_report_written_by', r.incident_report_written_by);
-  setVal('prosecutor',            r.prosecutor);
-  setVal('prosecutor_time_start', r.prosecutor_time_start);
-  setVal('prosecutor_time_end',   r.prosecutor_time_end);
-  setRadio('suspectStatus', r.suspect_status);
-  setRadio('suspectDisp',   r.suspect_disposition);
-  setVal('suspect_notes',   r.suspect_notes);
-  setVal('closure_summary',           r.closure_summary);
-  setVal('closure_forensic',          r.closure_forensic);
-  setVal('closure_suspect_id',        r.closure_suspect_id);
-  setVal('closure_final_disposition', r.closure_final_disposition);
-  setVal('closure_time_received',   r.closure_time_received);
-  setVal('closure_time_arrived',    r.closure_time_arrived);
-  setRadio('closure_type',          r.closure_type);
-  setVal('closure_detective_name',  r.closure_detective_name);
-  setVal('closure_date',            r.closure_date);
-  setVal('closure_returned_to_service', r.closure_returned_to_service);
-  setVal('case_status',             r.case_status);
-  setVal('detective_how_closed',    r.detective_how_closed);
-  setVal('prosecutor_final_name',        r.prosecutor_final_name);
-  setVal('prosecutor_final_occupation',  r.prosecutor_final_occupation);
-  setCheckbox('det_suspect_developed',  r.detective_suspect_developed);
-  setCheckbox('det_suspect_arrested',   r.detective_suspect_arrested);
-  setCheckbox('det_entered_forensics',  r.detective_entered_forensics);
-  setCheckbox('det_evidence_recovered', r.detective_evidence_recovered);
-  setCheckbox('det_cleared_forensics',  r.detective_cleared_forensics);
-  setVal('detective_value_of_property', r.detective_value_of_property);
-  setVal('detective_referred_to',       r.detective_referred_to);
-  setVal('detective_date_referral',     r.detective_date_referral);
+  setVal('closure_summary',       r.closure_summary);
+  setVal('closure_forensic',      r.closure_forensic);
+  setVal('case_status',           r.case_status || 'OPEN');
+  setVal('closure_detective_name', r.lead_investigators || r.closure_detective_name);
+  setVal('report_date_completed', r.report_date_completed);
+  setVal('report_date_submitted', r.report_date_submitted);
+  sigSetSaved(r.lead_signature, r.lead_signed_by, r.lead_signed_at);
+  publicKey = r.public_key || null;
+  paintLinkBar();
 
-  // Case referred to checkboxes (stored as CSV, e.g. "LSPD,DOJ")
-  if (r.case_referred_to) {
-    const vals = r.case_referred_to.split(',').map(v => v.trim().toLowerCase());
-    ['lspd','lscs','sast','doj','doc'].forEach(k => setCheckbox(`ref_${k}`, vals.includes(k)));
-  }
+  // Section A suspects
+  document.getElementById('classSuspectContainer').innerHTML = '';
+  classSuspectCount = 0;
+  (Array.isArray(r.classification_suspects) ? r.classification_suspects : []).forEach((x) => addClassSuspect(x));
+  if (!classSuspectCount) addClassSuspect();
 
   // Sub-items: clear containers and re-render
   ['debriefContainer','suspectContainer','victimContainer','witnessContainer','evidenceContainer'].forEach(id => {
@@ -1324,33 +1498,6 @@ function populateForm(r) {
   (r.witnesses       || []).forEach(w => addWitness(w));
   (r.evidences       || []).forEach(e => addEvidence(e));
 
-}
-
-// ── API: export PDF ──────────────────────────────────────────
-async function exportPDF() {
-  if (!reportId) { PortalAuth.showToast('Save report first', 'error'); return; }
-  const btn = document.getElementById('exportBtn');
-  showLoad('GENERATING PDF...');
-  if (btn) btn.disabled = true;
-  try {
-    const token = sessionStorage.getItem('cib_token');
-    const headers = { 'x-session-token': token };
-    const pdfRes = await fetch(`/api/report-pdf?id=${reportId}`, { headers });
-    const pdfData = await pdfRes.json();
-
-    if (!pdfRes.ok) throw new Error(pdfData.error || 'PDF generation failed');
-
-    const a = document.createElement('a');
-    a.href = `data:application/pdf;base64,${pdfData.base64}`;
-    a.download = pdfData.filename || `CIB_IR_${reportId}.pdf`;
-    a.click();
-    PortalAuth.showToast('PDF downloaded', 'success');
-  } catch (err) {
-    PortalAuth.showToast('PDF failed: ' + err.message, 'error');
-  } finally {
-    hideLoad();
-    if (btn) btn.disabled = false;
-  }
 }
 
 // ── next case number (preview; server re-assigns on POST) ───
@@ -1397,24 +1544,11 @@ function applySessionDefaults() {
   // Section A — classification
   if (!getVal('date_of_offense')) setVal('date_of_offense', today);
   if (!getVal('date_reported'))   setVal('date_reported',   today);
-  if (!getVal('bureau_name'))     setVal('bureau_name',     division);
-  if (!getVal('day_of_offense'))  setVal('day_of_offense',  dayNameForIsoDate(today));
-  if (!getVal('day_reported'))    setVal('day_reported',    dayNameForIsoDate(today));
+  setVal('day_of_offense', dayNameForIsoDate(getVal('date_of_offense')));
+  setVal('day_reported',   dayNameForIsoDate(getVal('date_reported')));
   if (!getVal('prosecutor'))      setVal('prosecutor',      'TBA');
-  if (!getVal('prosecutor_time_start')) setVal('prosecutor_time_start', today);
-
-  const agOk = ['VICE', 'CID', 'GRD', 'CMD'];
-  if (agOk.includes(division)) {
-    setVal('agency_code', division);
-  }
-
-  if (!getVal('lead_investigators') && leadLine) {
-    setVal('lead_investigators', normalizeDetectiveRankRoman(leadLine));
-  }
-
-  const anyJur = getCheckboxValue('jur_lspd') || getCheckboxValue('jur_sast')
-    || getCheckboxValue('jur_lscs') || getCheckboxValue('jur_state');
-  if (!anyJur) setCheckbox('jur_lspd', true);
+  // Lead Investigator: the person writing the report, if they are on the CIB list
+  if (!getVal('lead_investigator_badge') && badge) pendingLead = { badge, text: '' };
 
   // Section B — first debrief entry (if blank)
   if (debriefCount >= 1) {
@@ -1441,24 +1575,8 @@ function applySessionDefaults() {
     if (u) vicW1.value = u.value;
   }
 
-  // Section G — closure: detective line + type + file opened
-  if (!getVal('closure_detective_name') && leadLine) {
-    setVal('closure_detective_name', normalizeDetectiveRankRoman(leadLine));
-  }
-  if (!getVal('prosecutor_final_name')) {
-    setVal('prosecutor_final_name', 'TBA');
-  }
-  if (!getVal('detective_value_of_property')) {
-    setVal('detective_value_of_property', 'N/A');
-  }
-  if (!getVal('closure_time_received')) {
-    setVal('closure_time_received', today);
-  }
-  if (division === 'GRD') {
-    setRadio('closure_type', 'GRD');
-  } else {
-    setRadio('closure_type', 'CID');
-  }
+  // Section G — closure
+  if (!getVal('report_date_completed')) setVal('report_date_completed', '');
 
   // Badge display in topbar
   const bd = document.getElementById('badgeDisplay');
@@ -1474,6 +1592,12 @@ PortalAuth.init({
     const content = document.getElementById('portalContent');
     if (content) content.style.display = '';
 
+    bindAutoDays();
+    sigInit();
+    paintLinkBar();
+    document.getElementById('lead_investigator_select').addEventListener('change', syncLead);
+    loadCibPeople();
+
     const params = new URLSearchParams(window.location.search);
     const id = params.get('id');
     if (id) {
@@ -1481,6 +1605,7 @@ PortalAuth.init({
       loadReport(id);
     } else {
       // New report: add default entries and apply session defaults
+      addClassSuspect();
       addDebrief();
       addSuspect();
       addVictim();
