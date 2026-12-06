@@ -26,7 +26,7 @@
     <img class="topbar-logo" src="/images/cib-logo.png" alt="CIB" onerror="this.style.display='none'"/>
     <span class="topbar-brand">NEXUS</span>
     <div class="topbar-divider"></div>
-    <span class="topbar-sub">Investigation Case Board</span>
+    <span class="topbar-sub">Detective Case Board</span>
   </div>
   <div class="topbar-right">
     <a class="back-btn" href="/nexus">&lsaquo; Back to Nexus</a>
@@ -63,6 +63,16 @@
       <div class="cb-sub">Track every active case from first lead to closure.</div>
     </div>
     <button class="cb-btn cb-btn-gold" id="newCaseBtn">+ New Case</button>
+  </div>
+
+  <div class="cb-tabs" id="cbTabs" role="tablist" aria-label="Case type">
+    <button class="cb-tab t-patrol" data-tab="patrol" role="tab" aria-selected="false">
+      <span class="cb-tab-dot"></span>Patrol Cases <span class="cb-tab-count" id="tabCountPatrol">0</span>
+    </button>
+    <button class="cb-tab t-cib" data-tab="cib" role="tab" aria-selected="false">
+      <span class="cb-tab-dot"></span>CIB Cases <span class="cb-tab-count" id="tabCountCib">0</span>
+    </button>
+    <div class="cb-lock-note" id="cbLockNote" hidden>&#128274; Greyed-out cases are not assigned to you &mdash; you can only see their title and assigned detectives.</div>
   </div>
 
   <div class="cb-toolbar">
@@ -102,7 +112,7 @@
     <div class="cb-modal-body">
       <!-- LEFT: details -->
       <section class="cb-main">
-        <div class="cb-kind">&#9673; Case</div>
+        <div class="cb-kind" id="mKind">&#9673; Case</div>
         <textarea id="mTitle" class="cb-title-input" rows="1" maxlength="200" placeholder="Case title, e.g. Homicide at Vespucci Pier"></textarea>
 
         <div class="cb-props">
@@ -129,7 +139,7 @@
             <div class="cb-prop-lbl">&#9873; Priority</div>
             <select id="mPriority" class="cb-pill-select"></select>
           </div>
-          <div class="cb-prop">
+          <div class="cb-prop" id="mDivisionProp">
             <div class="cb-prop-lbl">&#9733; Division</div>
             <select id="mDivision" class="cb-pill-select">
               <option value="CID">CID &middot; Criminal Investigation</option>
@@ -141,7 +151,7 @@
             <div class="cb-prop-lbl">&#127991; Tags</div>
             <div class="cb-tags" id="mTags"></div>
           </div>
-          <div class="cb-prop cb-prop-wide">
+          <div class="cb-prop cb-prop-wide" id="mReportProp">
             <div class="cb-prop-lbl">&#128206; Linked Report</div>
             <div class="cb-linked">
               <select id="mReport" class="cb-input"><option value="">&mdash; No linked investigation report &mdash;</option></select>

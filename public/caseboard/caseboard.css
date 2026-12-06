@@ -329,3 +329,34 @@
 
 /* ── Busy buttons (waiting for the server) ───────────────── */
 button.is-busy, button:disabled.is-busy { opacity: .6; cursor: wait !important; pointer-events: none; }
+
+/* ── Patrol / CIB tabs ───────────────────────────────────── */
+.cb-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.cb-tab {
+  --tab: var(--gold);
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: 'Oswald', sans-serif; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase;
+  padding: 9px 16px; background: rgba(255,255,255,.03); color: var(--muted);
+  border: 1px solid rgba(255,255,255,.12); border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; cursor: pointer; transition: all .15s;
+}
+.cb-tab.t-patrol { --tab: #4A90D9; }
+.cb-tab.t-cib    { --tab: var(--gold); }
+.cb-tab:hover { color: #fff; }
+.cb-tab.on { color: #fff; background: color-mix(in srgb, var(--tab) 14%, transparent); border-color: color-mix(in srgb, var(--tab) 45%, transparent); border-bottom-color: var(--tab); }
+.cb-tab-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tab); }
+.cb-tab-count { font-family: 'Roboto Mono', monospace; font-size: 11px; padding: 1px 7px; border-radius: 10px; background: rgba(255,255,255,.08); color: #fff; }
+.cb-lock-note { font-size: 11.5px; color: var(--muted); margin-left: auto; }
+
+/* Case type chip on cards + in the case window */
+.cb-type { font-family: 'Roboto Mono', monospace; font-size: 9.5px; letter-spacing: 1px; padding: 2px 6px; border-radius: 3px; text-transform: uppercase; }
+.cb-type.t-patrol { color: #8fc1f5; background: rgba(74,144,217,.15); border: 1px solid rgba(74,144,217,.4); }
+.cb-type.t-cib    { color: var(--gold); background: rgba(201,168,76,.12); border: 1px solid rgba(201,168,76,.4); }
+.cb-kind.t-patrol { color: #8fc1f5; }
+
+/* Cases this person cannot open */
+.cb-card.locked { opacity: .55; cursor: not-allowed; border-style: dashed; }
+.cb-card.locked:hover { opacity: .75; }
+.cb-lock { font-size: 10px; letter-spacing: 1px; color: var(--muted); font-family: 'Roboto Mono', monospace; }
+.cb-assign-note { font-size: 11px; color: var(--muted); align-self: center; }
+.cb-prop[hidden] { display: none !important; }
+.cb-card.locked .cb-card-top { flex-wrap: nowrap; white-space: nowrap; }

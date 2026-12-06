@@ -39,6 +39,13 @@
   let activity = []
   let dragId = null
   let pendingDeleteId = null
+  // Who is looking (sent by the server with the case list):
+  //   kind 'full'   — CIB, or Secret / Top Secret: everything
+  //   kind 'lead'   — Patrol Confidential: all Patrol cases, can assign Patrol members
+  //   kind 'patrol' — Patrol Classified: only own / assigned Patrol cases, cannot assign
+  let viewer = { kind: 'patrol', badge: '', cib: false, level: 0 }
+  let tab = null           // 'patrol' | 'cib'
+  const TAB_KEY = 'cb_tab'
 
   const $ = (id) => document.getElementById(id)
 
@@ -130,6 +137,7 @@
     }
     if (cRes.status === 'fulfilled') {
       cases = cRes.value.cases || []
+      setViewer(cRes.value.viewer)
       renderBoard()
     } else {
       $('board').innerHTML = '<div class="cb-empty" style="grid-column:1/-1;color:#ff7b6b">Could not load the board.<br>' + esc(cRes.reason.message) + '</div>'
@@ -151,6 +159,7 @@
     try {
       const json = await api('GET', { board: 'cases' })
       cases = json.cases || []
+      setViewer(json.viewer)
       renderBoard()
     } catch (e) { toast('Refresh failed: ' + e.message, 'error') }
   }
@@ -159,6 +168,48 @@
     if (document.hidden || dragId || !$('caseModal').hidden) return
     refreshCases()
   }
+
+  // ── Patrol / CIB tabs and what this person may do ────────
+  function setViewer(v) {
+    const first = tab === null
+    if (v) viewer = Object.assign({}, viewer, v)
+    if (first) {
+      let saved = null
+      try { saved = sessionStorage.getItem(TAB_KEY) } catch (_) {}
+      // Patrol opens on Patrol Cases; CIB opens on CIB Cases
+      tab = saved === 'patrol' || saved === 'cib' ? saved : (viewer.kind === 'full' && viewer.cib ? 'cib' : 'patrol')
+      // Classified Patrol sees their own cases first (they can untick it)
+      if (viewer.kind === 'patrol') $('fMine').checked = true
+    }
+    paintTabs()
+  }
+  function canWrite() { return viewer.level >= 2 }
+  function canCreateHere() { return canWrite() && (viewer.kind === 'full' || tab === 'patrol') }
+  function canAssign() { return canWrite() && viewer.kind !== 'patrol' }
+  function typeOf(c) { return c && c.case_type === 'patrol' ? 'patrol' : 'cib' }
+  function paintTabs() {
+    document.querySelectorAll('#cbTabs .cb-tab').forEach((b) => {
+      const on = b.dataset.tab === tab
+      b.classList.toggle('on', on)
+      b.setAttribute('aria-selected', on ? 'true' : 'false')
+    })
+    $('tabCountPatrol').textContent = cases.filter((c) => typeOf(c) === 'patrol').length
+    $('tabCountCib').textContent = cases.filter((c) => typeOf(c) === 'cib').length
+    $('cbLockNote').hidden = viewer.kind === 'full'
+    $('newCaseBtn').style.display = canCreateHere() ? '' : 'none'
+    $('newCaseBtn').textContent = '+ New ' + (tab === 'patrol' ? 'Patrol' : 'CIB') + ' Case'
+    // Divisions (CID / GRD) only mean something for CIB cases
+    $('fDivision').style.display = tab === 'cib' ? '' : 'none'
+    if (tab !== 'cib') $('fDivision').value = ''
+  }
+  function switchTab(t) {
+    if (t !== 'patrol' && t !== 'cib') return
+    tab = t
+    try { sessionStorage.setItem(TAB_KEY, t) } catch (_) {}
+    paintTabs()
+    renderBoard()
+  }
+  function lockedMsg() { toast('You are not assigned to this case. Only its title and assigned detectives are shown.', 'error') }
 
   function openFromUrl() {
     const id = new URLSearchParams(location.search).get('case')
@@ -196,6 +247,7 @@
     const who = $('fAssignee').value
     const mine = $('fMine').checked
     return cases.filter((c) => {
+      if (typeOf(c) !== tab) return false
       if (div && c.division !== div) return false
       if (pri && c.priority !== pri) return false
       if (who && !(c.assignees || []).includes(who)) return false
@@ -212,6 +264,7 @@
   }
 
   function renderBoard() {
+    paintTabs()
     const list = filtered()
     $('board').innerHTML = STATUSES.map((s) => {
       const items = list.filter((c) => c.status === s.id).sort((a, b) => a.sort_order - b.sort_order)
@@ -227,12 +280,26 @@
           <div class="cb-col-list" data-status="${s.id}">
             ${items.length ? items.map(cardHtml).join('') : '<div class="cb-empty">NO CASES</div>'}
           </div>
-          <button class="cb-col-add" data-add="${s.id}">+ Add case</button>
+          ${canCreateHere() ? `<button class="cb-col-add" data-add="${s.id}">+ Add case</button>` : ''}
         </section>`
     }).join('')
   }
 
+  function lockedCardHtml(c) {
+    return `
+      <article class="cb-card locked" draggable="false" tabindex="0" data-id="${esc(c.id)}" data-locked="1" title="You are not assigned to this case">
+        <div class="cb-card-top">
+          <span class="cb-code">${esc(code(c))}</span>
+          <span class="cb-type t-${typeOf(c)}">${typeOf(c) === 'patrol' ? 'Patrol' : 'CIB'}</span>
+          <span class="cb-lock" style="margin-left:auto">&#128274; LOCKED</span>
+        </div>
+        <div class="cb-card-title">${esc(c.title)}</div>
+        <div class="cb-card-foot"><span class="cb-avatars">${(c.assignees || []).slice(0, 4).map(avatar).join('')}${(c.assignees || []).length > 4 ? `<span class="cb-av" style="background:#334">+${c.assignees.length - 4}</span>` : ''}</span></div>
+      </article>`
+  }
+
   function cardHtml(c) {
+    if (c.locked) return lockedCardHtml(c)
     const pri = PRIORITY_BY_ID[c.priority] || PRIORITY_BY_ID.medium
     const checks = c.checklist || []
     const done = checks.filter((x) => x.done).length
@@ -246,7 +313,7 @@
       <article class="cb-card p-${pri.id}" draggable="true" tabindex="0" data-id="${esc(c.id)}">
         <div class="cb-card-top">
           <span class="cb-code">${esc(code(c))}</span>
-          <span class="cb-div">${esc(c.division)}</span>
+          ${typeOf(c) === 'patrol' ? '<span class="cb-type t-patrol">Patrol</span>' : `<span class="cb-div">${esc(c.division)}</span>`}
           <span class="cb-flag p-${pri.id}" style="margin-left:auto">&#9873; ${pri.label}</span>
         </div>
         <div class="cb-card-title">${esc(c.title)}</div>
@@ -261,23 +328,27 @@
     $('refreshBtn').addEventListener('click', () => guarded('refresh', $('refreshBtn'), 'Refreshing…', refreshCases))
     $('newCaseBtn').addEventListener('click', () => openNew('todo'))
     // Creating / updating cases needs at least "Contribute" (User Management → Access Control)
-    if (!(window.PortalAuth && PortalAuth.level('caseboard') >= 2)) $('newCaseBtn').style.display = 'none'
+    $('newCaseBtn').style.display = 'none'   // shown by paintTabs() once we know who is looking
+    $('cbTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) switchTab(b.dataset.tab) })
 
     const board = $('board')
     board.addEventListener('click', (e) => {
       const add = e.target.closest('[data-add]')
       if (add) return openNew(add.dataset.add)
       const card = e.target.closest('.cb-card')
+      if (card && card.dataset.locked) return lockedMsg()
       if (card) openCase(card.dataset.id)
     })
     board.addEventListener('keydown', (e) => {
       const card = e.target.closest('.cb-card')
+      if (card && card.dataset.locked && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); lockedMsg(); return }
       if (card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openCase(card.dataset.id) }
     })
 
     board.addEventListener('dragstart', (e) => {
       const card = e.target.closest('.cb-card')
       if (!card) return
+      if (card.dataset.locked || !canWrite()) { e.preventDefault(); return }
       dragId = card.dataset.id
       e.dataTransfer.effectAllowed = 'move'
       try { e.dataTransfer.setData('text/plain', dragId) } catch (_) {}
@@ -459,6 +530,7 @@
       id: null, title: '', description: '', status: status || 'todo', priority: 'medium',
       division: guessDivision(), tags: [], assignees: me.badge ? [me.badge] : [], checklist: [],
       start_date: todayStr(), due_date: null, linked_report_id: null,
+      case_type: viewer.kind === 'full' ? tab : 'patrol',
     }
     activity = []
     showModal()
@@ -471,6 +543,8 @@
     try { await openCaseNow(id) } finally { inFlight.delete('open:' + id) }
   }
   async function openCaseNow(id) {
+    const local0 = cases.find((c) => c.id === id)
+    if (local0 && local0.locked) { lockedMsg(); if (location.search) history.replaceState(null, '', location.pathname); return }
     mode = 'edit'
     const local = cases.find((c) => c.id === id)
     current = local ? Object.assign({}, local) : null
@@ -486,7 +560,7 @@
       Notif.markCaseRead(id)
     } catch (e) {
       toast('Could not open case: ' + e.message, 'error')
-      if (!local) closeModal()
+      if (!local || /not assigned/i.test(e.message)) closeModal()
     }
   }
 
@@ -495,6 +569,11 @@
     $('caseModal').hidden = false
     document.body.style.overflow = 'hidden'
     $('mCode').textContent = mode === 'create' ? 'New Case' : code(c)
+    const isPatrol = typeOf(c) === 'patrol'
+    $('mKind').className = 'cb-kind t-' + typeOf(c)
+    $('mKind').innerHTML = '&#9673; ' + (isPatrol ? 'Patrol Case' : 'CIB Case')
+    $('mDivisionProp').hidden = isPatrol
+    $('mReportProp').hidden = viewer.kind !== 'full'   // Patrol has no access to reports
     if (document.activeElement !== $('mTitle')) { $('mTitle').value = c.title || ''; autoGrow($('mTitle')) }
     $('mStatus').value = c.status
     paintStatus(c.status)
@@ -510,7 +589,9 @@
     renderMeta()
     renderFeed()
     $('mCreateBar').hidden = mode !== 'create'
-    const canDelete = mode === 'edit' && !!(window.PortalAuth && PortalAuth.canModify('caseboard', c.created_by))  // Manage = any, Contribute = own
+    const canDelete = mode === 'edit' && (viewer.kind === 'full'
+      ? !!(window.PortalAuth && PortalAuth.canModify('caseboard', c.created_by))  // Manage = any, Contribute = own
+      : viewer.kind === 'lead' && canWrite())                                    // Patrol: Confidential only
     $('mDelete').hidden = !canDelete
     $('mCommentForm').classList.toggle('disabled', mode !== 'edit')
   }
@@ -638,9 +719,12 @@
   function renderAssignees() {
     const wrap = $('mAssignees')
     const list = current.assignees || []
+    const editable = canAssign()
     wrap.innerHTML = list.map((b) => `
-      <span class="cb-person">${avatar(b)}${esc(nameOf(b))}<button class="cb-x" data-rm="${esc(b)}" title="Remove">&times;</button></span>`).join('') +
-      '<button class="cb-add-btn" id="mAddPerson">+ Add</button>'
+      <span class="cb-person">${avatar(b)}${esc(nameOf(b))}${editable ? `<button class="cb-x" data-rm="${esc(b)}" title="Remove">&times;</button>` : ''}</span>`).join('') +
+      (editable ? '<button class="cb-add-btn" id="mAddPerson">+ Add</button>'
+        : '<span class="cb-assign-note">Only Captain / Lieutenant can change who is assigned</span>')
+    if (!editable) return
     wrap.querySelectorAll('[data-rm]').forEach((x) => x.addEventListener('click', () => {
       change({ assignees: (current.assignees || []).filter((b) => b !== x.dataset.rm) })
     }))
@@ -658,7 +742,9 @@
     function draw() {
       const q = input.value.trim().toLowerCase()
       const sel = current.assignees || []
-      const rows = people.filter((p) => !q || (p.name || '').toLowerCase().includes(q) || p.badge.toLowerCase().includes(q) || (p.rank || '').toLowerCase().includes(q))
+      // Patrol leads may only assign Patrol members
+      const pool = viewer.kind === 'lead' ? people.filter((p) => !p.cib) : people
+      const rows = pool.filter((p) => !q || (p.name || '').toLowerCase().includes(q) || p.badge.toLowerCase().includes(q) || (p.rank || '').toLowerCase().includes(q))
       listEl.innerHTML = rows.length ? rows.map((p) => `
         <div class="cb-picker-row ${sel.includes(p.badge) ? 'on' : ''}" data-b="${esc(p.badge)}">
           <span class="tick">${sel.includes(p.badge) ? '&#10003;' : ''}</span>${avatar(p.badge)}

@@ -48,7 +48,7 @@ export const SECTIONS = [
   { key: 'reports',       label: 'Investigation Reports',  kind: 'data',
     contribute: 'Write reports; edit / delete reports they wrote', manage: 'Edit / delete any report' },
   { key: 'caseboard',     label: 'Case Board',             kind: 'data',
-    contribute: 'Create cases, move / update any case, comment; delete cases they created', manage: 'Delete any case' },
+    contribute: 'Create cases, move / update any case, comment; delete cases they created. (Patrol members are further limited to Patrol cases — see Case Board rules.)', manage: 'Delete any case' },
 ]
 const SECTION_KEYS = SECTIONS.map((s) => s.key)
 
@@ -98,7 +98,10 @@ export function defaultRules() {
     set('budget',        cls === 'top_secret' ? 3 : cls === 'secret' ? 2 : 0)
     set('announcements', high ? 3 : portal ? 1 : 0)
     set('reports',       portal ? 3 : 0)
-    set('caseboard',     high ? 3 : portal ? 2 : 0)
+    // Patrol (non-CIB) Classified + Confidential use the Case Board for Patrol
+    // cases; what they may open inside it is limited in api/_lib/case-board.js
+    const patrolCases = !cib && (cls === 'confidential' || cls === 'classified')
+    set('caseboard',     high ? 3 : (portal || patrolCases) ? 2 : 0)
   }
   return r
 }
