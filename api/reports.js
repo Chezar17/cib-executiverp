@@ -96,7 +96,7 @@ async function handlePublicReport(req, res) {
     report: {
       ...strip(report, PRIVATE_MAIN),
       debrief_entries: debrief, suspects, victims, witnesses, evidences,
-      autopsies: autopsies.map((a) => ({ file_number: a.file_number, patient_name: a.patient_name, victim: a.linked_victim, link: '/autopsy/' + a.public_key })),
+      autopsies: autopsies.map((a) => ({ file_number: a.file_number, patient_name: a.patient_name, victim: a.linked_victim, link: '/autopsy?k=' + a.public_key })),
     },
   })
 }

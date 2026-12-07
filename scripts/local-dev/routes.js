@@ -18,8 +18,8 @@ const STATIC_ROUTES = {
   '/portal/reports':        'reports/reports.html',
   '/portal/reports/form':   'reports/form/report-form.html',
   '/medicolegal':           'medicolegal/index.html',
-  '/medicolegal/autopsy':   'medicolegal/autopsy/autopsy.html',
-  '/medicolegal/autopsy/form': 'medicolegal/autopsy/autopsy-form.html',
+  '/medicolegal/autopsy':   'medicolegal/autopsy/index.html',
+  '/medicolegal/autopsy/form': 'medicolegal/autopsy/form/index.html',
 }
 
 export function resolveRoute(pathname) {

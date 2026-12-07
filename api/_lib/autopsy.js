@@ -15,6 +15,7 @@
 //    POST delete&id=           → delete (hidden, can be restored in DB)[Contribute own / Manage any]
 //    POST relink&id=           → new share link (old link stops)       [Contribute own / Manage any]
 //    GET  public&k=<code>      → the shared report — NO LOGIN, read-only
+//                                (page: /autopsy?k=<code>)
 //
 //  Access: section "autopsy" (User Management → Access Control).
 //  Default: MI = Manage · CIB = View · Non-CIB = No access.

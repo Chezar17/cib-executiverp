@@ -227,7 +227,7 @@
   }
   function secD(r) {
     const list = r.victims || []
-    const autopsies = (r.autopsies || []).filter((a) => a && /^\/autopsy\/[a-f0-9]+$/i.test(a.link || ''))
+    const autopsies = (r.autopsies || []).filter((a) => a && /^\/autopsy(\/|\?k=)[a-f0-9]+$/i.test(a.link || ''))
     const key = (x) => String(x || '').trim().toLowerCase()
     const used = new Set()
     const forVictim = (v) => autopsies.filter((a, i) => {

@@ -110,7 +110,8 @@
     return String(m || '').toLowerCase().trim().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '')
   }
 
-  function shareUrl (key) { return location.origin + '/autopsy/' + key }
+  // /autopsy?k=<code> works on Vercel even without a special rule in vercel.json
+  function shareUrl (key) { return location.origin + '/autopsy?k=' + key }
 
   async function copy (text) {
     try { await navigator.clipboard.writeText(text); return true } catch (_) {}
