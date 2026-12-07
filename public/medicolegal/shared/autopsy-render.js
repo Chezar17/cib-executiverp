@@ -285,6 +285,14 @@
 
     out += section('Emergency Contacts', has(c.emergency_contact) ? '<div class="ad-text">' + html(c.emergency_contact) + '</div>' : '')
 
+    // Lab Analysis Reports (Register 02) linked to this autopsy
+    const labs = (data.lab_links || []).filter((l) => /^\/lab\?k=[a-f0-9]{32,96}$/i.test(l.link || ''))
+    out += section('Related Laboratory Analyses', labs.length ? '<ul class="ad-links">' + labs.map(function (l) {
+      return '<li><a class="ad-link" href="' + esc(l.link) + '" target="_blank" rel="noopener noreferrer">' + esc(l.title || 'Lab Analysis Report') + ' — ' + esc(l.file_number || '') + '</a>' +
+        (has(l.evidence) ? '<div class="ad-muted">Evidence: ' + esc(l.evidence) + '</div>' : '') +
+        (has(l.subjects) ? '<div class="ad-muted">Result: ' + esc(l.subjects) + '</div>' : '') + '</li>'
+    }).join('') + '</ul>' : '')
+
     const f = cert.forensic || {}, dir = cert.director || {}
     const anySigner = has(f.name) || has(dir.name) || has(f.signature) || has(dir.signature)
     out += '<section class="ad-sec ad-cert"><h2 class="ad-h">Certificate of Death</h2>' +

@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="robots" content="noindex, nofollow"/>
+<title>Lab Analysis Report — Medicolegal Archive</title>
+<link rel="icon" href="/images/sahd-logo.png" type="image/png"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Oswald:wght@500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/medicolegal/shared/medicolegal.css"/>
+<link rel="stylesheet" href="/medicolegal/shared/autopsy-doc.css"/>
+<link rel="stylesheet" href="/medicolegal/autopsy/autopsy-form.css"/>
+<link rel="stylesheet" href="/medicolegal/lab/lab-form.css"/>
+</head>
+<body>
+
+<div class="ml-nxbar">
+  <a class="ml-nxbar-brand" href="/nexus"><img src="/images/cib-logo.png" alt="" onerror="this.style.display='none'"/><b>NEXUS</b></a>
+  <span class="ml-nxbar-sep"></span>
+  <span class="ml-nxbar-area">Medicolegal Archive</span>
+  <div class="ml-nxbar-right">
+    <a class="ml-nxbar-back" href="/medicolegal/lab">&lsaquo; All reports</a>
+    <span class="ml-nxbar-who"><b id="mlName">—</b> · <span id="mlBadge">—</span></span>
+    <span id="mlClock">—</span>
+    <button class="ml-nxbar-logout" type="button" id="mlLogout">Logout</button>
+  </div>
+</div>
+
+<div class="ml-dept">
+  <div class="ml-dept-inner">
+    <img class="ml-dept-logo" src="/images/sahd-logo.png" alt="San Andreas Health Department"/>
+    <div>
+      <div class="ml-dept-kicker">Lab Analysis Reports · <span id="afKicker">New report</span></div>
+      <h1 class="ml-dept-title" id="afTitle">New Lab Analysis Report</h1>
+      <div class="ml-dept-sub" id="afSub">Fill in what you know — empty parts are left out of the finished report.</div>
+    </div>
+    <div class="ml-dept-right"><span class="ml-access-pill" data-ml-level>—</span></div>
+  </div>
+  <div class="ml-crumbs"><a href="/nexus">NEXUS</a><span>/</span><a href="/medicolegal">Medicolegal Archive</a><span>/</span><a href="/medicolegal/lab">Lab Analysis Reports</a><span>/</span><span id="afCrumb">New report</span></div>
+</div>
+
+<div class="ml-wrap af-layout" id="afLayout">
+  <div class="af-main">
+    <div class="ml-loading" id="afLoading"><div class="ml-spin"></div>Loading report&hellip;</div>
+    <div id="afReadOnly" hidden></div>
+
+    <form id="afForm" autocomplete="off" novalidate hidden>
+
+      <!-- Import an existing report -->
+      <section class="af-card af-import" id="s-import">
+        <header class="af-card-h">
+          <span class="af-no af-no-imp" aria-hidden="true">&#8681;</span><h2>Import an existing report</h2>
+          <span class="af-opt">Optional</span>
+          <button type="button" class="ml-btn ml-btn-sm ml-btn-ghost" id="impToggle" hidden>Show</button>
+        </header>
+        <div class="af-imp-body" id="impBody">
+          <p class="af-lead">Already wrote this report in <b>Google Docs</b>, <b>Word</b> or <b>PDF</b>? Import it and the form below fills itself in — English or Indonesian headings both work. Always check everything before saving.</p>
+          <div class="af-imp-row">
+            <label class="ml-btn ml-btn-primary af-imp-file">Choose Word or PDF file<input type="file" id="impFile" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden/></label>
+            <span class="af-imp-or">or</span>
+            <input class="ml-input" id="impUrl" type="url" placeholder="Paste a Google Docs link (shared as “Anyone with the link”)" aria-label="Google Docs link"/>
+            <button type="button" class="ml-btn" id="impGo">Import</button>
+          </div>
+          <div class="af-imp-status" id="impStatus" hidden></div>
+          <div class="af-imp-result" id="impResult" hidden></div>
+        </div>
+      </section>
+
+      <!-- 1 -->
+      <section class="af-card" id="s-report">
+        <header class="af-card-h"><span class="af-no">01</span><h2>Report</h2></header>
+        <label class="ml-label">Analysis type <small>pick one or more</small></label>
+        <div class="lf-types" id="typesHost"></div>
+        <div class="ml-grid c2 af-mt">
+          <div>
+            <label class="ml-label" for="fTitle">Report title <small id="fTitleAuto"></small></label>
+            <input class="ml-input" id="fTitle" data-k="title" maxlength="160" placeholder="Made from the analysis type"/>
+          </div>
+          <div>
+            <label class="ml-label" for="fSeq">File number</label>
+            <input class="ml-input mono" id="fSeq" type="number" min="1" step="1" inputmode="numeric" placeholder="auto"/>
+            <div class="af-fileprev" id="fFilePreview">No.—/—.SAHD-LAB/—</div>
+          </div>
+          <div>
+            <label class="ml-label" for="fPlace">Place</label>
+            <input class="ml-input" id="fPlace" data-k="place" maxlength="80" placeholder="Los Santos"/>
+          </div>
+          <div>
+            <label class="ml-label" for="fRDate">Date of report</label>
+            <input class="ml-input" id="fRDate" type="date" data-k="report_date"/>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2 -->
+      <section class="af-card" id="s-links">
+        <header class="af-card-h"><span class="af-no">02</span><h2>Linked case &amp; autopsy</h2><span class="af-opt">Optional</span></header>
+        <div class="ml-grid c2">
+          <div>
+            <label class="ml-label" for="fCase">CIB investigation report</label>
+            <select class="ml-select" id="fCase"><option value="">— Not linked —</option></select>
+            <div class="ml-hint" id="fCaseHint">Lets you pick evidence from the case below. The case's court report will link to this lab report.</div>
+          </div>
+          <div>
+            <label class="ml-label" for="fAutopsy">Autopsy report</label>
+            <select class="ml-select" id="fAutopsy"><option value="">— Not linked —</option></select>
+            <div class="ml-hint">The autopsy report will list this lab report under “Related Laboratory Analyses”.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3 -->
+      <section class="af-card" id="s-lab">
+        <header class="af-card-h"><span class="af-no">03</span><h2>Examination details</h2></header>
+        <div class="ml-grid c3">
+          <div><label class="ml-label" for="fLDate">Laboratory date</label><input class="ml-input" id="fLDate" type="date" data-k="lab.date"/><div class="ml-hint">Sets the month and year in the file number.</div></div>
+          <div><label class="ml-label" for="fLTime">Time of testing</label><input class="ml-input" id="fLTime" type="time" data-k="lab.time"/></div>
+          <div><label class="ml-label" for="fLLoc">Laboratory location</label><input class="ml-input" id="fLLoc" data-k="lab.location" maxlength="160" list="locList"/></div>
+        </div>
+        <label class="ml-label af-mt">Examiners</label>
+        <div class="af-rows" id="examinersHost"></div>
+        <button type="button" class="ml-btn ml-btn-sm af-add" data-add="examiner">+ Add examiner</button>
+      </section>
+
+      <!-- 4 -->
+      <section class="af-card" id="s-evidence">
+        <header class="af-card-h"><span class="af-no">04</span><h2>Evidence identified</h2></header>
+        <p class="af-lead">Every item the lab received — weapons, samples, swabs, reference samples.</p>
+        <div id="evidenceHost"></div>
+        <div class="lf-ev-add">
+          <button type="button" class="ml-btn ml-btn-sm" data-add="evidence">+ Add evidence</button>
+          <select class="ml-select lf-from-case" id="fFromCase" hidden><option value="">+ Add from the CIB case…</option></select>
+        </div>
+      </section>
+
+      <!-- 5 -->
+      <section class="af-card" id="s-exams">
+        <header class="af-card-h"><span class="af-no">05</span><h2>Examinations</h2></header>
+        <p class="af-lead">One examination per evidence item (or group of items): what was checked, how, what was found and the conclusion.</p>
+        <div id="examsHost" class="lf-exams"></div>
+        <button type="button" class="ml-btn ml-btn-primary ml-btn-sm af-add" data-add="exam">+ Add examination</button>
+      </section>
+
+      <!-- 6 -->
+      <section class="af-card" id="s-results">
+        <header class="af-card-h"><span class="af-no">06</span><h2>Results summary</h2><span class="af-opt">Optional</span></header>
+        <p class="af-lead">One line per person or reference sample compared — shown in the report and in the list of reports.</p>
+        <div id="resultsHost"></div>
+        <button type="button" class="ml-btn ml-btn-sm af-add" data-add="result">+ Add result</button>
+      </section>
+
+      <!-- 7 -->
+      <section class="af-card" id="s-concl">
+        <header class="af-card-h"><span class="af-no">07</span><h2>Conclusion</h2></header>
+        <div class="ml-grid c3">
+          <div><label class="ml-label" for="fCExam">Examiner</label><input class="ml-input" id="fCExam" data-k="conclusion.examiner" list="doctorNames" maxlength="120"/></div>
+          <div><label class="ml-label" for="fCDate">Date</label><input class="ml-input" id="fCDate" type="date" data-k="conclusion.date"/></div>
+          <div><label class="ml-label" for="fCTime">Time</label><input class="ml-input" id="fCTime" type="time" data-k="conclusion.time"/></div>
+        </div>
+        <label class="ml-label af-mt">Overall conclusion</label>
+        <div class="rt-host" data-rt="conclusion.text" data-label="Overall conclusion" data-ph="e.g. The fingerprint samples on the evidence are a complete match with Florian Darwin, with 99% certainty."></div>
+      </section>
+
+      <!-- 8 -->
+      <section class="af-card" id="s-att">
+        <header class="af-card-h"><span class="af-no">08</span><h2>Attachments</h2><span class="af-opt">Optional</span></header>
+        <label class="ml-label">Note above the attachments <small>optional</small></label>
+        <div class="rt-host rt-host-small" data-rt="attachments.intro" data-label="Note above the attachments"></div>
+        <div class="af-photos" id="attHost"></div>
+        <div class="af-ph-btns"><button type="button" class="ml-btn ml-btn-sm" data-add="attphoto">+ Add photo by link</button>
+          <label class="ml-btn ml-btn-sm af-up">Upload from computer<input type="file" accept="image/*" multiple id="attUpload" hidden/></label></div>
+        <div class="ml-hint">Tip: right-click a picture on the web → <b>Copy image address</b>, then paste it here. Discord picture links stop working after about a day — use Imgur, or upload.</div>
+      </section>
+
+      <!-- 9 -->
+      <section class="af-card" id="s-cert">
+        <header class="af-card-h"><span class="af-no">09</span><h2>Signatures</h2></header>
+        <div class="af-signers">
+          <div class="af-signer" data-signer="forensic">
+            <div class="af-signer-h">Signer 1 · Lab and Forensic</div>
+            <label class="ml-label">Name</label>
+            <input class="ml-input" data-k="certificate.forensic.name" list="doctorNames" maxlength="120" placeholder="e.g. Ryu Ji Kenedy"/>
+            <label class="ml-label af-mt">Title</label>
+            <input class="ml-input" data-k="certificate.forensic.title" maxlength="160"/>
+            <div class="af-sig" data-pad="forensic"></div>
+          </div>
+          <div class="af-signer" data-signer="director">
+            <div class="af-signer-h">Signer 2 · Director</div>
+            <label class="ml-label">Name</label>
+            <input class="ml-input" data-k="certificate.director.name" maxlength="120" placeholder="Type the Director's name"/>
+            <label class="ml-label af-mt">Title</label>
+            <input class="ml-input" data-k="certificate.director.title" maxlength="160"/>
+            <div class="af-sig" data-pad="director"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 10 -->
+      <section class="af-card" id="s-addendum">
+        <header class="af-card-h"><span class="af-no">10</span><h2>Addendum</h2><span class="af-opt">Optional</span></header>
+        <div class="rt-host" data-rt="addendum" data-label="Addendum" data-ph="Anything added after the report was finished."></div>
+      </section>
+
+      <datalist id="doctorNames"></datalist>
+      <datalist id="examinerRoles"><option value="Lab and Forensic"></option><option value="Attending of Forensic Medicine"></option><option value="Resident of Forensic Medicine"></option><option value="Lab Technician"></option></datalist>
+      <datalist id="locList"><option value="Los Santos Medical Service"></option><option value="Pillbox Hill Medical Center"></option><option value="Sandy Shores Medical Center"></option></datalist>
+      <datalist id="sampleLabels"><option value="Fingerprint (Thumb)"></option><option value="Fingerprint (Index finger)"></option><option value="Fingerprint (Middle finger)"></option><option value="Fingerprint (Ring finger)"></option><option value="Fingerprint (Little finger)"></option><option value="DNA profile"></option><option value="Blood sample"></option><option value="Hair strand"></option></datalist>
+    </form>
+  </div>
+
+  <aside class="af-side" id="afSide" hidden>
+    <div class="af-panel af-status">
+      <div class="af-panel-k">Local file</div>
+      <div class="af-status-file" id="sbFile">No.—/—.SAHD-LAB/—</div>
+      <div class="af-status-line" id="sbState"><span class="af-dot"></span><span>Not saved yet</span></div>
+      <div class="af-status-btns" id="sbEditBtns">
+        <button type="button" class="ml-btn ml-btn-primary ml-btn-block" id="sbSave">Save report</button>
+        <button type="button" class="ml-btn ml-btn-block" id="sbPreview">Preview document</button>
+        <div class="af-kbd">Ctrl + S also saves</div>
+      </div>
+    </div>
+    <div class="af-panel" id="sbSharePanel" hidden>
+      <div class="af-panel-k">Share link <span class="af-panel-note">no login needed</span></div>
+      <div class="af-link" id="sbLink">—</div>
+      <div class="af-link-btns">
+        <button type="button" class="ml-btn ml-btn-sm" id="sbCopy">&#128279; Copy</button>
+        <a class="ml-btn ml-btn-sm" id="sbOpen" target="_blank" rel="noopener">Open &#8599;</a>
+        <button type="button" class="ml-btn ml-btn-sm ml-btn-ghost" id="sbRelink" title="Make a new link — the old link stops working">New link</button>
+      </div>
+      <div class="ml-hint">The link always shows the latest saved version.</div>
+    </div>
+    <div class="af-panel" id="sbHistoryPanel" hidden>
+      <div class="af-panel-k">Change history</div>
+      <ol class="af-history" id="sbHistory"></ol>
+      <div class="ml-hint">Several saves by the same person within 15 minutes are grouped into one entry.</div>
+    </div>
+    <div class="af-panel af-danger" id="sbDangerPanel" hidden>
+      <button type="button" class="ml-btn ml-btn-danger ml-btn-block" id="sbDelete">Delete report</button>
+    </div>
+  </aside>
+</div>
+
+<div class="af-preview" id="afPreview" hidden>
+  <div class="af-preview-bar">
+    <b>Preview</b><span>This is how the report will look on its share link.</span>
+    <button type="button" class="ml-btn ml-btn-sm" id="afPreviewClose">Close preview</button>
+  </div>
+  <div class="af-preview-body" id="afPreviewBody"></div>
+</div>
+
+<div class="ml-foot">
+  <span>San Andreas Health Department · Medicolegal Investigation Division</span>
+  <span>NEXUS · All activity is logged</span>
+</div>
+
+<script src="/shared/scripts/portal-auth.js"></script>
+<script src="/medicolegal/shared/ml-common.js"></script>
+<script src="/medicolegal/shared/autopsy-render.js"></script>
+<script src="/medicolegal/shared/lab-render.js"></script>
+<script src="/medicolegal/autopsy/signature-pad.js"></script>
+<script src="/medicolegal/autopsy/rich-text.js"></script>
+<script src="/medicolegal/autopsy/autopsy-import.js"></script>
+<script src="/medicolegal/lab/lab-import.js"></script>
+<script src="/medicolegal/lab/lab-form.js"></script>
+</body>
+</html>

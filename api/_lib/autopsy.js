@@ -35,6 +35,7 @@ import { requireSection as realRequireSection } from './session.js'
 import { canModify, levelMessage, OWN_ONLY_MSG } from './access.js'
 import { jsonApiError } from './api-error.js'
 import { cleanHtml, isRich } from './safe-html.js'
+import { labsLinkedTo } from './lab.js'
 
 const T_REPORTS = 'autopsy_reports'
 const T_HISTORY = 'autopsy_history'
@@ -54,21 +55,21 @@ const GDOC_MAX_BYTES = 3000000
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
 
-class InputError extends Error {}
+export class InputError extends Error {}
 
 // ── Small helpers ─────────────────────────────────────────────
 export function newPublicKey() {
   return randomBytes(24).toString('hex')
 }
 
-function clip(v, max) {
+export function clip(v, max) {
   if (v === null || v === undefined) return ''
   return String(v).replace(/\u0000/g, '').replace(/\r\n/g, '\n').slice(0, max)
 }
-function line(v, max = 200) { return clip(v, max).replace(/[\n\t]+/g, ' ').trim() }
-function para(v, max = 20000) { return clip(v, max).replace(/[ \t]+$/gm, '').trim() }
+export function line(v, max = 200) { return clip(v, max).replace(/[\n\t]+/g, ' ').trim() }
+export function para(v, max = 20000) { return clip(v, max).replace(/[ \t]+$/gm, '').trim() }
 /** Long text: formatted (bold, lists…) cleaned to a safe set, or old plain text kept as is */
-function rich(v, max = 20000) {
+export function rich(v, max = 20000) {
   if (v === null || v === undefined || v === '') return ''
   const raw = String(v)
   if (!isRich(raw)) return para(raw, max)
@@ -77,26 +78,26 @@ function rich(v, max = 20000) {
   return t
 }
 /** Photo link: must be https:// (uploaded photos also get an https link) */
-function cleanUrl(v) {
+export function cleanUrl(v) {
   const t = line(v, 1500)
   if (!t) return ''
   if (!/^https:\/\/[^\s"'<>\\]+$/i.test(t)) throw new InputError('A photo link must be a full web address starting with https:// (' + t.slice(0, 60) + ')')
   return t
 }
 
-function cleanDate(v) {
+export function cleanDate(v) {
   const t = String(v || '').trim()
   if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return ''
   const d = new Date(t + 'T12:00:00Z')
   return isNaN(d) ? '' : t
 }
-function cleanTime(v) {
+export function cleanTime(v) {
   const t = String(v || '').trim()
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(t) ? t : ''
 }
 
 /** PNG / JPEG / WEBP picture made by the signature box or uploaded, or nothing. */
-function cleanSignature(v) {
+export function cleanSignature(v) {
   if (v === null || v === undefined || v === '') return ''
   const t = String(v)
   if (t.length > SIG_MAX) throw new InputError('A signature picture is too large. Please use a smaller picture or draw it again.')
@@ -106,7 +107,7 @@ function cleanSignature(v) {
   return t
 }
 
-function list(arr, max, fn) {
+export function list(arr, max, fn) {
   if (!Array.isArray(arr)) return []
   return arr.slice(0, max).map(fn).filter(Boolean)
 }
@@ -199,10 +200,10 @@ export function cleanContent(input) {
 }
 
 /** No.19/IV.SAHD/2026 — the month and year follow the examination date. */
-export function fileNumber(seq, year, month) {
+export function fileNumber(seq, year, month, office = 'SAHD') {
   const s = Number.isInteger(seq) && seq > 0 ? String(seq) : ''
   const m = ROMAN[(month || 1) - 1] || 'I'
-  return 'No.' + s + '/' + m + '.SAHD/' + (year || new Date().getUTCFullYear())
+  return 'No.' + s + '/' + m + '.' + office + '/' + (year || new Date().getUTCFullYear())
 }
 
 function datePartsFor(content, fallbackIso) {
@@ -261,24 +262,24 @@ export function describeChanges(before, after, beforeCols, afterCols) {
 }
 
 /** Add a history line, or merge into the person's last line if it is recent. */
-export async function recordHistory(supabase, reportId, actor, action, changes) {
+export async function recordHistory(supabase, reportId, actor, action, changes, table = T_HISTORY) {
   try {
     const now = new Date()
     if (action === 'edit') {
       const { data: last } = await supabase
-        .from(T_HISTORY).select('id, actor_badge, action, changes, save_count, updated_at')
+        .from(table).select('id, actor_badge, action, changes, save_count, updated_at')
         .eq('report_id', reportId).order('id', { ascending: false }).limit(1).maybeSingle()
       const recent = last && last.action === 'edit' && last.actor_badge === actor.badge &&
         now.getTime() - new Date(last.updated_at).getTime() < MERGE_MINUTES * 60 * 1000
       if (recent) {
         const merged = Array.from(new Set([...(Array.isArray(last.changes) ? last.changes : []), ...changes])).slice(0, 60)
-        await supabase.from(T_HISTORY)
+        await supabase.from(table)
           .update({ changes: merged, save_count: (last.save_count || 1) + 1, updated_at: now.toISOString() })
           .eq('id', last.id)
         return
       }
     }
-    await supabase.from(T_HISTORY).insert([{
+    await supabase.from(table).insert([{
       report_id: reportId, actor_badge: actor.badge, actor_name: actor.name || null,
       action, changes: changes.slice(0, 60), save_count: 1,
       created_at: now.toISOString(), updated_at: now.toISOString(),
@@ -339,6 +340,50 @@ function withFlags(row, session) {
   return { ...row, can_edit: canModify(session, SECTION, row.created_by) }
 }
 
+// ── Photo upload + Google Doc reading (shared by every register) ─
+/** POST {data:'data:image/…;base64,…'} → { url } */
+export async function handlePhotoUpload(supabase, body, res) {
+  const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/.exec(String(body.data || ''))
+  if (!m) throw new InputError('Only JPG, PNG or WEBP pictures can be uploaded.')
+  const buf = Buffer.from(m[2], 'base64')
+  if (buf.length > PHOTO_MAX_BYTES) throw new InputError('This picture is too large to upload. Please use a smaller picture.')
+  const now = new Date()
+  const ext = m[1] === 'jpeg' ? 'jpg' : m[1]
+  const path = now.getUTCFullYear() + '/' + String(now.getUTCMonth() + 1).padStart(2, '0') + '/' + randomBytes(12).toString('hex') + '.' + ext
+  const store = supabase.storage.from(PHOTO_BUCKET)
+  const { error } = await store.upload(path, buf, { contentType: 'image/' + m[1], upsert: false, cacheControl: '31536000' })
+  if (error) {
+    const missing = /bucket|not found/i.test(error.message || '')
+    return res.status(missing ? 503 : 500).json({
+      error: missing
+        ? 'Photo uploads are not switched on yet (run docs/sql/medicolegal-photos.sql in Supabase). You can paste a picture link instead.'
+        : 'Could not upload the picture. You can paste a picture link instead.',
+    })
+  }
+  const { data } = store.getPublicUrl(path)
+  return res.status(200).json({ url: data.publicUrl })
+}
+
+/** POST {url:'https://docs.google.com/document/d/…'} → { data: base64 .docx } */
+export async function handleGoogleDoc(body, res, deps = {}) {
+  const m = /\/document\/d\/([A-Za-z0-9_-]{20,})/.exec(String(body.url || ''))
+  if (!m) throw new InputError('That does not look like a Google Docs link. It should contain /document/d/…')
+  const doFetch = deps.fetch || fetch
+  let r
+  try {
+    r = await doFetch('https://docs.google.com/document/d/' + m[1] + '/export?format=docx', { redirect: 'follow' })
+  } catch (_) {
+    throw new InputError('Could not reach Google Docs. Download it as Word (File → Download → .docx) and upload that file instead.')
+  }
+  const type = String(r.headers.get('content-type') || '')
+  if (!r.ok || /text\/html/i.test(type)) {
+    throw new InputError('Google Docs did not allow reading this document. Set Share → “Anyone with the link” (Viewer), or download it as Word and upload the file.')
+  }
+  const buf = Buffer.from(await r.arrayBuffer())
+  if (buf.length > GDOC_MAX_BYTES) throw new InputError('This Google Doc is too large to read here (probably big pictures). Download it as Word (.docx) and upload the file instead.')
+  return res.status(200).json({ data: buf.toString('base64') })
+}
+
 // ── The shared link (no login) ────────────────────────────────
 async function handlePublic(req, res, supabase) {
   res.setHeader('Cache-Control', 'no-store')
@@ -348,11 +393,14 @@ async function handlePublic(req, res, supabase) {
   if (!/^[a-f0-9]{32,96}$/i.test(key)) return res.status(404).json({ error: 'Report not found' })
   const { data, error } = await supabase
     .from(T_REPORTS)
-    .select('file_number, patient_name, linked_case_number, linked_case_title, linked_victim, content, created_at, updated_at')
+    .select('id, file_number, patient_name, linked_case_number, linked_case_title, linked_victim, content, created_at, updated_at')
     .eq('public_key', key).eq('is_deleted', false).maybeSingle()
   if (error) return jsonApiError(res, 500, 'Could not load this report', { supabase: error, context: 'autopsy public' })
   if (!data) return res.status(404).json({ error: 'Report not found' })
-  return res.status(200).json({ report: data })
+  const { id, ...rest } = data
+  // Lab Analysis Reports (Register 02) linked to this autopsy
+  const lab_links = await labsLinkedTo(supabase, 'linked_autopsy_id', id)
+  return res.status(200).json({ report: { ...rest, lab_links } })
 }
 
 // ── ENTRY POINT ───────────────────────────────────────────────
@@ -425,48 +473,8 @@ export async function handleAutopsy(req, res, deps = {}) {
       return res.status(200).json({ cases })
     }
 
-    // ── UPLOAD ONE PHOTO ─────────────────────────────────────
-    if (action === 'upload') {
-      const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/.exec(String(body.data || ''))
-      if (!m) throw new InputError('Only JPG, PNG or WEBP pictures can be uploaded.')
-      const buf = Buffer.from(m[2], 'base64')
-      if (buf.length > PHOTO_MAX_BYTES) throw new InputError('This picture is too large to upload. Please use a smaller picture.')
-      const now = new Date()
-      const ext = m[1] === 'jpeg' ? 'jpg' : m[1]
-      const path = now.getUTCFullYear() + '/' + String(now.getUTCMonth() + 1).padStart(2, '0') + '/' + randomBytes(12).toString('hex') + '.' + ext
-      const store = supabase.storage.from(PHOTO_BUCKET)
-      const { error } = await store.upload(path, buf, { contentType: 'image/' + m[1], upsert: false, cacheControl: '31536000' })
-      if (error) {
-        const missing = /bucket|not found/i.test(error.message || '')
-        return res.status(missing ? 503 : 500).json({
-          error: missing
-            ? 'Photo uploads are not switched on yet (run docs/sql/medicolegal-photos.sql in Supabase). You can paste a picture link instead.'
-            : 'Could not upload the picture. You can paste a picture link instead.',
-        })
-      }
-      const { data } = store.getPublicUrl(path)
-      return res.status(200).json({ url: data.publicUrl })
-    }
-
-    // ── READ A SHARED GOOGLE DOC (for "Import existing report") ─
-    if (action === 'gdoc') {
-      const m = /\/document\/d\/([A-Za-z0-9_-]{20,})/.exec(String(body.url || ''))
-      if (!m) throw new InputError('That does not look like a Google Docs link. It should contain /document/d/…')
-      const doFetch = deps.fetch || fetch
-      let r
-      try {
-        r = await doFetch('https://docs.google.com/document/d/' + m[1] + '/export?format=docx', { redirect: 'follow' })
-      } catch (_) {
-        throw new InputError('Could not reach Google Docs. Download it as Word (File → Download → .docx) and upload that file instead.')
-      }
-      const type = String(r.headers.get('content-type') || '')
-      if (!r.ok || /text\/html/i.test(type)) {
-        throw new InputError('Google Docs did not allow reading this document. Set Share → “Anyone with the link” (Viewer), or download it as Word and upload the file.')
-      }
-      const buf = Buffer.from(await r.arrayBuffer())
-      if (buf.length > GDOC_MAX_BYTES) throw new InputError('This Google Doc is too large to read here (probably big pictures). Download it as Word (.docx) and upload the file instead.')
-      return res.status(200).json({ data: buf.toString('base64') })
-    }
+    if (action === 'upload') return await handlePhotoUpload(supabase, body, res)
+    if (action === 'gdoc') return await handleGoogleDoc(body, res, deps)
 
     // ── NEXT FILE NUMBER ─────────────────────────────────────
     if (action === 'next') {
@@ -512,7 +520,8 @@ export async function handleAutopsy(req, res, deps = {}) {
         const { error } = await supabase.from(T_REPORTS).update({ public_key: key }).eq('id', id)
         if (!error) current.public_key = key
       }
-      return res.status(200).json({ report: withFlags(current, session), level: session.level })
+      const lab_links = await labsLinkedTo(supabase, 'linked_autopsy_id', current.id)
+      return res.status(200).json({ report: { ...withFlags(current, session), lab_links }, level: session.level })
     }
 
     // ── HISTORY ──────────────────────────────────────────────

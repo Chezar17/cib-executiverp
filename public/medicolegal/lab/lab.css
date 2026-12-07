@@ -1,0 +1,7 @@
+/* Lab Analysis Reports — list extras */
+.lb-res-cell { max-width: 260px; }
+.lb-res { display: inline-block; margin: 0 4px 4px 0; padding: 2px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 600; border: 1px solid var(--ml-line); background: var(--ml-paper-2); color: var(--ml-ink-2); }
+.lb-res.match { background: #E7F6EE; color: #1F7A4E; border-color: #A9DCC0; }
+.lb-res.no { background: var(--ml-red-soft); color: var(--ml-red); border-color: #EFC3CA; }
+.lb-res.maybe { background: var(--ml-amber-soft); color: var(--ml-amber); border-color: #EBD6A6; }
+.lb-au { display: inline-block; margin-top: 4px; font-family: var(--ml-mono); font-size: 11.5px; padding: 2px 6px; background: var(--ml-teal-soft); border: 1px solid var(--ml-teal-line); color: var(--ml-teal-dark); border-radius: 4px; }

@@ -20,6 +20,10 @@ const STATIC_ROUTES = {
   '/medicolegal':           'medicolegal/index.html',
   '/medicolegal/autopsy':   'medicolegal/autopsy/index.html',
   '/medicolegal/autopsy/form': 'medicolegal/autopsy/form/index.html',
+  '/medicolegal/lab':       'medicolegal/lab/index.html',
+  '/medicolegal/lab/form':  'medicolegal/lab/form/index.html',
+  '/lab':                   'lab.html',
+  '/autopsy':               'autopsy.html',
 }
 
 export function resolveRoute(pathname) {
@@ -31,6 +35,7 @@ export function resolveRoute(pathname) {
   if (/^\/report\/[A-Fa-f0-9]+\/?$/.test(pathname)) return { kind: 'static', mappedFile: 'report.html' }
   // Autopsy report share link: /autopsy/<code>
   if (/^\/autopsy\/[A-Fa-f0-9]+\/?$/.test(pathname)) return { kind: 'static', mappedFile: 'autopsy.html' }
+  if (/^\/lab\/[A-Fa-f0-9]+\/?$/.test(pathname)) return { kind: 'static', mappedFile: 'lab.html' }
 
   const mapped = STATIC_ROUTES[pathname]
   if (mapped) return { kind: 'static', mappedFile: mapped }

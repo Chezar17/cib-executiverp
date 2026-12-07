@@ -287,7 +287,10 @@
         details([['Evidence Was', e.was_status], ['Status', e.evidence_status], ['Date of Retrieval', e.date_of_retrieval, dateOnly(e.date_of_retrieval) ? fmtDate(e.date_of_retrieval) : null]]),
         notes([['Summary of Evidence', e.summary]]))
     }).join('')
-    return section('f', 'F', 'Evidence', list.length ? cards : none('evidence'), list.length || null)
+    const labs = (r.labs || []).filter((l) => l && /^\/lab\?k=[a-f0-9]+$/i.test(l.link || ''))
+    const labHtml = labs.length ? `<div class="rv-sub">Laboratory Analyses (Health Department)</div><div class="rv-autopsy">${labs.map((l) =>
+      `<a class="rv-link rv-autopsy-link" href="${esc(l.link)}" target="_blank" rel="noopener noreferrer">&#9879; ${esc(l.title || 'Lab Analysis Report')} ${esc(l.file_number || '')}${has(l.evidence) ? ' — ' + esc(l.evidence) : ''} &#8599;</a>`).join('')}</div>` : ''
+    return section('f', 'F', 'Evidence', (list.length ? cards : none('evidence')) + labHtml, list.length || null)
   }
 
   // ── G. Closure ────────────────────────────────────────────

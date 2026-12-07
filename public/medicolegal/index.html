@@ -48,6 +48,12 @@
   .mh-reg.soon .mh-reg-icon svg { stroke: var(--ml-faint); }
   .mh-reg.soon h3 { color: var(--ml-muted); }
 
+  .mh-reg.reg-lab::before { background: #1D5FA8; }
+  .mh-reg.reg-lab .mh-reg-icon { background: var(--ml-blue-soft); border-color: #C9D9EE; }
+  .mh-reg.reg-lab .mh-reg-icon svg { stroke: var(--ml-blue); }
+  .mh-reg.reg-lab .mh-reg-sub, .mh-reg.reg-lab .mh-reg-go { color: var(--ml-blue); }
+  .mh-reg.locked { opacity: .55; pointer-events: none; filter: grayscale(.4); }
+  .mh-reg.locked .mh-reg-go::after { content: ' (no access)'; }
   .mh-note { margin-top: 26px; display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; background: var(--ml-card); border: 1px solid var(--ml-line); border-left: 3px solid var(--nx-gold); border-radius: var(--ml-radius); color: var(--ml-ink-2); font-size: 13px; }
   .mh-note b { font-family: var(--ml-mono); font-size: 10.5px; letter-spacing: 1.5px; color: var(--ml-amber); text-transform: uppercase; display: block; margin-bottom: 2px; }
 </style>
@@ -72,7 +78,7 @@
     <div>
       <div class="ml-dept-kicker">Health Department · State of San Andreas</div>
       <h1 class="ml-dept-title">Medicolegal Archive</h1>
-      <div class="ml-dept-sub">Medicolegal Investigation — examination records for death investigations.</div>
+      <div class="ml-dept-sub">Medicolegal Investigation Division — examination records for death investigations.</div>
     </div>
     <div class="ml-dept-right"><span class="ml-access-pill" data-ml-level>—</span></div>
   </div>
@@ -91,7 +97,7 @@
   </div>
 
   <div class="mh-grid">
-    <a class="mh-reg" href="/medicolegal/autopsy">
+    <a class="mh-reg" href="/medicolegal/autopsy" id="regAutopsy">
       <div class="mh-reg-top">
         <div class="mh-reg-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/></svg>
@@ -108,12 +114,29 @@
       </div>
     </a>
 
+    <a class="mh-reg reg-lab" href="/medicolegal/lab" id="regLab">
+      <div class="mh-reg-top">
+        <div class="mh-reg-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6.5L5 18a2 2 0 0 0 1.7 3h10.6A2 2 0 0 0 19 18l-5-8.5V3"/><path d="M7.5 15h9"/></svg>
+        </div>
+        <span class="mh-reg-no">Register 02</span>
+      </div>
+      <h3>Forensic Laboratory Analysis</h3>
+      <div class="mh-reg-sub">LAB ANALYSIS REPORTS · FORM SAHD-LAB</div>
+      <p>Evidence examined by the laboratory — DNA, fingerprints, blood, hair, saliva, weapons and toxicology — with methods, findings, sample comparisons and conclusions.</p>
+      <div class="mh-reg-meta">
+        <span id="mhLabCount"><b>—</b> reports</span>
+        <span id="mhLabLast"></span>
+        <span class="mh-reg-go">Open register &rarr;</span>
+      </div>
+    </a>
+
     <div class="mh-reg soon" aria-label="Reserved register">
       <div class="mh-reg-top">
         <div class="mh-reg-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 9v6M9 12h6"/></svg>
         </div>
-        <span class="mh-reg-no">Register 02</span>
+        <span class="mh-reg-no">Register 03</span>
       </div>
       <h3>Reserved</h3>
       <p>More medicolegal registers will appear here as the division grows.</p>
@@ -123,36 +146,42 @@
   <div class="mh-note">
     <div>
       <b>Records notice</b>
-      Every autopsy report has its own share link that opens without logging in — share it only with people involved in the case. Every change to a report is recorded in its history.
+      Every report has its own share link that opens without logging in — share it only with people involved in the case. Every change to a report is recorded in its history.
     </div>
   </div>
 </main>
 
 <div class="ml-foot">
-  <span>San Andreas Health Department · Medicolegal Investigation</span>
+  <span>San Andreas Health Department · Medicolegal Investigation Division</span>
   <span>NEXUS · All activity is logged</span>
 </div>
 
 <script src="/shared/scripts/portal-auth.js"></script>
 <script src="/medicolegal/shared/ml-common.js"></script>
 <script>
+  // The Archive opens for anyone who can read at least one register
   ML.start({
+    anyOf: ['autopsy', 'lab'],
     onReady: async function () {
-      try {
-        const data = await ML.api('GET', 'list')
-        const list = data.reports || []
-        const now = new Date()
-        const month = list.filter(function (r) {
-          const d = new Date(r.created_at)
-          return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()
-        }).length
-        document.getElementById('mhTotal').textContent = list.length
-        document.getElementById('mhMonth').textContent = month
-        document.getElementById('mhRegCount').innerHTML = '<b>' + list.length + '</b> report' + (list.length === 1 ? '' : 's')
-        if (list[0]) document.getElementById('mhRegLast').textContent = '· updated ' + ML.ago(list[0].updated_at)
-      } catch (e) {
-        ML.toast(e.message, 'error')
+      const regs = [
+        { key: 'autopsy', card: 'regAutopsy', count: 'mhRegCount', last: 'mhRegLast' },
+        { key: 'lab', card: 'regLab', count: 'mhLabCount', last: 'mhLabLast' },
+      ]
+      let total = 0, month = 0
+      const now = new Date()
+      for (const r of regs) {
+        if (PortalAuth.level(r.key) < 1) { document.getElementById(r.card).classList.add('locked'); document.getElementById(r.card).setAttribute('aria-disabled', 'true'); continue }
+        try {
+          ML.setRegister(r.key)
+          const list = (await ML.api('GET', 'list')).reports || []
+          total += list.length
+          month += list.filter((x) => { const d = new Date(x.created_at); return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() }).length
+          document.getElementById(r.count).innerHTML = '<b>' + list.length + '</b> report' + (list.length === 1 ? '' : 's')
+          if (list[0]) document.getElementById(r.last).textContent = '· updated ' + ML.ago(list[0].updated_at)
+        } catch (e) { ML.toast(e.message, 'error') }
       }
+      document.getElementById('mhTotal').textContent = total
+      document.getElementById('mhMonth').textContent = month
     },
   })
 </script>

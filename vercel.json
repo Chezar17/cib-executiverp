@@ -38,7 +38,12 @@
     { "src": "/report/([A-Fa-f0-9]+)/?", "dest": "/public/report.html" },
     { "src": "/medicolegal/autopsy/form/?", "dest": "/public/medicolegal/autopsy/form/index.html" },
     { "src": "/medicolegal/autopsy/?",      "dest": "/public/medicolegal/autopsy/index.html" },
+    { "src": "/medicolegal/lab/form/?",     "dest": "/public/medicolegal/lab/form/index.html" },
+    { "src": "/medicolegal/lab/?",          "dest": "/public/medicolegal/lab/index.html" },
     { "src": "/medicolegal/?",              "dest": "/public/medicolegal/index.html" },
+    { "src": "/lab/([A-Fa-f0-9]+)/?",       "dest": "/public/lab.html" },
+    { "src": "/lab/?",                      "dest": "/public/lab.html" },
+    { "src": "/autopsy/?",                  "dest": "/public/autopsy.html" },
     { "src": "/autopsy/([A-Fa-f0-9]+)/?",   "dest": "/public/autopsy.html" },
 
     { "src": "/(.*)", "dest": "/public/$1" }

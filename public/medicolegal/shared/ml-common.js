@@ -9,6 +9,9 @@
   'use strict'
 
   const API = '/api/reports'
+  // Which register this page talks to: 'autopsy' (Register 01) or 'lab' (Register 02)
+  let REG = 'autopsy'
+  function setRegister (r) { REG = r }
 
   function esc (s) {
     return String(s == null ? '' : s)
@@ -18,7 +21,7 @@
 
   /** Call the autopsy API: ML.api('GET', 'list') · ML.api('POST', 'update', body, { id }) */
   async function api (method, action, body, params) {
-    const q = new URLSearchParams(Object.assign({ autopsy: action }, params || {}))
+    const q = new URLSearchParams(Object.assign({ [REG]: action }, params || {}))
     const res = await fetch(API + '?' + q.toString(), {
       method: method,
       headers: {
@@ -111,7 +114,7 @@
   }
 
   // /autopsy?k=<code> works on Vercel even without a special rule in vercel.json
-  function shareUrl (key) { return location.origin + '/autopsy?k=' + key }
+  function shareUrl (key) { return location.origin + '/' + REG + '?k=' + key }
 
   async function copy (text) {
     try { await navigator.clipboard.writeText(text); return true } catch (_) {}
@@ -125,15 +128,18 @@
 
   /** Start a portal page: login check + NEXUS bar (name, clock). */
   function start (cfg) {
+    cfg = cfg || {}
+    const section = cfg.access || REG
     PortalAuth.init({
-      requireAccess: 'autopsy',
+      requireAccess: cfg.anyOf ? undefined : section,
       loginHref: '/Page_Login.html',
       badgeEls: ['mlBadge'],
       nameEls: ['mlName'],
       clockEl: 'mlClock',
       gateDelay: 200,
       onReady: function (badge, session, verify) {
-        const lvl = PortalAuth.level('autopsy')
+        if (cfg.anyOf && !cfg.anyOf.some((k) => PortalAuth.level(k) >= 1)) { PortalAuth.showAccessDenied('portal'); return }
+        const lvl = cfg.anyOf ? Math.max.apply(null, cfg.anyOf.map((k) => PortalAuth.level(k))) : PortalAuth.level(section)
         document.querySelectorAll('[data-ml-level]').forEach(function (el) {
           el.textContent = lvl >= 3 ? 'Manage access' : lvl >= 2 ? 'Contribute access' : 'View only'
           el.classList.toggle('view', lvl < 2)
@@ -145,5 +151,5 @@
     if (lo) lo.addEventListener('click', function () { PortalAuth.logout() })
   }
 
-  global.ML = { api, esc, toast, confirmBox, fmtDate, fmtDateTime, ago, mannerClass, shareUrl, copy, start }
+  global.ML = { setRegister, api, esc, toast, confirmBox, fmtDate, fmtDateTime, ago, mannerClass, shareUrl, copy, start }
 })(window)

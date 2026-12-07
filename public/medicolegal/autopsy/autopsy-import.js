@@ -187,8 +187,7 @@
             for (const tc of kids(tr, 'tc')) {
               const ps = []
               for (const p of kids(tc, 'p')) ps.push(await para(p))
-              ps.forEach(function (x) { x.images.forEach(function (u) { nodes.push(node('p', [], { images: [u] })) }) })
-              cells.push({ text: ps.map((x) => x.text).join('\n').trim(), html: ps.map((x) => x.html).filter(Boolean).join('<br>') })
+              cells.push({ text: ps.map((x) => x.text).join('\n').trim(), html: ps.map((x) => x.html).filter(Boolean).join('<br>'), images: [].concat.apply([], ps.map((x) => x.images)) })
             }
             rows.push(cells)
           }
@@ -599,6 +598,7 @@
 
     nodes.forEach(function (n) {
       if (n.t === 'table') {
+        n.rows.forEach(function (r) { r.forEach(function (cell) { (cell.images || []).forEach(function (u) { R.images.push({ dataUrl: u, caption: blk && blk.title ? blk.title : '' }) }) }) })
         if (sec === 'patient' || sec === 'detail') {
           n.rows.forEach(function (r) { if (r.length >= 2) kvApply(extractKVs(r[0].text.replace(/[:：]?\s*$/, ':') + ' ' + r.slice(1).map((c) => c.text).join(' '))) })
           return
@@ -845,5 +845,30 @@
     return fromBuffer(u8.buffer, 'docx')
   }
 
-  global.AutopsyImport = { fromFile: fromFile, fromGoogleDoc: fromGoogleDoc, fromBuffer: fromBuffer, _map: map, _parseDate: parseDate, _parseTime: parseTime }
+  /** Read a file into lines/headings/lists/tables (also used by the lab register) */
+  async function readNodes (buf, kind) { return splitLines(kind === 'pdf' ? await readPdf(buf) : await readDocx(buf)) }
+  /** Which kind of file? 'pdf' | 'docx' (throws a clear message otherwise) */
+  async function sniff (file) {
+    const name = String(file.name || '').toLowerCase()
+    if (file.size > 25 * 1024 * 1024) throw new Error('This file is too large (max 25 MB).')
+    if (/\.doc$/.test(name)) throw new Error('Old Word files (.doc) cannot be read. In Word choose File → Save As → Word Document (.docx), then import that.')
+    const buf = await file.arrayBuffer()
+    const h = new Uint8Array(buf.slice(0, 5))
+    if (h[0] === 0x25 && h[1] === 0x50 && h[2] === 0x44 && h[3] === 0x46) return { buf: buf, kind: 'pdf' }
+    if (h[0] === 0x50 && h[1] === 0x4b) return { buf: buf, kind: 'docx' }
+    throw new Error('Please choose a Word (.docx) or PDF file.')
+  }
+  async function googleDocBuffer (url) {
+    const r = await ML.api('POST', 'gdoc', { url: url })
+    const bin = atob(r.data)
+    const u8 = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i)
+    return u8.buffer
+  }
+
+  global.AutopsyImport = {
+    fromFile: fromFile, fromGoogleDoc: fromGoogleDoc, fromBuffer: fromBuffer, _map: map, _parseDate: parseDate, _parseTime: parseTime,
+    readNodes: readNodes, sniff: sniff, googleDocBuffer: googleDocBuffer,
+    util: { node: node, toHtml: toHtml, tidyHtml: tidyHtml, parseDate: parseDate, parseTime: parseTime, norm: norm, cleanTitle: cleanTitle, esc: esc },
+  }
 })(window)

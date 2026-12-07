@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="robots" content="noindex, nofollow"/>
+<title>Lab Analysis Reports — Medicolegal Archive</title>
+<link rel="icon" href="/images/sahd-logo.png" type="image/png"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Oswald:wght@500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/medicolegal/shared/medicolegal.css"/>
+<link rel="stylesheet" href="/medicolegal/autopsy/autopsy.css"/>
+<link rel="stylesheet" href="/medicolegal/lab/lab.css"/>
+</head>
+<body>
+
+<div class="ml-nxbar">
+  <a class="ml-nxbar-brand" href="/nexus"><img src="/images/cib-logo.png" alt="" onerror="this.style.display='none'"/><b>NEXUS</b></a>
+  <span class="ml-nxbar-sep"></span>
+  <span class="ml-nxbar-area">Medicolegal Archive</span>
+  <div class="ml-nxbar-right">
+    <a class="ml-nxbar-back" href="/nexus">&lsaquo; NEXUS</a>
+    <span class="ml-nxbar-who"><b id="mlName">—</b> · <span id="mlBadge">—</span></span>
+    <span id="mlClock">—</span>
+    <button class="ml-nxbar-logout" type="button" id="mlLogout">Logout</button>
+  </div>
+</div>
+
+<div class="ml-dept">
+  <div class="ml-dept-inner">
+    <img class="ml-dept-logo" src="/images/sahd-logo.png" alt="San Andreas Health Department"/>
+    <div>
+      <div class="ml-dept-kicker">Medicolegal Archive · Register 02 · Forensic Laboratory Analysis</div>
+      <h1 class="ml-dept-title">Lab Analysis Reports</h1>
+      <div class="ml-dept-sub">Evidence examined by the Health Department laboratory — DNA, fingerprints, blood, hair, saliva, weapons and more.</div>
+    </div>
+    <div class="ml-dept-right"><span class="ml-access-pill" data-ml-level>—</span></div>
+  </div>
+  <div class="ml-crumbs"><a href="/nexus">NEXUS</a><span>/</span><a href="/medicolegal">Medicolegal Archive</a><span>/</span>Lab Analysis Reports</div>
+</div>
+
+<main class="ml-wrap">
+  <div class="al-toolbar">
+    <div class="al-search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <input id="alSearch" type="search" placeholder="Search evidence, person, file number, examiner or CIB case…" autocomplete="off" aria-label="Search reports"/>
+    </div>
+    <div class="al-filters" id="alFilters" role="group" aria-label="Analysis type"></div>
+    <a class="ml-btn ml-btn-primary" id="alNew" href="/medicolegal/lab/form" hidden>+ New lab report</a>
+  </div>
+
+  <div class="al-table-wrap">
+    <table class="al-table">
+      <thead>
+        <tr>
+          <th>File No.</th>
+          <th>Report &amp; evidence</th>
+          <th>Results</th>
+          <th>Report date</th>
+          <th>Linked to</th>
+          <th>Last change</th>
+          <th class="al-th-actions"><span class="ml-sr">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody id="alRows">
+        <tr><td colspan="7"><div class="ml-loading"><div class="ml-spin"></div>Loading reports&hellip;</div></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="al-empty" id="alEmpty" hidden>
+    <img src="/images/sahd-logo.png" alt=""/>
+    <h3 id="alEmptyTitle">No lab reports yet</h3>
+    <p id="alEmptyText">Reports written by the Medicolegal Investigation Division will appear here.</p>
+  </div>
+</main>
+
+<div class="ml-foot">
+  <span>San Andreas Health Department · Medicolegal Investigation Division</span>
+  <span>NEXUS · All activity is logged</span>
+</div>
+
+<script src="/shared/scripts/portal-auth.js"></script>
+<script src="/medicolegal/shared/ml-common.js"></script>
+<script src="/medicolegal/lab/lab.js"></script>
+</body>
+</html>

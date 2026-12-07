@@ -328,7 +328,7 @@
     directory: 'Main Directory', weekly_cib: 'Weekly Report (CIB)', weapons: 'Weapons Tracker',
     gang: 'Gang Intel', informant: 'Informant Registry', hvc: 'High Value Criminals',
     budget: 'Budget Ledger', announcements: 'Public Announcements', reports: 'Investigation Reports',
-    caseboard: 'Case Board', autopsy: 'Medicolegal · Autopsy Reports',
+    caseboard: 'Case Board', autopsy: 'Medicolegal · Autopsy Reports', lab: 'Medicolegal · Lab Analysis Reports',
   }
   function sectionLabel (key) {
     const d = state.ac.data

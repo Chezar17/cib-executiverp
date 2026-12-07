@@ -56,6 +56,8 @@ export const SECTIONS = [
     contribute: 'Create cases, move / update any case, comment; delete cases they created. (Patrol members are further limited to Patrol cases — see Case Board rules.)', manage: 'Delete any case' },
   { key: 'autopsy',       label: 'Medicolegal · Autopsy Reports', kind: 'data',
     contribute: 'Write autopsy reports; edit / delete reports they wrote', manage: 'Edit / delete any autopsy report' },
+  { key: 'lab',           label: 'Medicolegal · Lab Analysis Reports', kind: 'data',
+    contribute: 'Write lab analysis reports; edit / delete reports they wrote', manage: 'Edit / delete any lab analysis report' },
 ]
 const SECTION_KEYS = SECTIONS.map((s) => s.key)
 
@@ -111,6 +113,7 @@ export function defaultRules() {
     if (side === 'mi') {
       for (const s of SECTION_KEYS) set(s, 0)
       set('autopsy', 3)
+      set('lab', 3)
       continue
     }
     const cib = side === 'cib'
@@ -118,6 +121,7 @@ export function defaultRules() {
     const portal = cib || high
     // Autopsy reports: CIB may read them, Non-CIB cannot see them
     set('autopsy', cib ? 1 : 0)
+    set('lab', cib ? 1 : 0)
     set('directory',  portal ? 1 : 0)
     set('weekly_cib', portal ? 1 : 0)
     set('weapons',    portal ? 1 : 0)

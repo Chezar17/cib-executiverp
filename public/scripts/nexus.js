@@ -18,6 +18,7 @@
     if (!kind) return true
     if (kind === 'weekly') return nxLevel('weekly_cib') >= 1 || nxWeeklyReportGiuGateOk()
     if (kind === 'guidebook') return NX_ACCESS.cib === true && !!NX_LINKS.guidebook   // CIB members only
+    if (kind === 'medicolegal') return nxLevel('autopsy') >= 1 || nxLevel('lab') >= 1  // Medicolegal Archive: either register
     return nxLevel(kind) >= 1
   }
 

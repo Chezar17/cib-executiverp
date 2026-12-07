@@ -185,6 +185,18 @@
     restoreSel(root, saved)
   }
 
+  // A box shrinks when you click away — but only once the click is finished.
+  // Shrinking on mouse-down would move the button you are clicking and the
+  // click would miss it.
+  let pointerIsDown = false
+  const pendingShrink = new Set()
+  document.addEventListener('pointerdown', function () { pointerIsDown = true }, true)
+  document.addEventListener('pointerup', function () {
+    pointerIsDown = false
+    setTimeout(function () { pendingShrink.forEach(function (f) { f() }); pendingShrink.clear() }, 0)
+  }, true)
+  function whenClickDone (fn) { if (pointerIsDown) pendingShrink.add(fn); else fn() }
+
   function mount (host, opts) {
     opts = opts || {}
     host.classList.add('rt')
@@ -262,11 +274,14 @@
       syncButtons()
     })
     area.addEventListener('blur', function () {
-      host.classList.remove('is-open')
-      host.querySelectorAll('.rt-btn.on').forEach(function (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false') })
       changed()
-      area.scrollTop = 0
-      setTimeout(measure, 230)
+      host.querySelectorAll('.rt-btn.on').forEach(function (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false') })
+      whenClickDone(function () {
+        if (document.activeElement === area) return
+        host.classList.remove('is-open')
+        area.scrollTop = 0
+        setTimeout(measure, 230)
+      })
     })
     area.addEventListener('input', changed)
     area.addEventListener('keyup', syncButtons)
