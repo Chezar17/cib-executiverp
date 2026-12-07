@@ -1,0 +1,36 @@
+/* Post-Mortem Examinations — list page */
+.ml-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.al-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.al-search { position: relative; flex: 1 1 300px; max-width: 440px; }
+.al-search svg { position: absolute; left: 11px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); fill: none; stroke: var(--ml-faint); stroke-width: 2; }
+.al-search input { width: 100%; height: 38px; padding: 0 12px 0 34px; border: 1px solid var(--ml-line-2); border-radius: var(--ml-radius); background: var(--ml-card); font-size: 13.5px; }
+.al-search input:focus { outline: none; border-color: var(--ml-teal); box-shadow: 0 0 0 3px rgba(15,118,110,.14); }
+.al-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.al-chip { height: 30px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--ml-line-2); background: var(--ml-card); cursor: pointer; font-size: 12.5px; color: var(--ml-ink-2); }
+.al-chip span { font-family: var(--ml-mono); font-size: 11px; color: var(--ml-faint); margin-left: 3px; }
+.al-chip:hover { border-color: var(--ml-teal); }
+.al-chip.on { background: var(--ml-teal); border-color: var(--ml-teal); color: #fff; }
+.al-chip.on span { color: #CFEDE8; }
+#alNew { margin-left: auto; }
+
+.al-table-wrap { background: var(--ml-card); border: 1px solid var(--ml-line); border-radius: 10px; overflow: auto; box-shadow: var(--ml-shadow); }
+.al-table { width: 100%; border-collapse: collapse; min-width: 860px; }
+.al-table th { text-align: left; padding: 11px 14px; font-family: var(--ml-mono); font-size: 10.5px; letter-spacing: 1.5px; text-transform: uppercase; font-weight: 500; color: var(--ml-muted); background: #F7F9F8; border-bottom: 1px solid var(--ml-line); }
+.al-table td { padding: 12px 14px; border-bottom: 1px solid #EBEFED; vertical-align: top; font-size: 13.5px; }
+.al-table tbody tr:last-child td { border-bottom: none; }
+.al-table tbody tr[data-id] { cursor: pointer; transition: background .12s; }
+.al-table tbody tr[data-id]:hover, .al-table tbody tr[data-id]:focus-visible { background: #F4FAF8; outline: none; }
+.al-file { font-family: var(--ml-mono); font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--ml-ink-2); }
+.al-patient { font-weight: 600; }
+.al-sub { font-size: 12px; color: var(--ml-faint); margin-top: 1px; }
+.al-muted { color: var(--ml-faint); }
+.al-case { font-family: var(--ml-mono); font-size: 12px; padding: 2px 6px; background: #F7F2E2; border: 1px solid #E6D6A6; color: #7A5A12; border-radius: 4px; }
+.al-th-actions { width: 1%; }
+.al-actions { white-space: nowrap; text-align: right; }
+.al-actions .ml-btn + .ml-btn { margin-left: 4px; }
+
+.al-empty { text-align: center; padding: 46px 20px 30px; color: var(--ml-muted); }
+.al-empty img { width: 64px; opacity: .45; filter: grayscale(.3); }
+.al-empty h3 { margin: 10px 0 4px; font-family: var(--ml-serif); font-size: 19px; color: var(--ml-ink); }
+.al-empty p { margin: 0; }
+@media (max-width: 760px) { #alNew { margin-left: 0; } }

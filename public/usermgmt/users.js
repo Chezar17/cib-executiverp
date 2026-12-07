@@ -14,7 +14,8 @@
   //   { id: 'giu', label: 'GIU', kind: 'users', filter: u => u.is_giu === true, cibDefault: true }
   const TABS = [
     { id: 'cib',      label: 'CIB Detectives',   kind: 'users',    filter: (u) => u.CIB === true,  cibDefault: true  },
-    { id: 'noncib',   label: 'Non-CIB',          kind: 'users',    filter: (u) => u.CIB !== true,  cibDefault: false },
+    { id: 'mi',       label: 'Medicolegal (MI)', kind: 'users',    filter: (u) => u.is_mi === true, cibDefault: false, miDefault: true },
+    { id: 'noncib',   label: 'Non-CIB',          kind: 'users',    filter: (u) => u.CIB !== true && u.is_mi !== true, cibDefault: false },
     { id: 'access',   label: 'Access Control',   kind: 'access' },
     { id: 'activity', label: 'Activity History', kind: 'activity' },
   ]
@@ -27,7 +28,7 @@
   const FIELD_LABEL = {
     badge: 'Badge', name: 'Name', rank: 'Rank', division: 'Division', classification: 'Classification',
     must_change_password: 'Must change password', is_giu: 'GIU', callsign: 'Callsign',
-    has_onboarded: 'Has onboarded', CIB: 'CIB', super_admin: 'Super admin', is_active: 'Active',
+    has_onboarded: 'Has onboarded', CIB: 'CIB', is_mi: 'MI (Medicolegal)', super_admin: 'Super admin', is_active: 'Active',
   }
   const ACTION_LABEL = {
     update_access_rules: 'Access Rules', reset_access_rules: 'Rules Reset',
@@ -35,8 +36,8 @@
     deactivate_user: 'Deactivated', reactivate_user: 'Reactivated',
     picp_approve: 'PICP Approved', picp_reject: 'PICP Rejected', picp_delete: 'PICP Deleted',
   }
-  const ACCESS_FIELDS = ['classification', 'is_giu', 'must_change_password']
-  const YESNO_FIELDS = ['CIB', 'is_giu', 'must_change_password', 'has_onboarded']
+  const ACCESS_FIELDS = ['classification', 'is_giu', 'is_mi', 'must_change_password']
+  const YESNO_FIELDS = ['CIB', 'is_mi', 'is_giu', 'must_change_password', 'has_onboarded']
 
   const state = {
     ac: { loaded: false, data: null, draft: null },   // Access Control tab
@@ -202,7 +203,8 @@
   function renderStats () {
     $('statTotal').textContent = state.users.length
     $('statCib').textContent = state.users.filter((u) => u.CIB === true && isActive(u)).length
-    $('statNonCib').textContent = state.users.filter((u) => u.CIB !== true && isActive(u)).length
+    $('statMi').textContent = state.users.filter((u) => u.is_mi === true && isActive(u)).length
+    $('statNonCib').textContent = state.users.filter((u) => u.CIB !== true && u.is_mi !== true && isActive(u)).length
     $('statInactive').textContent = state.users.filter((u) => !isActive(u)).length
   }
 
@@ -268,6 +270,7 @@
         '<td><span class="um-pill cl-' + cls + '">' + esc(classLabel(u.classification)) + '</span></td>' +
         '<td>' + giu + '</td>' +
         '<td>' + ynCell(u.CIB) + '</td>' +
+        '<td>' + ynCell(u.is_mi) + '</td>' +
         '<td>' + ynCell(u.has_onboarded) + '</td>' +
         '<td>' + ynCell(u.must_change_password) + '</td>' +
         '<td><span class="um-status ' + (active ? 'on' : 'off') + '">' + (active ? 'Active' : 'Deactivated') + '</span></td>' +
@@ -310,13 +313,22 @@
     const d = state.ac.data
     const parts = String(g).split('.')
     const cls = (d && d.classLabels && d.classLabels[parts[0]]) || CLASS_LABEL[parts[0]] || parts[0]
-    return cls + ' · ' + (parts[1] === 'cib' ? 'CIB' : 'Non-CIB')
+    return cls + ' · ' + sideLabel(parts[1])
+  }
+  const SIDE_LABEL = { cib: 'CIB', mi: 'MI (Medicolegal)', noncib: 'Non-CIB' }
+  function sideLabel (side) {
+    const d = state.ac.data
+    return (d && d.sideLabels && d.sideLabels[side]) || SIDE_LABEL[side] || side
+  }
+  function sidesOf () {
+    const d = state.ac.data
+    return (d && Array.isArray(d.sides) && d.sides.length) ? d.sides : ['cib', 'noncib']
   }
   const SECTION_LABELS = {
     directory: 'Main Directory', weekly_cib: 'Weekly Report (CIB)', weapons: 'Weapons Tracker',
     gang: 'Gang Intel', informant: 'Informant Registry', hvc: 'High Value Criminals',
     budget: 'Budget Ledger', announcements: 'Public Announcements', reports: 'Investigation Reports',
-    caseboard: 'Case Board',
+    caseboard: 'Case Board', autopsy: 'Medicolegal · Autopsy Reports',
   }
   function sectionLabel (key) {
     const d = state.ac.data
@@ -340,10 +352,13 @@
     }
     const classes = d.classifications
     const short = { top_secret: 'Top Secret', secret: 'Secret', confidential: 'Confidential', classified: 'Classified', unclassified: 'Unclass.' }
-    let html = '<thead><tr><th class="ac-first" rowspan="2">Section</th>' +
-      '<th class="ac-side" colspan="' + classes.length + '">CIB</th>' +
-      '<th class="ac-side non" colspan="' + classes.length + '">Non-CIB</th></tr><tr>'
-    ;['cib', 'noncib'].forEach(function (side) {
+    const sides = sidesOf()
+    let html = '<thead><tr><th class="ac-first" rowspan="2">Section</th>'
+    sides.forEach(function (side) {
+      html += '<th class="ac-side' + (side === 'noncib' ? ' non' : side === 'mi' ? ' mi' : '') + '" colspan="' + classes.length + '">' + esc(sideLabel(side)) + '</th>'
+    })
+    html += '</tr><tr>'
+    sides.forEach(function (side) {
       classes.forEach(function (c, i) { html += '<th class="' + (i === 0 ? 'ac-gstart' : '') + '">' + esc(short[c] || c) + '</th>' })
     })
     html += '</tr></thead><tbody>'
@@ -354,7 +369,7 @@
       html += '<tr><td class="ac-first"><div class="ac-sec-name">' + esc(sec.label) +
         (sec.kind === 'doc' ? '<span class="ac-doc">DOC</span>' : '') + '</div>' +
         '<div class="ac-sec-desc">' + (sec.kind === 'doc' ? esc(desc) : 'Contribute: ' + esc(sec.contribute || '') + '<br/>Manage: ' + esc(sec.manage || '')) + '</div></td>'
-      ;['cib', 'noncib'].forEach(function (side) {
+      sides.forEach(function (side) {
         classes.forEach(function (c, i) {
           const g = c + '.' + side
           const v = state.ac.draft[sec.key][g]
@@ -467,7 +482,7 @@
     }
     if (item.action === 'create_user' && d.values) {
       const v = d.values
-      const parts = ['rank', 'division', 'classification', 'CIB', 'is_giu', 'callsign']
+      const parts = ['rank', 'division', 'classification', 'CIB', 'is_mi', 'is_giu', 'callsign']
         .filter((f) => v[f] !== null && v[f] !== undefined && v[f] !== '')
         .map((f) => '<li><b>' + esc(FIELD_LABEL[f]) + ':</b> ' + esc(fmtValue(f, v[f])) + '</li>')
       return '<ul class="um-act-changes">' + parts.join('') + '</ul>'
@@ -602,6 +617,7 @@
     $('fClassification').value = 'confidential'
     $('fCallsign').value = ''
     buildYesNo('CIB', tab.cibDefault !== false, null)
+    buildYesNo('is_mi', tab.miDefault === true, null)
     buildYesNo('is_giu', false, null)
     buildYesNo('must_change_password', true, 'Always yes for new users')
     buildYesNo('has_onboarded', false, 'Always no for new users')
@@ -683,6 +699,7 @@
             is_giu: state.yesno.is_giu === true,
             callsign: state.yesno.is_giu === true ? textOrNull($('fCallsign').value) : null,
             CIB: state.yesno.CIB === true,
+            is_mi: state.yesno.is_mi === true,
           }
           const data = await api('POST', 'um-create', payload)
           if (data.user) state.users.push(data.user)

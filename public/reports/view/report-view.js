@@ -219,8 +219,22 @@
   }
 
   // ── D. Victims ────────────────────────────────────────────
+  /** Autopsy reports (Medicolegal Archive) linked to this case */
+  function autopsyLinks(items) {
+    if (!items.length) return ''
+    return `<div class="rv-autopsy">${items.map((a) =>
+      `<a class="rv-link rv-autopsy-link" href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">&#9877; Autopsy Report ${esc(a.file_number || '')}${has(a.patient_name) ? ' — ' + esc(a.patient_name) : ''} &#8599;</a>`).join('')}</div>`
+  }
   function secD(r) {
     const list = r.victims || []
+    const autopsies = (r.autopsies || []).filter((a) => a && /^\/autopsy\/[a-f0-9]+$/i.test(a.link || ''))
+    const key = (x) => String(x || '').trim().toLowerCase()
+    const used = new Set()
+    const forVictim = (v) => autopsies.filter((a, i) => {
+      const hit = has(v.full_name) && (key(a.victim) === key(v.full_name) || (!has(a.victim) && key(a.patient_name) === key(v.full_name)))
+      if (hit) used.add(i)
+      return hit
+    })
     const cards = list.map((v, i) => {
       const wo = String(v.welfare_occupation || '')
       const welfare = wo.split(' / ')[0] || ''
@@ -237,9 +251,11 @@
           ['Cause of Death', v.cause_of_death], ['Cause of Injury', v.cause_of_injury],
           ['Medical Debrief', v.medical_debrief],
           ['Autopsy' + (has(v.autopsy_by) ? ' — performed by ' + v.autopsy_by : ''), has(v.autopsy_summary) ? v.autopsy_summary : (has(v.autopsy_by) ? 'Performed — no summary given.' : null)],
-        ]))
+        ]) + autopsyLinks(forVictim(v)))
     }).join('')
-    return section('d', 'D', 'Victim Profiles', list.length ? cards : none('victims'), list.length || null)
+    const rest = autopsies.filter((a, i) => !used.has(i))
+    const restHtml = rest.length ? `<div class="rv-sub">Linked Autopsy Reports</div>${autopsyLinks(rest)}` : ''
+    return section('d', 'D', 'Victim Profiles', (list.length ? cards : none('victims')) + restHtml, list.length || null)
   }
 
   // ── E. Witnesses ──────────────────────────────────────────

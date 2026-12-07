@@ -87,6 +87,7 @@ export default async function handler(req, res) {
       classification: user?.classification  || null,
       super_admin:    user?.super_admin === true,
       cib:            user?.CIB === true,
+      is_mi:          user?.is_mi === true,
       // What this user may open (rules in api/_lib/access.js, editable on User Management)
       access:         access,
       // Google document links — only the ones this user is allowed to see

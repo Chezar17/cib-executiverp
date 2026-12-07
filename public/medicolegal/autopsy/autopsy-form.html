@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="robots" content="noindex, nofollow"/>
+<title>Autopsy Report — Medicolegal Archive</title>
+<link rel="icon" href="/images/sahd-logo.png" type="image/png"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Oswald:wght@500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/medicolegal/shared/medicolegal.css"/>
+<link rel="stylesheet" href="/medicolegal/shared/autopsy-doc.css"/>
+<link rel="stylesheet" href="/medicolegal/autopsy/autopsy-form.css"/>
+</head>
+<body>
+
+<div class="ml-nxbar">
+  <a class="ml-nxbar-brand" href="/nexus"><img src="/images/cib-logo.png" alt="" onerror="this.style.display='none'"/><b>NEXUS</b></a>
+  <span class="ml-nxbar-sep"></span>
+  <span class="ml-nxbar-area">Medicolegal Archive</span>
+  <div class="ml-nxbar-right">
+    <a class="ml-nxbar-back" href="/medicolegal/autopsy">&lsaquo; All reports</a>
+    <span class="ml-nxbar-who"><b id="mlName">—</b> · <span id="mlBadge">—</span></span>
+    <span id="mlClock">—</span>
+    <button class="ml-nxbar-logout" type="button" id="mlLogout">Logout</button>
+  </div>
+</div>
+
+<div class="ml-dept">
+  <div class="ml-dept-inner">
+    <img class="ml-dept-logo" src="/images/sahd-logo.png" alt="San Andreas Health Department"/>
+    <div>
+      <div class="ml-dept-kicker">Post-Mortem Examinations · <span id="afKicker">New report</span></div>
+      <h1 class="ml-dept-title" id="afTitle">New Autopsy Report</h1>
+      <div class="ml-dept-sub" id="afSub">Fill in what you know — empty parts are left out of the finished report.</div>
+    </div>
+    <div class="ml-dept-right"><span class="ml-access-pill" data-ml-level>—</span></div>
+  </div>
+  <div class="ml-crumbs"><a href="/nexus">NEXUS</a><span>/</span><a href="/medicolegal">Medicolegal Archive</a><span>/</span><a href="/medicolegal/autopsy">Post-Mortem Examinations</a><span>/</span><span id="afCrumb">New report</span></div>
+</div>
+
+<div class="ml-wrap af-layout" id="afLayout">
+
+  <!-- ══ MAIN COLUMN ══════════════════════════════════════════ -->
+  <div class="af-main">
+    <div class="ml-loading" id="afLoading"><div class="ml-spin"></div>Loading report&hellip;</div>
+
+    <!-- Read-only view (people with View access) -->
+    <div id="afReadOnly" hidden></div>
+
+    <form id="afForm" autocomplete="off" novalidate hidden>
+
+      <!-- 1 -->
+      <section class="af-card" id="s-file">
+        <header class="af-card-h"><span class="af-no">01</span><h2>File &amp; dates</h2></header>
+        <div class="ml-grid c3">
+          <div>
+            <label class="ml-label" for="fSeq">File number</label>
+            <input class="ml-input mono" id="fSeq" type="number" min="1" step="1" inputmode="numeric" placeholder="auto"/>
+            <div class="af-fileprev" id="fFilePreview">No.—/—.SAHD/—</div>
+          </div>
+          <div>
+            <label class="ml-label" for="fExamDate">Date of examination</label>
+            <input class="ml-input" id="fExamDate" type="date" data-k="exam_date"/>
+            <div class="ml-hint">Sets the month and year in the file number.</div>
+          </div>
+          <div>
+            <label class="ml-label" for="fReportDate">Date of report</label>
+            <input class="ml-input" id="fReportDate" type="date" data-k="report_date"/>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2 -->
+      <section class="af-card" id="s-case">
+        <header class="af-card-h"><span class="af-no">02</span><h2>Linked CIB case</h2><span class="af-opt">Optional</span></header>
+        <div class="ml-grid c2">
+          <div>
+            <label class="ml-label" for="fCase">CIB investigation report</label>
+            <select class="ml-select" id="fCase"><option value="">— Not linked —</option></select>
+            <div class="ml-hint" id="fCaseHint">Links this autopsy to a victim in a CIB investigation report. The court report will show a link to it.</div>
+          </div>
+          <div>
+            <label class="ml-label" for="fVictim">Victim in that case</label>
+            <input class="ml-input" id="fVictim" list="victimList" maxlength="160" placeholder="Pick a case first" disabled/>
+            <datalist id="victimList"></datalist>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3 -->
+      <section class="af-card" id="s-doctors">
+        <header class="af-card-h"><span class="af-no">03</span><h2>Doctors involved</h2></header>
+        <div class="af-rows" id="doctorsHost"></div>
+        <button type="button" class="ml-btn ml-btn-sm af-add" data-add="doctor">+ Add doctor</button>
+      </section>
+
+      <!-- 4 -->
+      <section class="af-card" id="s-officers">
+        <header class="af-card-h"><span class="af-no">04</span><h2>Officers involved</h2><span class="af-opt">Optional</span></header>
+        <div class="af-rows" id="officersHost"></div>
+        <button type="button" class="ml-btn ml-btn-sm af-add" data-add="officer">+ Add officer</button>
+      </section>
+
+      <!-- 5 -->
+      <section class="af-card" id="s-patient">
+        <header class="af-card-h"><span class="af-no">05</span><h2>Patient information</h2></header>
+        <div class="ml-grid c4">
+          <div class="af-span2">
+            <label class="ml-label" for="fPName">Patient name</label>
+            <input class="ml-input" id="fPName" data-k="patient.name" maxlength="160" placeholder="Full name, or “Unidentified”"/>
+          </div>
+          <div>
+            <label class="ml-label" for="fPDob">Date of birth</label>
+            <input class="ml-input" id="fPDob" type="date" data-k="patient.dob"/>
+          </div>
+          <div>
+            <label class="ml-label" for="fPSex">Sex</label>
+            <select class="ml-select" id="fPSex" data-k="patient.sex">
+              <option value="">—</option><option>Male</option><option>Female</option><option>Unknown</option>
+            </select>
+          </div>
+          <div>
+            <label class="ml-label" for="fPAge">Age <small id="fPAgeAuto"></small></label>
+            <input class="ml-input" id="fPAge" data-k="patient.age" maxlength="20" placeholder="Worked out from date of birth"/>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6 -->
+      <section class="af-card" id="s-cod">
+        <header class="af-card-h"><span class="af-no">06</span><h2>Cause of death</h2></header>
+        <textarea class="ml-textarea af-tall" data-k="cause_of_death" placeholder="e.g. Massive hemorrhage and traumatic cardiac injury due to multiple gunshot wounds involving the thorax and abdomen."></textarea>
+        <div class="ml-hint af-fmt">Tip: <code>**word**</code> makes it <b>bold</b> · start a line with <code>-</code> for a bullet point.</div>
+      </section>
+
+      <!-- 7 -->
+      <section class="af-card" id="s-findings">
+        <header class="af-card-h"><span class="af-no">07</span><h2>Autopsy findings</h2></header>
+        <p class="af-lead">Add only the sections this examination needs. Use the arrows to change their order in the report.</p>
+        <div id="blocksHost" class="af-blocks"></div>
+        <div class="af-palette" id="palette" aria-label="Add a section"></div>
+      </section>
+
+      <!-- 8 -->
+      <section class="af-card" id="s-detail">
+        <header class="af-card-h"><span class="af-no">08</span><h2>Detail description</h2></header>
+        <div class="ml-grid c3">
+          <div>
+            <label class="ml-label" for="fManner">Manner of death</label>
+            <input class="ml-input" id="fManner" data-k="detail.manner" list="mannerList" maxlength="80" placeholder="Pick or type"/>
+          </div>
+          <div>
+            <label class="ml-label" for="fBlood">Blood type</label>
+            <input class="ml-input" id="fBlood" data-k="detail.blood_type" list="bloodList" maxlength="20" placeholder="e.g. O"/>
+          </div>
+          <div>
+            <label class="ml-label" for="fDonor">Organ donor</label>
+            <input class="ml-input" id="fDonor" data-k="detail.organ_donor" maxlength="80" placeholder="e.g. No / -"/>
+          </div>
+          <div>
+            <label class="ml-label" for="fTodDate">Date of death</label>
+            <input class="ml-input" id="fTodDate" type="date" data-k="detail.death_date"/>
+          </div>
+          <div>
+            <label class="ml-label" for="fTodTime">Time of death</label>
+            <input class="ml-input" id="fTodTime" type="time" data-k="detail.death_time"/>
+          </div>
+          <div>
+            <label class="ml-label" for="fTodZone">Time zone</label>
+            <input class="ml-input" id="fTodZone" data-k="detail.death_zone" list="zoneList" maxlength="20" placeholder="UTC+7"/>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9 -->
+      <section class="af-card" id="s-contact">
+        <header class="af-card-h"><span class="af-no">09</span><h2>Emergency contacts</h2><span class="af-opt">Optional</span></header>
+        <textarea class="ml-textarea" data-k="emergency_contact" placeholder="e.g. Officer Scott Hawkes"></textarea>
+      </section>
+
+      <!-- 10 -->
+      <section class="af-card" id="s-cert">
+        <header class="af-card-h"><span class="af-no">10</span><h2>Certificate of death</h2></header>
+        <label class="ml-label" for="fStatement">Statement</label>
+        <textarea class="ml-textarea" id="fStatement" data-k="certificate.statement"></textarea>
+        <div class="af-signers">
+          <div class="af-signer" data-signer="forensic">
+            <div class="af-signer-h">Signer 1 · Forensic</div>
+            <label class="ml-label">Name</label>
+            <input class="ml-input" data-k="certificate.forensic.name" list="doctorNames" maxlength="120" placeholder="e.g. Ryu Ji Kenedy"/>
+            <label class="ml-label af-mt">Title</label>
+            <input class="ml-input" data-k="certificate.forensic.title" maxlength="160"/>
+            <div class="af-sig" data-pad="forensic"></div>
+          </div>
+          <div class="af-signer" data-signer="director">
+            <div class="af-signer-h">Signer 2 · Director</div>
+            <label class="ml-label">Name</label>
+            <input class="ml-input" data-k="certificate.director.name" maxlength="120" placeholder="Type the Director's name"/>
+            <label class="ml-label af-mt">Title</label>
+            <input class="ml-input" data-k="certificate.director.title" maxlength="160"/>
+            <div class="af-sig" data-pad="director"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 11 -->
+      <section class="af-card" id="s-addendum">
+        <header class="af-card-h"><span class="af-no">11</span><h2>Addendum</h2><span class="af-opt">Optional</span></header>
+        <textarea class="ml-textarea" data-k="addendum" placeholder="Anything added after the report was finished."></textarea>
+      </section>
+
+      <datalist id="doctorNames"></datalist>
+      <datalist id="doctorRoles">
+        <option value="Attending of Forensic Medicine"></option>
+        <option value="Resident of Forensic Medicine"></option>
+        <option value="Resident of Neuro Surgeon"></option>
+        <option value="Lab and Forensic"></option>
+        <option value="Medical Examiner"></option>
+      </datalist>
+      <datalist id="officerRoles">
+        <option value="Primary Detective"></option>
+        <option value="Secondary Detective"></option>
+        <option value="Prosecutor"></option>
+        <option value="First Responder"></option>
+        <option value="Crime Scene Investigator"></option>
+      </datalist>
+      <datalist id="mannerList">
+        <option value="Homicide"></option><option value="Suicide"></option><option value="Accident"></option>
+        <option value="Natural"></option><option value="Judicial Execution"></option><option value="Undetermined"></option>
+      </datalist>
+      <datalist id="bloodList">
+        <option value="A"></option><option value="B"></option><option value="AB"></option><option value="O"></option>
+        <option value="A+"></option><option value="A-"></option><option value="B+"></option><option value="B-"></option>
+        <option value="AB+"></option><option value="AB-"></option><option value="O+"></option><option value="O-"></option>
+      </datalist>
+      <datalist id="zoneList">
+        <option value="UTC+7"></option><option value="UTC+8"></option><option value="UTC+0"></option><option value="UTC-7"></option><option value="UTC-8"></option>
+      </datalist>
+    </form>
+  </div>
+
+  <!-- ══ SIDE PANEL ═══════════════════════════════════════════ -->
+  <aside class="af-side" id="afSide" hidden>
+    <div class="af-panel af-status">
+      <div class="af-panel-k">Local file</div>
+      <div class="af-status-file" id="sbFile">No.—/—.SAHD/—</div>
+      <div class="af-status-line" id="sbState"><span class="af-dot"></span><span>Not saved yet</span></div>
+      <div class="af-status-btns" id="sbEditBtns">
+        <button type="button" class="ml-btn ml-btn-primary ml-btn-block" id="sbSave">Save report</button>
+        <button type="button" class="ml-btn ml-btn-block" id="sbPreview">Preview document</button>
+        <div class="af-kbd">Ctrl + S also saves</div>
+      </div>
+    </div>
+
+    <div class="af-panel" id="sbSharePanel" hidden>
+      <div class="af-panel-k">Share link <span class="af-panel-note">no login needed</span></div>
+      <div class="af-link" id="sbLink">—</div>
+      <div class="af-link-btns">
+        <button type="button" class="ml-btn ml-btn-sm" id="sbCopy">&#128279; Copy</button>
+        <a class="ml-btn ml-btn-sm" id="sbOpen" target="_blank" rel="noopener">Open &#8599;</a>
+        <button type="button" class="ml-btn ml-btn-sm ml-btn-ghost" id="sbRelink" title="Make a new link — the old link stops working">New link</button>
+      </div>
+      <div class="ml-hint">The link always shows the latest saved version.</div>
+    </div>
+
+    <div class="af-panel" id="sbHistoryPanel" hidden>
+      <div class="af-panel-k">Change history</div>
+      <ol class="af-history" id="sbHistory"></ol>
+      <div class="ml-hint">Several saves by the same person within 15 minutes are grouped into one entry.</div>
+    </div>
+
+    <div class="af-panel af-danger" id="sbDangerPanel" hidden>
+      <button type="button" class="ml-btn ml-btn-danger ml-btn-block" id="sbDelete">Delete report</button>
+    </div>
+  </aside>
+</div>
+
+<!-- Preview overlay -->
+<div class="af-preview" id="afPreview" hidden>
+  <div class="af-preview-bar">
+    <b>Preview</b><span>This is how the report will look on its share link.</span>
+    <button type="button" class="ml-btn ml-btn-sm" id="afPreviewClose">Close preview</button>
+  </div>
+  <div class="af-preview-body" id="afPreviewBody"></div>
+</div>
+
+<div class="ml-foot">
+  <span>San Andreas Health Department · Medicolegal Investigation Division</span>
+  <span>NEXUS · All activity is logged</span>
+</div>
+
+<script src="/shared/scripts/portal-auth.js"></script>
+<script src="/medicolegal/shared/ml-common.js"></script>
+<script src="/medicolegal/shared/autopsy-render.js"></script>
+<script src="/medicolegal/autopsy/signature-pad.js"></script>
+<script src="/medicolegal/autopsy/autopsy-form.js"></script>
+</body>
+</html>

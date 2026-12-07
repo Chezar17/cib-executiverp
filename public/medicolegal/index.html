@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="robots" content="noindex, nofollow"/>
+<title>Medicolegal Archive — NEXUS</title>
+<link rel="icon" href="/images/sahd-logo.png" type="image/png"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Oswald:wght@500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/medicolegal/shared/medicolegal.css"/>
+<style>
+  .mh-intro { display: flex; gap: 28px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; margin: 6px 0 20px; }
+  .mh-intro h2 { margin: 0; font-family: var(--ml-serif); font-size: 20px; font-weight: 600; }
+  .mh-intro p { margin: 4px 0 0; color: var(--ml-muted); max-width: 620px; }
+  .mh-stats { display: flex; gap: 2px; }
+  .mh-stat { background: var(--ml-card); border: 1px solid var(--ml-line); padding: 10px 16px; min-width: 120px; }
+  .mh-stat:first-child { border-radius: var(--ml-radius) 0 0 var(--ml-radius); }
+  .mh-stat:last-child { border-radius: 0 var(--ml-radius) var(--ml-radius) 0; }
+  .mh-stat b { display: block; font-family: var(--ml-serif); font-size: 24px; font-weight: 600; line-height: 1.1; }
+  .mh-stat span { font-family: var(--ml-mono); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--ml-muted); }
+
+  .mh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; }
+  .mh-reg {
+    position: relative; display: flex; flex-direction: column;
+    background: var(--ml-card); border: 1px solid var(--ml-line); border-radius: 10px;
+    padding: 22px 22px 18px; text-decoration: none; color: inherit;
+    box-shadow: var(--ml-shadow); overflow: hidden;
+    transition: transform .15s, box-shadow .15s, border-color .15s;
+  }
+  /* folder tab */
+  .mh-reg::before { content: ''; position: absolute; left: 0; top: 0; right: 0; height: 4px; background: var(--ml-teal); }
+  .mh-reg::after { content: ''; position: absolute; left: 0; top: 0; width: 90px; height: 4px; background: var(--nx-gold); }
+  a.mh-reg:hover { transform: translateY(-2px); border-color: var(--ml-teal-line); box-shadow: 0 2px 4px rgba(20,35,42,.06), 0 14px 30px rgba(20,35,42,.09); }
+  .mh-reg-top { display: flex; align-items: center; gap: 12px; }
+  .mh-reg-no { font-family: var(--ml-mono); font-size: 10.5px; letter-spacing: 2px; color: var(--ml-muted); text-transform: uppercase; }
+  .mh-reg-icon { width: 44px; height: 44px; border-radius: 10px; background: var(--ml-teal-soft); border: 1px solid var(--ml-teal-line); display: flex; align-items: center; justify-content: center; flex: none; }
+  .mh-reg-icon svg { width: 24px; height: 24px; fill: none; stroke: var(--ml-teal-dark); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .mh-reg h3 { margin: 16px 0 4px; font-family: var(--ml-serif); font-size: 21px; font-weight: 600; }
+  .mh-reg-sub { font-family: var(--ml-mono); font-size: 11px; color: var(--ml-teal-dark); letter-spacing: .5px; }
+  .mh-reg p { margin: 10px 0 18px; color: var(--ml-ink-2); }
+  .mh-reg-meta { margin-top: auto; display: flex; align-items: center; gap: 10px; padding-top: 14px; border-top: 1px dashed var(--ml-line-2); font-size: 12.5px; color: var(--ml-muted); }
+  .mh-reg-meta b { color: var(--ml-ink); }
+  .mh-reg-go { margin-left: auto; font-weight: 600; color: var(--ml-teal); white-space: nowrap; }
+  .mh-reg.soon { background: transparent; box-shadow: none; border: 1.5px dashed var(--ml-line-2); color: var(--ml-faint); }
+  .mh-reg.soon::before, .mh-reg.soon::after { display: none; }
+  .mh-reg.soon .mh-reg-icon { background: transparent; border-color: var(--ml-line-2); }
+  .mh-reg.soon .mh-reg-icon svg { stroke: var(--ml-faint); }
+  .mh-reg.soon h3 { color: var(--ml-muted); }
+
+  .mh-note { margin-top: 26px; display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; background: var(--ml-card); border: 1px solid var(--ml-line); border-left: 3px solid var(--nx-gold); border-radius: var(--ml-radius); color: var(--ml-ink-2); font-size: 13px; }
+  .mh-note b { font-family: var(--ml-mono); font-size: 10.5px; letter-spacing: 1.5px; color: var(--ml-amber); text-transform: uppercase; display: block; margin-bottom: 2px; }
+</style>
+</head>
+<body>
+
+<div class="ml-nxbar">
+  <a class="ml-nxbar-brand" href="/nexus"><img src="/images/cib-logo.png" alt="" onerror="this.style.display='none'"/><b>NEXUS</b></a>
+  <span class="ml-nxbar-sep"></span>
+  <span class="ml-nxbar-area">Medicolegal Archive</span>
+  <div class="ml-nxbar-right">
+    <a class="ml-nxbar-back" href="/nexus">&lsaquo; NEXUS</a>
+    <span class="ml-nxbar-who"><b id="mlName">—</b> · <span id="mlBadge">—</span></span>
+    <span id="mlClock">—</span>
+    <button class="ml-nxbar-logout" type="button" id="mlLogout">Logout</button>
+  </div>
+</div>
+
+<div class="ml-dept">
+  <div class="ml-dept-inner">
+    <img class="ml-dept-logo" src="/images/sahd-logo.png" alt="San Andreas Health Department"/>
+    <div>
+      <div class="ml-dept-kicker">Health Department · State of San Andreas</div>
+      <h1 class="ml-dept-title">Medicolegal Archive</h1>
+      <div class="ml-dept-sub">Medicolegal Investigation Division — examination records for death investigations.</div>
+    </div>
+    <div class="ml-dept-right"><span class="ml-access-pill" data-ml-level>—</span></div>
+  </div>
+</div>
+
+<main class="ml-wrap">
+  <div class="mh-intro">
+    <div>
+      <h2>Registers</h2>
+      <p>Each register holds one kind of medicolegal record. Open a register to read, write or share its reports.</p>
+    </div>
+    <div class="mh-stats">
+      <div class="mh-stat"><b id="mhTotal">—</b><span>Reports on file</span></div>
+      <div class="mh-stat"><b id="mhMonth">—</b><span>This month</span></div>
+    </div>
+  </div>
+
+  <div class="mh-grid">
+    <a class="mh-reg" href="/medicolegal/autopsy">
+      <div class="mh-reg-top">
+        <div class="mh-reg-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/></svg>
+        </div>
+        <span class="mh-reg-no">Register 01</span>
+      </div>
+      <h3>Post-Mortem Examinations</h3>
+      <div class="mh-reg-sub">AUTOPSY REPORTS · FORM SAHD-AR</div>
+      <p>Examination of a deceased subject in a death investigation: cause, mechanism and manner of death, wound documentation, forensic opinion and the certificate of death.</p>
+      <div class="mh-reg-meta">
+        <span id="mhRegCount"><b>—</b> reports</span>
+        <span id="mhRegLast"></span>
+        <span class="mh-reg-go">Open register &rarr;</span>
+      </div>
+    </a>
+
+    <div class="mh-reg soon" aria-label="Reserved register">
+      <div class="mh-reg-top">
+        <div class="mh-reg-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 9v6M9 12h6"/></svg>
+        </div>
+        <span class="mh-reg-no">Register 02</span>
+      </div>
+      <h3>Reserved</h3>
+      <p>More medicolegal registers will appear here as the division grows.</p>
+    </div>
+  </div>
+
+  <div class="mh-note">
+    <div>
+      <b>Records notice</b>
+      Every autopsy report has its own share link that opens without logging in — share it only with people involved in the case. Every change to a report is recorded in its history.
+    </div>
+  </div>
+</main>
+
+<div class="ml-foot">
+  <span>San Andreas Health Department · Medicolegal Investigation Division</span>
+  <span>NEXUS · All activity is logged</span>
+</div>
+
+<script src="/shared/scripts/portal-auth.js"></script>
+<script src="/medicolegal/shared/ml-common.js"></script>
+<script>
+  ML.start({
+    onReady: async function () {
+      try {
+        const data = await ML.api('GET', 'list')
+        const list = data.reports || []
+        const now = new Date()
+        const month = list.filter(function (r) {
+          const d = new Date(r.created_at)
+          return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()
+        }).length
+        document.getElementById('mhTotal').textContent = list.length
+        document.getElementById('mhMonth').textContent = month
+        document.getElementById('mhRegCount').innerHTML = '<b>' + list.length + '</b> report' + (list.length === 1 ? '' : 's')
+        if (list[0]) document.getElementById('mhRegLast').textContent = '· updated ' + ML.ago(list[0].updated_at)
+      } catch (e) {
+        ML.toast(e.message, 'error')
+      }
+    },
+  })
+</script>
+</body>
+</html>

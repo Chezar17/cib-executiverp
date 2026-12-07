@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<!-- Medical documents must not show up in search engines -->
+<meta name="robots" content="noindex, nofollow, noarchive"/>
+<meta name="referrer" content="no-referrer"/>
+<title>Autopsy Report — San Andreas Health Department</title>
+<link rel="icon" href="/images/sahd-logo.png" type="image/png"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/medicolegal/shared/medicolegal.css"/>
+<link rel="stylesheet" href="/medicolegal/shared/autopsy-doc.css"/>
+<style>
+  .ap-bar {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; gap: 12px; padding: 10px 20px;
+    background: rgba(255,255,255,.92); backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--ml-line);
+  }
+  .ap-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .ap-brand img { width: 34px; height: 34px; object-fit: contain; }
+  .ap-brand b { display: block; font-size: 13px; letter-spacing: 2px; }
+  .ap-brand span { display: block; font-family: var(--ml-mono); font-size: 10.5px; color: var(--ml-muted); letter-spacing: 1px; }
+  .ap-actions { margin-left: auto; display: flex; gap: 8px; }
+  .ap-main { padding: 30px 16px 60px; }
+  .ap-msg { max-width: 520px; margin: 60px auto; text-align: center; background: #fff; padding: 36px 28px; border: 1px solid var(--ml-line); border-radius: 10px; }
+  .ap-msg img { width: 70px; opacity: .85; }
+  .ap-msg h1 { font-family: var(--ml-serif); font-size: 22px; margin: 12px 0 6px; }
+  .ap-msg p { color: var(--ml-muted); margin: 0; }
+  @media (max-width: 600px) { .ap-brand span { display: none; } .ap-btn-label { display: none; } }
+  @media print {
+    body { background: #fff; }
+    .ap-bar, .ml-toasts { display: none !important; }
+    .ap-main { padding: 0; }
+  }
+</style>
+</head>
+<body class="ml-public">
+
+<header class="ap-bar">
+  <div class="ap-brand">
+    <img src="/images/sahd-logo.png" alt=""/>
+    <div><b>HEALTH DEPARTMENT</b><span>State of San Andreas · Autopsy Report</span></div>
+  </div>
+  <div class="ap-actions">
+    <button type="button" class="ml-btn ml-btn-sm" id="apCopy">&#128279; <span class="ap-btn-label">Copy link</span></button>
+    <button type="button" class="ml-btn ml-btn-sm ml-btn-primary" id="apPrint">&#128424; <span class="ap-btn-label">Print / Save as PDF</span></button>
+  </div>
+</header>
+
+<main class="ap-main" id="apMain" aria-live="polite">
+  <div class="ml-loading"><div class="ml-spin"></div>Loading autopsy report&hellip;</div>
+</main>
+
+<script src="/medicolegal/shared/autopsy-render.js"></script>
+<script src="/medicolegal/shared/autopsy-public.js"></script>
+</body>
+</html>

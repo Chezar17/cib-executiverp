@@ -8,6 +8,7 @@
 //  GET  /api/reports?public=<code>      → COURT REPORT (no login): the report that the
 //                                          link /report?k=<code> shows. Read-only.
 //  GET  /api/reports?people=cib         → CIB detectives (Lead Investigator list)
+//  *    /api/reports?autopsy=…          → Medicolegal Archive · Autopsy Reports (api/_lib/autopsy.js)
 // ============================================================
 import { randomBytes } from 'crypto'
 import { allowMethods } from './_lib/http.js'
@@ -18,6 +19,7 @@ import { getNextCaseNumber } from './_lib/ir-case-number.js'
 import { jsonApiError } from './_lib/api-error.js'
 import { handleReportImageProxy } from './_lib/image-proxy-handler.js'
 import { handleCaseBoard } from './_lib/case-board.js'
+import { handleAutopsy, autopsiesForCase } from './_lib/autopsy.js'
 
 // ── Report v2 helpers (shared with api/reports/[id].js) ──────
 export const SUSPECT_STATUSES = ['NOT_IDENTIFIED', 'GOVT_EMPLOYEE', 'NON_GOVT']
@@ -88,10 +90,13 @@ async function handlePublicReport(req, res) {
   const bad = subs.find((x) => x.error)
   if (bad) return jsonApiError(res, 500, 'Could not load this report', { supabase: bad.error, context: 'reports public sub' })
   const [debrief, suspects, victims, witnesses, evidences] = subs.map((x) => (x.data || []).map((r) => strip(r, PRIVATE_SUB)))
+  // Autopsy reports (Medicolegal Archive) linked to this case — their own share links
+  const autopsies = await autopsiesForCase(supabase, report.id)
   return res.status(200).json({
     report: {
       ...strip(report, PRIVATE_MAIN),
       debrief_entries: debrief, suspects, victims, witnesses, evidences,
+      autopsies: autopsies.map((a) => ({ file_number: a.file_number, patient_name: a.patient_name, victim: a.linked_victim, link: '/autopsy/' + a.public_key })),
     },
   })
 }
@@ -116,6 +121,8 @@ export default async function handler(req, res) {
   try {
     // Detective Case Board (kanban) shares this function — see api/_lib/case-board.js
     if (req.query?.board) return handleCaseBoard(req, res)
+    // Medicolegal Archive · Autopsy Reports — see api/_lib/autopsy.js
+    if (req.query?.autopsy != null) return handleAutopsy(req, res)
     // Court report link — the only part of this API that needs no login
     if (req.query?.public != null) return handlePublicReport(req, res)
 

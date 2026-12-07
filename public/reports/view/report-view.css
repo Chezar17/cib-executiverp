@@ -174,6 +174,8 @@ body { background: var(--desk); color: var(--ink); font-family: var(--serif); fo
 .rv-photo:hover .rv-zoom-hint { opacity: 1; background: var(--navy); }
 .rv-badge { display: inline-block; font-family: var(--mono); font-size: 9.5px; letter-spacing: 1px; padding: 1px 6px; border: 1px solid var(--gold); color: #6b5413; background: var(--gold-soft); margin-left: 6px; vertical-align: middle; }
 .rv-quote { border-left: 3px solid var(--gold); background: #fbf9f2; padding: 10px 14px; margin: 2px 0 0; font-style: italic; white-space: pre-wrap; overflow-wrap: break-word; }
+.rv-autopsy { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.rv-link.rv-autopsy-link { display: inline-block; font-family: 'Roboto Mono', monospace; font-size: 11px; letter-spacing: .5px; padding: 6px 10px; border: 1px solid rgba(15,118,110,.35); background: rgba(15,118,110,.06); color: #0F766E; text-decoration: none; align-self: flex-start; }
 .rv-link { color: var(--navy-2); text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 2px; overflow-wrap: anywhere; }
 .rv-written { margin-top: 8px; font-size: 12px; color: var(--muted); font-style: italic; }
 @media (max-width: 560px) {

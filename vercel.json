@@ -36,6 +36,10 @@
     { "src": "/portal/users",            "dest": "/public/usermgmt/users.html"  },
     { "src": "/portal",                  "dest": "/public/nexus.html"           },
     { "src": "/report/([A-Fa-f0-9]+)/?", "dest": "/public/report.html" },
+    { "src": "/medicolegal/autopsy/form/?", "dest": "/public/medicolegal/autopsy/autopsy-form.html" },
+    { "src": "/medicolegal/autopsy/?",      "dest": "/public/medicolegal/autopsy/autopsy.html" },
+    { "src": "/medicolegal/?",              "dest": "/public/medicolegal/index.html" },
+    { "src": "/autopsy/([A-Fa-f0-9]+)/?",   "dest": "/public/autopsy.html" },
 
     { "src": "/(.*)", "dest": "/public/$1" }
   ],
@@ -48,6 +52,13 @@
         { "key": "X-Content-Type-Options", "value": "nosniff"                     },
         { "key": "Referrer-Policy",        "value": "strict-origin-when-cross-origin" },
         { "key": "X-XSS-Protection",       "value": "1; mode=block"               }
+      ]
+    },
+    {
+      "source": "/autopsy/(.*)",
+      "headers": [
+        { "key": "X-Robots-Tag",  "value": "noindex, nofollow" },
+        { "key": "Cache-Control", "value": "no-store" }
       ]
     },
     {

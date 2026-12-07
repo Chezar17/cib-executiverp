@@ -57,6 +57,7 @@ export async function getSessionFromToken(token) {
     name: user?.name || null,
     classification: user?.classification || null,
     cib: user?.CIB === true,
+    mi: user?.is_mi === true,
     isGiu: user?.is_giu === true,
     superAdmin: user?.super_admin === true,
     access: accessFor(user || {}, rules),

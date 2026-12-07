@@ -20,7 +20,7 @@ import crypto from 'crypto'
 import { ALL_CLASSIFICATIONS } from './config.js'
 import { touchSession } from './session.js'
 import {
-  SECTIONS, GROUPS, CLASSIFICATIONS, CLASS_LABELS, LEVEL_NAMES,
+  SECTIONS, GROUPS, SIDES, SIDE_LABELS, CLASSIFICATIONS, CLASS_LABELS, LEVEL_NAMES,
   defaultRules, sanitizeRules, loadRules, saveRules, resetRules, clearRulesCache,
 } from './access.js'
 
@@ -29,7 +29,7 @@ const ACTIVITY_PAGE = 50
 
 /** Columns the page is allowed to see. The password column is never sent out. */
 const PUBLIC_COLS =
-  'id, badge, name, rank, division, classification, must_change_password, is_giu, callsign, has_onboarded, CIB, super_admin, is_active, created_at'
+  'id, badge, name, rank, division, classification, must_change_password, is_giu, callsign, has_onboarded, CIB, is_mi, super_admin, is_active, created_at'
 
 /** Fields a super admin may change on an existing user. Badge is locked on purpose. */
 const EDITABLE = {
@@ -42,10 +42,11 @@ const EDITABLE = {
   callsign:             { type: 'text', max: 40 },
   has_onboarded:        { type: 'bool' },
   CIB:                  { type: 'bool' },
+  is_mi:                { type: 'bool' },
 }
 
 /** A change to any of these logs the user out, so the new access applies right away. */
-const ACCESS_FIELDS = ['classification', 'is_giu', 'must_change_password']
+const ACCESS_FIELDS = ['classification', 'is_giu', 'is_mi', 'must_change_password']
 
 const BADGE_RE = /^[a-z0-9._@+-]{3,100}$/
 
@@ -200,6 +201,7 @@ async function createUser(supabase, actor, body, res) {
     callsign:             isGiu ? cleanValue('Callsign', EDITABLE.callsign, body.callsign) : null,
     has_onboarded:        false,   // always: new user sees the welcome tour
     CIB:                  cleanValue('CIB', EDITABLE.CIB, body.CIB),
+    is_mi:                cleanValue('MI', EDITABLE.is_mi, body.is_mi === true),
     super_admin:          false,
     is_active:            true,
   }
@@ -304,7 +306,7 @@ async function setActive(supabase, actor, body, res) {
   return res.status(200).json({ user: data })
 }
 
-// ── ACCESS CONTROL (rules per section × classification × CIB) ──
+// ── ACCESS CONTROL (rules per section × classification × CIB / MI / Non-CIB) ──
 function diffRules(before, after) {
   const changes = []
   for (const sec of SECTIONS) {
@@ -320,7 +322,7 @@ async function getRules(supabase, res) {
   clearRulesCache()
   const { rules, meta } = await loadRules(supabase, { withMeta: true })
   return res.status(200).json({
-    sections: SECTIONS, groups: GROUPS, classifications: CLASSIFICATIONS,
+    sections: SECTIONS, groups: GROUPS, sides: SIDES, sideLabels: SIDE_LABELS, classifications: CLASSIFICATIONS,
     classLabels: CLASS_LABELS, levels: LEVEL_NAMES,
     rules, defaults: defaultRules(), meta,
   })

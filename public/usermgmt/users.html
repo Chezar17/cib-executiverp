@@ -70,6 +70,7 @@
   <div class="um-stats">
     <div class="um-stat"><span class="um-stat-label">Total Accounts</span><span class="um-stat-num" id="statTotal">—</span></div>
     <div class="um-stat"><span class="um-stat-label">CIB Detectives</span><span class="um-stat-num" id="statCib">—</span></div>
+    <div class="um-stat stat-mi"><span class="um-stat-label">Medicolegal (MI)</span><span class="um-stat-num" id="statMi">—</span></div>
     <div class="um-stat"><span class="um-stat-label">Non-CIB</span><span class="um-stat-num" id="statNonCib">—</span></div>
     <div class="um-stat stat-red"><span class="um-stat-label">Deactivated</span><span class="um-stat-num" id="statInactive">—</span></div>
   </div>
@@ -100,6 +101,7 @@
             <th data-sort="classification" class="sortable">Classification</th>
             <th>GIU</th>
             <th>CIB</th>
+            <th>MI</th>
             <th>Onboarded</th>
             <th>Must Change PW</th>
             <th data-sort="status" class="sortable">Status</th>
@@ -140,6 +142,7 @@
     <div class="ac-fixed">
       <div class="ac-fixed-title">🔒 Fixed rules (cannot be changed here)</div>
       <ul>
+        <li><b>CIB / MI / Non-CIB</b> — a user marked CIB uses the CIB columns, a user marked MI (Medicolegal Investigation) uses the MI columns, and a user who is neither uses Non-CIB. Someone who is <b>both CIB and MI</b> gets the higher of the two levels.</li>
         <li><b>User Management</b> — super admins only.</li>
         <li><b>GIU Weekly Report</b> — only users tagged as GIU.</li>
         <li><b>Set total budget</b> — Top Secret only (and needs Budget Ledger access).</li>
@@ -232,6 +235,11 @@
         </div>
 
         <div class="um-form-group">
+          <span class="um-form-label">MI Member <span class="um-mi-tag">Medicolegal</span></span>
+          <div class="um-yesno" data-field="is_mi"></div>
+        </div>
+
+        <div class="um-form-group">
           <span class="um-form-label">GIU Member</span>
           <div class="um-yesno" data-field="is_giu"></div>
         </div>
@@ -252,7 +260,7 @@
         </div>
 
         <div class="um-form-group full um-form-note" id="fAccessNote" hidden>
-          Changing classification, GIU or "must change password" logs this user out so the new access applies right away.
+          Changing classification, MI, GIU or "must change password" logs this user out so the new access applies right away.
         </div>
 
       </div>

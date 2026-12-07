@@ -7,7 +7,11 @@
 //  or broken, the DEFAULT rules below are used — they are exactly the
 //  rules the portal had before, so nobody gets locked out.
 //
-//  Groups:  5 classifications × CIB / Non-CIB = 10 groups
+//  Groups:  5 classifications × CIB / MI / Non-CIB = 15 groups
+//    CIB     → users with CIB = yes
+//    MI      → users with MI (Medicolegal Investigation) = yes
+//    Non-CIB → users who are neither CIB nor MI
+//    Someone who is both CIB and MI gets the HIGHER level of the two.
 //  Levels:  0 No access · 1 View · 2 Contribute · 3 Manage
 //    View        → can open and read
 //    Contribute  → can also add, and edit / delete their OWN items
@@ -50,12 +54,18 @@ export const SECTIONS = [
     contribute: 'Write reports; edit / delete reports they wrote', manage: 'Edit / delete any report' },
   { key: 'caseboard',     label: 'Case Board',             kind: 'data',
     contribute: 'Create cases, move / update any case, comment; delete cases they created. (Patrol members are further limited to Patrol cases — see Case Board rules.)', manage: 'Delete any case' },
+  { key: 'autopsy',       label: 'Medicolegal · Autopsy Reports', kind: 'data',
+    contribute: 'Write autopsy reports; edit / delete reports they wrote', manage: 'Edit / delete any autopsy report' },
 ]
 const SECTION_KEYS = SECTIONS.map((s) => s.key)
 
-/** "top_secret.cib", "confidential.noncib", … */
+/** The three sides of the Access Control table, in display order. */
+export const SIDES = ['cib', 'mi', 'noncib']
+export const SIDE_LABELS = { cib: 'CIB', mi: 'MI (Medicolegal)', noncib: 'Non-CIB' }
+
+/** "top_secret.cib", "top_secret.mi", "confidential.noncib", … */
 export const GROUPS = []
-for (const c of CLASSIFICATIONS) for (const cib of [true, false]) GROUPS.push(c + (cib ? '.cib' : '.noncib'))
+for (const c of CLASSIFICATIONS) for (const side of SIDES) GROUPS.push(c + '.' + side)
 
 /** top_secret, "TOP SECRET", "Top-Secret", "ts" → top_secret */
 export function normalizeClassification(raw) {
@@ -74,10 +84,20 @@ export function isTopSecret(raw) {
   return normalizeClassification(raw) === 'top_secret'
 }
 
-export function groupOf(user) {
+/** Every group a user belongs to (CIB and/or MI; Non-CIB only when neither). */
+export function groupsOf(user) {
   const c = normalizeClassification(user?.classification)
-  if (!CLASSIFICATIONS.includes(c)) return null
-  return c + (user?.CIB === true ? '.cib' : '.noncib')
+  if (!CLASSIFICATIONS.includes(c)) return []
+  const out = []
+  if (user?.CIB === true) out.push(c + '.cib')
+  if (user?.is_mi === true) out.push(c + '.mi')
+  if (!out.length) out.push(c + '.noncib')
+  return out
+}
+
+/** First group (kept for older code). */
+export function groupOf(user) {
+  return groupsOf(user)[0] || null
 }
 
 // ── Default rules (= how the portal worked before this page existed) ──
@@ -86,10 +106,18 @@ export function defaultRules() {
   for (const s of SECTION_KEYS) r[s] = {}
   for (const g of GROUPS) {
     const [cls, side] = g.split('.')
+    const set = (sec, lvl) => { r[sec][g] = lvl }
+    // MI (Medicolegal) members: only the Medicolegal Archive by default
+    if (side === 'mi') {
+      for (const s of SECTION_KEYS) set(s, 0)
+      set('autopsy', 3)
+      continue
+    }
     const cib = side === 'cib'
     const high = cls === 'top_secret' || cls === 'secret'
     const portal = cib || high
-    const set = (sec, lvl) => { r[sec][g] = lvl }
+    // Autopsy reports: CIB may read them, Non-CIB cannot see them
+    set('autopsy', cib ? 1 : 0)
     set('directory',  portal ? 1 : 0)
     set('weekly_cib', portal ? 1 : 0)
     set('weapons',    portal ? 1 : 0)
@@ -171,12 +199,15 @@ export async function resetRules(supabase) {
   return defaultRules()
 }
 
-/** Level (0–3) for one user in one section. */
+/** Level (0–3) for one user in one section — the highest of all their groups. */
 export function levelFor(user, section, rules) {
-  const g = groupOf(user)
-  if (!g) return 0
   const r = rules || defaultRules()
-  return (r[section] && Number.isInteger(r[section][g])) ? r[section][g] : 0
+  let best = 0
+  for (const g of groupsOf(user)) {
+    const v = r[section] && Number.isInteger(r[section][g]) ? r[section][g] : 0
+    if (v > best) best = v
+  }
+  return best
 }
 
 /** Everything a user may open, worked out from their users-table row + rules. */
@@ -191,6 +222,7 @@ export function accessFor(user, rules) {
     superAdmin: user?.super_admin === true,
     // Fixed: CIB Guidebook is only for CIB members
     cib:        user?.CIB === true,
+    mi:         user?.is_mi === true,
     budgetTotal: isTopSecret(user?.classification) && sections.budget >= 1,
     // Kept for older pages: true if the user can open at least one portal section
     portal:     Object.values(sections).some((v) => v >= 1),
