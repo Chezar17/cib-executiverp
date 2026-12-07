@@ -30,8 +30,13 @@
     { group: 'Opinion & debrief', key: 'officer', kind: 'text', title: 'Officer Debrief' },
     { group: 'Opinion & debrief', key: 'doctor', kind: 'text', title: 'Doctor Debrief' },
     { group: 'Opinion & debrief', key: 'text', kind: 'text', title: '', label: 'Custom text' },
+    { group: 'Photos', key: 'photos', kind: 'photos', title: 'Photographs' },
+    { group: 'Photos', key: 'imaging', kind: 'photos', title: 'Imaging (MRI / X-ray / CT)' },
+    { group: 'Photos', key: 'scene', kind: 'photos', title: 'Crime Scene Photographs' },
+    { group: 'Photos', key: 'body', kind: 'photos', title: 'Body Photographs' },
   ]
-  const KIND_LABEL = { wounds: 'Wound table', items: 'List', text: 'Text' }
+  const KIND_LABEL = { wounds: 'Wound table', items: 'List', text: 'Text', photos: 'Photos' }
+  const openPhotoRows = new Set()   // wound rows whose photo box is open ("block:row")
   const ITEM_HINT = {
     summary: ['', 'e.g. Seven gunshot entry wounds (G1–G7).'],
     external: ['e.g. Posterior thorax', 'e.g. Contusion inferior to the shoulder region.'],
@@ -162,43 +167,89 @@
     }).join('')
   }
 
+  function rtHost (path, placeholder, label, small) {
+    return '<div class="rt-host' + (small ? ' rt-host-small' : '') + '" data-rt="' + path + '" data-ph="' + esc(placeholder || '') + '" data-label="' + esc(label || '') + '"></div>'
+  }
+  function thumb (url) {
+    return isUrl(url)
+      ? '<img src="' + esc(url) + '" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.parentNode.classList.add(\'bad\')"/><span class="af-ph-bad">Can’t load this picture</span>'
+      : '<span class="af-ph-empty">No picture yet</span>'
+  }
+  function isUrl (u) { return /^https:\/\/[^\s"'<>\\]+$/i.test(String(u || '')) }
+
   function blockHtml (b, i, n) {
     const p = 'blocks.' + i
-    const preset = PRESETS.find((x) => x.key === b.preset) || {}
     let body = ''
     if (b.kind === 'wounds') {
       const exit = b.variant === 'exit'
-      body = '<div class="af-wt-wrap"><table class="af-wt"><thead><tr><th>Wound</th>' + (exit ? '' : '<th>Location</th>') + '<th>Size</th><th>Notes <small>optional</small></th><th></th></tr></thead><tbody>' +
+      const cols = exit ? 5 : 6
+      body = '<div class="af-wt-wrap"><table class="af-wt"><thead><tr><th>Wound</th>' + (exit ? '' : '<th>Location</th>') + '<th>Size</th><th>Notes <small>optional</small></th><th>Photo</th><th></th></tr></thead><tbody>' +
         b.rows.map(function (r, j) {
-          return '<tr>' +
+          const key = i + ':' + j
+          const open = openPhotoRows.has(key)
+          const phBtn = isUrl(r.photo)
+            ? '<button type="button" class="af-ph-mini" data-photorow="' + key + '" title="Change photo" aria-label="Photo for ' + esc(r.code || 'wound') + '"><img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer"/></button>'
+            : '<button type="button" class="ml-btn ml-btn-sm af-ph-add" data-photorow="' + key + '" aria-expanded="' + open + '">+ Photo</button>'
+          let row = '<tr>' +
             '<td><input class="ml-input mono af-code" data-k="' + p + '.rows.' + j + '.code" maxlength="20" value="' + esc(r.code) + '" aria-label="Wound code"/></td>' +
             (exit ? '' : '<td><input class="ml-input" data-k="' + p + '.rows.' + j + '.location" maxlength="200" placeholder="e.g. Thoracic region" value="' + esc(r.location) + '" aria-label="Location"/></td>') +
             '<td><input class="ml-input af-size" data-k="' + p + '.rows.' + j + '.size" maxlength="60" placeholder="1 × 0.8 cm" value="' + esc(r.size) + '" aria-label="Size"/></td>' +
             '<td><input class="ml-input" data-k="' + p + '.rows.' + j + '.notes" maxlength="600" placeholder="' + (exit ? 'e.g. Irregular margins' : 'e.g. Intermediate range, abrasion collar') + '" value="' + esc(r.notes) + '" aria-label="Notes"/></td>' +
+            '<td class="af-ph-cell">' + phBtn + '</td>' +
             '<td><button type="button" class="af-x" data-del="' + p + '.rows.' + j + '" title="Remove row" aria-label="Remove wound ' + esc(r.code || j + 1) + '">&times;</button></td></tr>'
+          if (open) {
+            row += '<tr class="af-ph-row"><td colspan="' + cols + '"><div class="af-ph-line">' +
+              '<div class="af-ph-img sm">' + thumb(r.photo) + '</div>' +
+              '<div class="af-ph-fields"><label class="ml-label">Photo of wound ' + esc(r.code || '') + '</label>' +
+              '<input class="ml-input af-ph-url" data-k="' + p + '.rows.' + j + '.photo" maxlength="1500" placeholder="Paste the picture link (https://…)" value="' + esc(r.photo) + '"/>' +
+              '<div class="af-ph-warn" hidden></div>' +
+              '<div class="af-ph-acts"><label class="ml-btn ml-btn-sm af-up">Upload from computer<input type="file" accept="image/*" data-upload-row="' + key + '" hidden/></label>' +
+              (r.photo ? '<button type="button" class="ml-btn ml-btn-sm ml-btn-ghost" data-photo-clear="' + key + '">Remove photo</button>' : '') +
+              '<button type="button" class="ml-btn ml-btn-sm ml-btn-ghost" data-photorow="' + key + '">Close</button></div>' +
+              '</div></div></td></tr>'
+          }
+          return row
         }).join('') + '</tbody></table></div>' +
         '<button type="button" class="ml-btn ml-btn-sm af-add" data-addrow="' + i + '">+ Add wound</button>' +
         '<label class="ml-label af-mt">Note under the table <small>optional</small></label>' +
-        '<textarea class="ml-textarea af-short" data-k="' + p + '.intro" placeholder="e.g. The exit wounds are larger and irregular compared with the entry wounds…">' + esc(b.intro) + '</textarea>'
+        rtHost(p + '.intro', 'e.g. The exit wounds are larger and irregular compared with the entry wounds…', 'Note under the table')
     } else if (b.kind === 'items') {
       const h = ITEM_HINT[b.preset] || ['Label (optional)', 'Finding']
       body = '<label class="ml-label">Opening sentence <small>optional</small></label>' +
-        '<textarea class="ml-textarea af-short" data-k="' + p + '.intro">' + esc(b.intro) + '</textarea>' +
+        rtHost(p + '.intro', '', 'Opening sentence', true) +
         '<div class="af-items">' + b.items.map(function (it, j) {
           return '<div class="af-item"><span class="af-item-n">' + (b.numbered ? (j + 1) + '.' : '•') + '</span>' +
             '<div class="af-item-f"><input class="ml-input af-item-label" data-k="' + p + '.items.' + j + '.label" maxlength="200" placeholder="' + esc(h[0] || 'Label (optional)') + '" value="' + esc(it.label) + '" aria-label="Item label"/>' +
-            '<textarea class="ml-textarea af-item-text" data-k="' + p + '.items.' + j + '.text" placeholder="' + esc(h[1] || 'Finding') + '" aria-label="Item text">' + esc(it.text) + '</textarea></div>' +
+            rtHost(p + '.items.' + j + '.text', h[1] || 'Finding', 'Item text', true) + '</div>' +
             '<button type="button" class="af-x" data-del="' + p + '.items.' + j + '" title="Remove" aria-label="Remove item ' + (j + 1) + '">&times;</button></div>'
         }).join('') + '</div>' +
         '<div class="af-item-tools"><button type="button" class="ml-btn ml-btn-sm af-add" data-additem="' + i + '">+ Add item</button>' +
         '<label class="af-check"><input type="checkbox" data-numbered="' + i + '"' + (b.numbered ? ' checked' : '') + '/> Numbered list</label></div>'
+    } else if (b.kind === 'photos') {
+      body = '<label class="ml-label">Note above the photos <small>optional</small></label>' +
+        rtHost(p + '.intro', '', 'Note above the photos', true) +
+        '<div class="af-photos">' + (b.photos || []).map(function (ph, j) {
+          return '<div class="af-ph" data-ph="' + i + ':' + j + '">' +
+            '<div class="af-ph-img">' + thumb(ph.url) + '</div>' +
+            '<input class="ml-input af-ph-url" data-k="' + p + '.photos.' + j + '.url" maxlength="1500" placeholder="Paste the picture link (https://…)" value="' + esc(ph.url) + '" aria-label="Picture link ' + (j + 1) + '"/>' +
+            '<div class="af-ph-warn" hidden></div>' +
+            '<input class="ml-input" data-k="' + p + '.photos.' + j + '.caption" maxlength="300" placeholder="Caption, e.g. MRI – thorax" value="' + esc(ph.caption) + '" aria-label="Caption ' + (j + 1) + '"/>' +
+            '<div class="af-ph-tools">' +
+              '<button type="button" class="af-ic" data-phmove="' + i + ':' + j + ':-1"' + (j === 0 ? ' disabled' : '') + ' title="Move left" aria-label="Move photo earlier">&larr;</button>' +
+              '<button type="button" class="af-ic" data-phmove="' + i + ':' + j + ':1"' + (j === b.photos.length - 1 ? ' disabled' : '') + ' title="Move right" aria-label="Move photo later">&rarr;</button>' +
+              '<button type="button" class="af-ic af-ic-del" data-del="' + p + '.photos.' + j + '" title="Remove photo" aria-label="Remove photo ' + (j + 1) + '">&times;</button>' +
+            '</div></div>'
+        }).join('') + '</div>' +
+        '<div class="af-ph-btns"><button type="button" class="ml-btn ml-btn-sm" data-addphoto="' + i + '">+ Add photo by link</button>' +
+        '<label class="ml-btn ml-btn-sm af-up">Upload from computer<input type="file" accept="image/*" multiple data-upload-block="' + i + '" hidden/></label></div>' +
+        '<div class="ml-hint">Tip: right-click a picture on the web → <b>Copy image address</b>, then paste it here. Discord picture links stop working after about a day — use Imgur, or upload.</div>'
     } else {
-      body = '<textarea class="ml-textarea af-tall" data-k="' + p + '.text" placeholder="Write here…">' + esc(b.text) + '</textarea>'
+      body = rtHost(p + '.text', 'Write here…', b.title || 'Text')
     }
     return '<div class="af-block k-' + b.kind + '" data-i="' + i + '">' +
       '<div class="af-block-h">' +
         '<span class="af-kind">' + esc(KIND_LABEL[b.kind]) + (b.kind === 'wounds' ? ' · ' + (b.variant === 'exit' ? 'exit' : 'entry') : '') + '</span>' +
-        '<input class="af-block-title" data-k="' + p + '.title" maxlength="160" value="' + esc(b.title) + '" placeholder="' + esc(preset.label ? 'Section title' : 'Section title') + '" aria-label="Section title"/>' +
+        '<input class="af-block-title" data-k="' + p + '.title" maxlength="160" value="' + esc(b.title) + '" placeholder="Section title — leave empty to continue the section above" aria-label="Section title"/>' +
         '<div class="af-block-tools">' +
           '<button type="button" class="af-ic" data-move="' + i + ':-1"' + (i === 0 ? ' disabled' : '') + ' title="Move up" aria-label="Move section up">&uarr;</button>' +
           '<button type="button" class="af-ic" data-move="' + i + ':1"' + (i === n - 1 ? ' disabled' : '') + ' title="Move down" aria-label="Move section down">&darr;</button>' +
@@ -207,11 +258,94 @@
       '<div class="af-block-b">' + body + '</div></div>'
   }
 
+  /** Turn every empty formatted-text placeholder inside `root` into a text box */
+  function mountRT (root) {
+    root.querySelectorAll('[data-rt]').forEach(function (el) {
+      if (el.__rt) return
+      const path = el.dataset.rt
+      el.__rt = RT.mount(el, {
+        value: getPath(state.content, path),
+        placeholder: el.dataset.ph,
+        label: el.dataset.label,
+        small: el.classList.contains('rt-host-small'),
+        onChange: function (v) { setPath(state.content, path, v); renderStatus() },
+      })
+    })
+  }
+
   function renderBlocks () {
     const bl = state.content.blocks
     $('blocksHost').innerHTML = bl.length
       ? bl.map((b, i) => blockHtml(b, i, bl.length)).join('')
-      : '<div class="af-none af-none-big">No findings sections yet. Pick one below — for example <b>Gunshot Entry Wounds</b> or <b>Final Forensic Opinion</b>.</div>'
+      : '<div class="af-none af-none-big">No findings sections yet. Pick one below — for example <b>Gunshot Entry Wounds</b>, <b>Photographs</b> or <b>Final Forensic Opinion</b>.</div>'
+    mountRT($('blocksHost'))
+    checkPhotoWarnings($('blocksHost'))
+  }
+
+  // ── Photos ──────────────────────────────────────────────────
+  function photoWarning (url) {
+    if (!url) return ''
+    if (!isUrl(url)) return 'The link must start with https://'
+    if (/(cdn\.discordapp\.com|media\.discordapp\.net)/i.test(url)) return 'Discord picture links stop working after about a day. Use Imgur, or upload the picture instead.'
+    if (/drive\.google\.com|photos\.app\.goo\.gl|photos\.google\.com/i.test(url)) return 'Google Drive / Photos links usually do not show as pictures. Upload the picture instead.'
+    return ''
+  }
+  function checkPhotoWarnings (root) {
+    root.querySelectorAll('.af-ph-url').forEach(function (inp) {
+      const w = inp.parentNode.querySelector('.af-ph-warn')
+      if (!w) return
+      const msg = photoWarning(inp.value.trim())
+      w.textContent = msg; w.hidden = !msg
+    })
+  }
+  let thumbTimer = null
+  function onPhotoUrlInput (inp) {
+    checkPhotoWarnings(inp.parentNode)
+    clearTimeout(thumbTimer)
+    thumbTimer = setTimeout(function () {
+      const box = inp.closest('.af-ph, .af-ph-line')
+      const img = box && box.querySelector('.af-ph-img')
+      if (img) { img.classList.remove('bad'); img.innerHTML = thumb(inp.value.trim()) }
+    }, 400)
+  }
+
+  /** Shrink a picture in the browser (max 1600 px) so uploads stay small */
+  function shrink (file) {
+    return new Promise(function (resolve, reject) {
+      if (!/^image\//.test(file.type)) return reject(new Error(file.name + ' is not a picture.'))
+      const url = URL.createObjectURL(file)
+      const img = new Image()
+      img.onload = function () {
+        const max = 1600
+        const scale = Math.min(1, max / Math.max(img.width, img.height))
+        const c = document.createElement('canvas')
+        c.width = Math.max(1, Math.round(img.width * scale)); c.height = Math.max(1, Math.round(img.height * scale))
+        const ctx = c.getContext('2d')
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height)
+        ctx.drawImage(img, 0, 0, c.width, c.height)
+        URL.revokeObjectURL(url)
+        let q = 0.82, out = c.toDataURL('image/jpeg', q)
+        while (out.length > 2400000 && q > 0.45) { q -= 0.12; out = c.toDataURL('image/jpeg', q) }
+        resolve(out)
+      }
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('Could not read ' + file.name + '.')) }
+      img.src = url
+    })
+  }
+  async function uploadOne (fileOrDataUrl) {
+    const data = typeof fileOrDataUrl === 'string' ? fileOrDataUrl : await shrink(fileOrDataUrl)
+    const r = await ML.api('POST', 'upload', { data: data })
+    return r.url
+  }
+  async function uploadFiles (files, onEach) {
+    const list = Array.prototype.slice.call(files || [])
+    if (!list.length) return
+    ML.toast('Uploading ' + list.length + ' picture' + (list.length > 1 ? 's' : '') + '…')
+    let ok = 0
+    for (const f of list) {
+      try { onEach(await uploadOne(f)); ok++ } catch (e) { ML.toast(e.message, 'error'); if (e.status === 503) break }
+    }
+    if (ok) ML.toast(ok + ' picture' + (ok > 1 ? 's' : '') + ' uploaded')
   }
 
   function nextCode (rows, fallback) {
@@ -327,6 +461,7 @@
     renderPeople()
     renderBlocks()
     fillStatic()
+    mountRT($('afForm'))
     renderCases()
     ;['forensic', 'director'].forEach(function (k) {
       state.pads[k] = SigPad.mount(document.querySelector('[data-pad="' + k + '"]'), {
@@ -342,6 +477,7 @@
     $('afReadOnly').innerHTML =
       '<div class="af-ro-note">You can read this report. Only Medicolegal staff with edit access can change it.</div>' +
       AutopsyDoc.render(state.report)
+    AutopsyDoc.lightbox($('afReadOnly'))
     $('sbEditBtns').hidden = true
   }
 
@@ -363,6 +499,7 @@
     const k = el.dataset.k
     if (!k) return
     setPath(state.content, k, el.value)
+    if (el.classList.contains('af-ph-url')) onPhotoUrlInput(el)
     if (k === 'patient.dob' || k === 'patient.age' || k === 'exam_date' || k === 'detail.death_date') updateAgeHint()
     if ((k === 'exam_date' || k === 'report_date') && state.autoSeq && !state.id) fetchNextSeq()
     if (k === 'patient.name') setHeaderLive()
@@ -384,17 +521,18 @@
       const parts = t.dataset.del.split('.')
       const idx = +parts.pop()
       getPath(c, parts.join('.')).splice(idx, 1)
-      if (parts[0] === 'blocks') renderBlocks(); else renderPeople()
+      if (parts[0] === 'blocks') { openPhotoRows.clear(); renderBlocks() } else renderPeople()
     } else if (t.dataset.preset) {
       const p = PRESETS.find((x) => x.key === t.dataset.preset)
       const b = { id: uid(), kind: p.kind, preset: p.key, title: p.title, intro: '' }
       if (p.kind === 'wounds') { b.variant = p.variant; b.rows = JSON.parse(JSON.stringify(p.rows)) }
       if (p.kind === 'items') { b.numbered = !!p.numbered; b.items = p.items ? JSON.parse(JSON.stringify(p.items)) : [{ label: '', text: '' }] }
       if (p.kind === 'text') b.text = ''
+      if (p.kind === 'photos') b.photos = [{ url: '', caption: '' }]
       c.blocks.push(b)
       renderBlocks()
       const el = document.querySelector('.af-block[data-i="' + (c.blocks.length - 1) + '"]')
-      if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('af-flash'); const f = el.querySelector('.af-block-b input, .af-block-b textarea'); if (f) setTimeout(() => f.focus({ preventScroll: true }), 350) }
+      if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('af-flash'); const f = el.querySelector('.af-block-b .af-ph-url, .af-block-b input:not([type=file]), .af-block-b .rt-area'); if (f) setTimeout(() => f.focus({ preventScroll: true }), 350) }
     } else if (t.dataset.addrow != null) {
       const b = c.blocks[+t.dataset.addrow]
       b.rows.push({ code: nextCode(b.rows, b.variant === 'exit' ? 'P' : 'G'), location: '', size: '', notes: '' })
@@ -411,15 +549,39 @@
       const j = i + d
       if (j < 0 || j >= c.blocks.length) return
       const tmp = c.blocks[i]; c.blocks[i] = c.blocks[j]; c.blocks[j] = tmp
+      openPhotoRows.clear()
       renderBlocks()
       const moved = document.querySelector('.af-block[data-i="' + j + '"]')
       if (moved) { moved.classList.add('af-flash'); const btn = moved.querySelector('[data-move="' + j + ':' + d + '"]') || moved.querySelector('.af-block-title'); if (btn && !btn.disabled) btn.focus() }
+    } else if (t.dataset.addphoto != null) {
+      const b = c.blocks[+t.dataset.addphoto]
+      b.photos.push({ url: '', caption: '' })
+      renderBlocks()
+      const cards = document.querySelectorAll('.af-block[data-i="' + t.dataset.addphoto + '"] .af-ph')
+      const last = cards[cards.length - 1]; if (last) last.querySelector('.af-ph-url').focus()
+    } else if (t.dataset.phmove) {
+      const [bi, j, d] = t.dataset.phmove.split(':').map(Number)
+      const arr = c.blocks[bi].photos, k = j + d
+      if (k < 0 || k >= arr.length) return
+      const tmp = arr[j]; arr[j] = arr[k]; arr[k] = tmp
+      renderBlocks()
+    } else if (t.dataset.photorow) {
+      const key = t.dataset.photorow
+      if (openPhotoRows.has(key)) openPhotoRows.delete(key); else openPhotoRows.add(key)
+      renderBlocks()
+      const inp = document.querySelector('.af-block[data-i="' + key.split(':')[0] + '"] .af-ph-row .af-ph-url')
+      if (inp && openPhotoRows.has(key)) inp.focus()
+      return
+    } else if (t.dataset.photoClear) {
+      const [bi, j] = t.dataset.photoClear.split(':').map(Number)
+      c.blocks[bi].rows[j].photo = ''
+      renderBlocks()
     } else if (t.dataset.delblock != null) {
       const i = +t.dataset.delblock
       const b = c.blocks[i]
       const empty = isBlockEmpty(b)
       const go = empty ? Promise.resolve(true) : ML.confirmBox({ title: 'Remove this section?', text: '“' + (b.title || KIND_LABEL[b.kind]) + '” and everything typed in it will be removed when you save.', ok: 'Remove section', danger: true })
-      go.then(function (ok) { if (!ok) return; c.blocks.splice(i, 1); renderBlocks(); renderStatus() })
+      go.then(function (ok) { if (!ok) return; c.blocks.splice(i, 1); openPhotoRows.clear(); renderBlocks(); renderStatus() })
       return
     } else return
     renderStatus()
@@ -429,11 +591,98 @@
     if (t(b.intro) || t(b.text)) return false
     if ((b.rows || []).some((r) => t(r.location) || t(r.size) || t(r.notes))) return false
     if ((b.items || []).some((i) => t(i.label) || t(i.text))) return false
+    if ((b.photos || []).some((ph) => t(ph.url) || t(ph.caption))) return false
+    if ((b.rows || []).some((r) => t(r.photo))) return false
     return true
   }
   function focusLast (sel) {
     const ins = document.querySelectorAll(sel + ' .af-row')
     const last = ins[ins.length - 1]; if (last) last.querySelector('input').focus()
+  }
+
+  // ── Import an existing report ───────────────────────────────
+  function refreshEditor () {
+    openPhotoRows.clear()
+    renderPeople(); renderBlocks(); fillStatic()
+    document.querySelectorAll('#afForm [data-rt]').forEach(function (el) {
+      if (!el.closest('#blocksHost') && el.__rt) el.__rt.setValue(getPath(state.content, el.dataset.rt))
+    })
+    ;['forensic', 'director'].forEach(function (k) { if (state.pads[k]) state.pads[k].setValue(state.content.certificate[k].signature) })
+    renderCases(); renderStatus(); setHeaderLive()
+  }
+  function hasTyped () {
+    const c = state.content
+    return !!(c.patient.name || String(c.cause_of_death || '').trim() || c.blocks.length || c.officers.length || c.detail.manner)
+  }
+  function impStatus (msg, busy) {
+    $('impStatus').hidden = !msg
+    $('impStatus').innerHTML = msg ? (busy ? '<span class="ml-spin af-imp-spin"></span>' : '') + esc(msg) : ''
+  }
+  function dataUrlToFile (u) {
+    const m = /^data:([^;]+);base64,(.*)$/.exec(u)
+    const bin = atob(m[2]); const a = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i)
+    return new File([a], 'picture', { type: m[1] })
+  }
+
+  async function runImport (getResult) {
+    if (hasTyped()) {
+      const ok = await ML.confirmBox({ title: 'Replace what is in the form?', text: 'Importing fills the form from the document and replaces what is there now. You can undo it straight after.', ok: 'Import and replace' })
+      if (!ok) return
+    }
+    impStatus('Reading the document…', true)
+    $('impResult').hidden = true
+    let r
+    try { r = await getResult() } catch (e) { impStatus(''); ML.toast(e.message, 'error'); return }
+    const before = { content: JSON.parse(JSON.stringify(state.content)), seq: state.seq, autoSeq: state.autoSeq, link: Object.assign({}, state.link) }
+
+    const c = normalize(r.content)
+    if (!String(c.certificate.statement || '').trim()) c.certificate.statement = AutopsyDoc.DEFAULT_STATEMENT
+    if (!c.certificate.forensic.title) c.certificate.forensic.title = FORENSIC_TITLE
+    if (!c.certificate.director.title) c.certificate.director.title = DIRECTOR_TITLE
+    if (!c.doctors.length) c.doctors = [{ name: '', role: '' }]
+    if (!c.detail.death_zone && c.detail.death_time) c.detail.death_zone = 'UTC+7'
+    // keep signatures already drawn in this form
+    ;['forensic', 'director'].forEach(function (k) { c.certificate[k].signature = state.content.certificate[k].signature || '' })
+    state.content = c
+    if (r.file_seq) { state.seq = r.file_seq; state.autoSeq = false }
+    else if (!state.id) { state.autoSeq = true; fetchNextSeq() }
+    const found = r.found.slice()
+    // link to the CIB case automatically when the patient is a victim there
+    if (!state.link.report_id && c.patient.name) {
+      const key = c.patient.name.trim().toLowerCase()
+      const hit = state.cases.find((cs) => cs.victims.some((v) => v.name.trim().toLowerCase() === key))
+      if (hit) { state.link = { report_id: String(hit.id), victim: c.patient.name }; found.push('Linked to CIB case ' + (hit.case_number || '')) }
+    }
+    refreshEditor()
+
+    // pictures inside the document → upload → Photos section
+    const warnings = r.warnings.slice()
+    if (r.images.length) {
+      impStatus('Uploading ' + r.images.length + ' picture' + (r.images.length > 1 ? 's' : '') + ' from the document…', true)
+      const block = c.blocks.find((b) => b.kind === 'photos' && !b.photos.length)
+      let done = 0
+      for (const im of r.images) {
+        try { block.photos.push({ url: await uploadOne(dataUrlToFile(im.dataUrl)), caption: im.caption || '' }); done++ }
+        catch (e) { warnings.push(e.status === 503 ? 'Pictures could not be added: photo uploads are not switched on yet. Add them by link instead.' : 'A picture could not be uploaded: ' + e.message); if (e.status === 503) break }
+      }
+      if (!block.photos.length) c.blocks.splice(c.blocks.indexOf(block), 1)
+      renderBlocks()
+    }
+    impStatus('')
+    $('impResult').hidden = false
+    $('impResult').innerHTML =
+      '<div class="af-imp-ok"><b>Imported from ' + (r.source === 'pdf' ? 'PDF' : 'the document') + '.</b> Check every part below, then save.</div>' +
+      '<ul class="af-imp-found">' + found.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+      (warnings.length ? '<div class="af-imp-warn"><b>Please check:</b><ul>' + warnings.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : '') +
+      '<button type="button" class="ml-btn ml-btn-sm" id="impUndo">Undo import</button>'
+    $('impUndo').onclick = function () {
+      state.content = before.content; state.seq = before.seq; state.autoSeq = before.autoSeq; state.link = before.link
+      refreshEditor()
+      $('impResult').hidden = true
+      ML.toast('Import undone')
+    }
+    ML.toast('Report imported — please check it')
   }
 
   async function fetchNextSeq () {
@@ -502,6 +751,7 @@
       linked_case_title: (state.cases.find((c) => String(c.id) === String(state.link.report_id)) || {}).case_title || '',
       linked_victim: state.link.report_id ? state.link.victim : '',
     }, { draft: isDirty() || !state.report })
+    AutopsyDoc.lightbox($('afPreviewBody'))
     $('afPreview').hidden = false
     document.body.style.overflow = 'hidden'
     $('afPreviewClose').focus()
@@ -513,6 +763,23 @@
     const form = $('afForm')
     form.addEventListener('input', onInput)
     form.addEventListener('change', function (e) {
+      const up = e.target
+      if (up.type === 'file' && (up.dataset.uploadBlock != null || up.dataset.uploadRow)) {
+        const files = up.files
+        if (up.dataset.uploadBlock != null) {
+          const b = state.content.blocks[+up.dataset.uploadBlock]
+          uploadFiles(files, function (url) {
+            const empty = b.photos.find((ph) => !String(ph.url || '').trim())
+            if (empty) empty.url = url; else b.photos.push({ url: url, caption: '' })
+            renderBlocks(); renderStatus()
+          })
+        } else {
+          const [bi, j] = up.dataset.uploadRow.split(':').map(Number)
+          uploadFiles([files[0]], function (url) { state.content.blocks[bi].rows[j].photo = url; renderBlocks(); renderStatus() })
+        }
+        up.value = ''
+        return
+      }
       if (e.target.id === 'fCase') {
         state.link.report_id = e.target.value
         state.link.victim = ''
@@ -530,11 +797,26 @@
     form.addEventListener('click', onClick)
     form.addEventListener('submit', function (e) { e.preventDefault() })
     $('sbSave').addEventListener('click', function () { save() })
+    $('impFile').addEventListener('change', function () {
+      const f = this.files[0]; this.value = ''
+      if (f) runImport(function () { return AutopsyImport.fromFile(f) })
+    })
+    $('impGo').addEventListener('click', function () {
+      const u = $('impUrl').value.trim()
+      if (!u) { ML.toast('Paste a Google Docs link first, or choose a file.', 'error'); $('impUrl').focus(); return }
+      runImport(function () { return AutopsyImport.fromGoogleDoc(u) })
+    })
+    $('impUrl').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('impGo').click() } })
+    $('impToggle').addEventListener('click', function () {
+      const open = $('impBody').hidden
+      $('impBody').hidden = !open
+      this.textContent = open ? 'Hide' : 'Show'
+    })
     $('sbPreview').addEventListener('click', preview)
     $('afPreviewClose').addEventListener('click', closePreview)
     document.addEventListener('keydown', function (e) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save() }
-      if (e.key === 'Escape' && !$('afPreview').hidden) closePreview()
+      if (e.key === 'Escape' && !$('afPreview').hidden && !document.querySelector('.ad-lb')) closePreview()
     })
     $('sbCopy').addEventListener('click', async function () {
       const ok = await ML.copy(ML.shareUrl(state.report.public_key))
@@ -592,6 +874,7 @@
     if (state.canEdit) {
       buildEditor()
       if (!state.id) fetchNextSeq()
+      if (state.id) { $('impBody').hidden = true; $('impToggle').hidden = false }
       $('sbDangerPanel').hidden = !state.report
       // Lists for the form (not needed to start typing)
       ML.api('GET', 'cases').then(function (d) { state.cases = d.cases || []; renderCases() }).catch(function () {

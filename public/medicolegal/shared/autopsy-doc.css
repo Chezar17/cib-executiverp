@@ -37,9 +37,13 @@
   letter-spacing: 1.8px; text-transform: uppercase; color: #0B5650;
   border-bottom: 1px solid #CFE3DF;
 }
+.ad-l { display: inline-block; min-width: 1.5em; color: #14232A; }
+.ad-cont { margin-top: 12px; }
 .ad-text p { margin: 0 0 9px; }
 .ad-text p:last-child { margin-bottom: 0; }
-.ad-text ul, .ad-items { margin: 4px 0 0; padding-left: 22px; }
+.ad-text ul, .ad-text ol, .ad-items { margin: 4px 0 9px; padding-left: 22px; }
+.ad-text > :last-child { margin-bottom: 0; }
+.ad-items li > ul, .ad-items li > ol { margin: 2px 0; }
 .ad-text li, .ad-items li { margin: 3px 0; }
 .ad-after { margin-top: 10px; }
 .ad-cod { padding: 10px 14px; background: #F6F9F8; border-left: 3px solid #0F766E; }
@@ -62,7 +66,7 @@
 .ad-nowrap { white-space: nowrap; }
 
 .ad-cert { margin-top: 30px; padding-top: 6px; }
-.ad-cert-text { margin: 0 0 14px; }
+.ad-cert-text { margin: 0 0 14px; font-weight: 600; }
 .ad-signed { margin-bottom: 4px; }
 .ad-signers { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
 .ad-signer { text-align: center; }
@@ -71,6 +75,34 @@
 .ad-sig-line { border-top: 1px solid #1A1F24; margin: 0 12px; }
 .ad-sig-name { font-weight: 700; margin-top: 4px; }
 .ad-sig-title { font-size: 12.5px; color: #4A5A61; }
+.ad-cam { font-size: 11px; color: #0F766E; }
+
+/* Photos */
+.ad-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; margin-top: 12px; }
+.ad-fig { margin: 0; break-inside: avoid; }
+.ad-fig-img { position: relative; display: block; aspect-ratio: 4 / 3; background: #EEF2F1; border: 1px solid #D5DEDB; border-radius: 4px; overflow: hidden; cursor: zoom-in; }
+.ad-fig-img img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s; }
+.ad-fig-img:hover img { transform: scale(1.03); }
+.ad-fig-broken { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; text-align: center; padding: 10px; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; color: #8C9A9F; }
+.ad-broken .ad-fig-img { cursor: default; border-style: dashed; }
+.ad-broken img { display: none; }
+.ad-broken .ad-fig-broken { display: flex; }
+.ad-fig figcaption { margin-top: 5px; font-size: 12.5px; line-height: 1.4; color: #3A4A51; }
+.ad-fig figcaption b { font-family: 'IBM Plex Sans', sans-serif; font-size: 11.5px; letter-spacing: .3px; color: #0B5650; }
+
+/* Full-size viewer */
+.ad-lb { position: fixed; inset: 0; z-index: 400; background: rgba(8,14,17,.92); display: flex; align-items: center; justify-content: center; padding: 50px 64px; }
+.ad-lb figure { margin: 0; max-width: 100%; max-height: 100%; display: flex; flex-direction: column; align-items: center; }
+.ad-lb img { max-width: 100%; max-height: calc(100vh - 140px); object-fit: contain; box-shadow: 0 10px 40px rgba(0,0,0,.5); background: #111; }
+.ad-lb figcaption { margin-top: 12px; color: #D9E2E0; font-family: 'IBM Plex Sans', sans-serif; font-size: 13.5px; text-align: center; }
+.ad-lb figcaption b { color: #8FE3D6; }
+.ad-lb figcaption a { color: #E8C97A; margin-left: 8px; }
+.ad-lb-x { position: absolute; top: 12px; right: 16px; width: 42px; height: 42px; border: 0; border-radius: 50%; background: rgba(255,255,255,.1); color: #fff; font-size: 26px; cursor: pointer; }
+.ad-lb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 46px; height: 64px; border: 0; background: rgba(255,255,255,.08); color: #fff; font-size: 34px; cursor: pointer; border-radius: 6px; }
+.ad-lb-nav.prev { left: 10px; } .ad-lb-nav.next { right: 10px; }
+.ad-lb-x:hover, .ad-lb-nav:hover { background: rgba(255,255,255,.2); }
+@media (max-width: 600px) { .ad-lb { padding: 56px 8px; } .ad-lb-nav { width: 36px; height: 50px; } }
+
 .ad-file-end { text-align: center; margin-top: 26px; }
 .ad-addendum { margin-top: 16px; }
 .ad-stamp { margin-top: 26px; text-align: right; font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: #8C9A9F; letter-spacing: .5px; }
@@ -90,4 +122,8 @@
   .ad-table th, .ad-cod { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .ad-h { break-after: avoid; }
   .ad-cert { break-inside: avoid; }
+  .ad-gallery { grid-template-columns: repeat(2, 1fr); }
+  .ad-fig-img { aspect-ratio: auto; height: 62mm; border-color: #bbb; }
+  .ad-fig-img img { object-fit: contain; background: #fff; }
+  .ad-fig-broken, .ad-lb { display: none !important; }
 }

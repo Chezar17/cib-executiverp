@@ -44,6 +44,7 @@
       const data = await res.json()
       const r = data.report
       main.innerHTML = AutopsyDoc.render(r)
+      AutopsyDoc.lightbox(main)
       const name = r.content && r.content.patient && r.content.patient.name
       document.title = 'Autopsy Report' + (name ? ' — ' + name : '') + (r.file_number ? ' · ' + r.file_number : '')
     } catch (_) {

@@ -14,6 +14,8 @@
 //    POST update&id=           → save changes                          [Contribute own / Manage any]
 //    POST delete&id=           → delete (hidden, can be restored in DB)[Contribute own / Manage any]
 //    POST relink&id=           → new share link (old link stops)       [Contribute own / Manage any]
+//    POST upload               → upload one photo, returns its link    [Contribute]
+//    POST gdoc                 → read a shared Google Doc (for import) [Contribute]
 //    GET  public&k=<code>      → the shared report — NO LOGIN, read-only
 //                                (page: /autopsy?k=<code>)
 //
@@ -32,6 +34,7 @@ import { getSupabase as realGetSupabase } from './supabase.js'
 import { requireSection as realRequireSection } from './session.js'
 import { canModify, levelMessage, OWN_ONLY_MSG } from './access.js'
 import { jsonApiError } from './api-error.js'
+import { cleanHtml, isRich } from './safe-html.js'
 
 const T_REPORTS = 'autopsy_reports'
 const T_HISTORY = 'autopsy_history'
@@ -44,6 +47,10 @@ const LIST_COLS =
   'id,file_seq,file_year,file_month,file_number,patient_name,manner_of_death,exam_date,' +
   'linked_report_id,linked_case_number,linked_case_title,linked_victim,public_key,' +
   'created_by,created_by_name,created_at,updated_by,updated_by_name,updated_at'
+
+const PHOTO_BUCKET = 'autopsy-photos'   // Supabase Storage (docs/sql/medicolegal-photos.sql)
+const PHOTO_MAX_BYTES = 2500000         // the page shrinks photos before uploading
+const GDOC_MAX_BYTES = 3000000
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
 
@@ -60,6 +67,22 @@ function clip(v, max) {
 }
 function line(v, max = 200) { return clip(v, max).replace(/[\n\t]+/g, ' ').trim() }
 function para(v, max = 20000) { return clip(v, max).replace(/[ \t]+$/gm, '').trim() }
+/** Long text: formatted (bold, lists…) cleaned to a safe set, or old plain text kept as is */
+function rich(v, max = 20000) {
+  if (v === null || v === undefined || v === '') return ''
+  const raw = String(v)
+  if (!isRich(raw)) return para(raw, max)
+  const t = cleanHtml(raw)
+  if (t.length > max) throw new InputError('A text box is too long (' + Math.round(t.length / 1000) + 'k characters). Please shorten it.')
+  return t
+}
+/** Photo link: must be https:// (uploaded photos also get an https link) */
+function cleanUrl(v) {
+  const t = line(v, 1500)
+  if (!t) return ''
+  if (!/^https:\/\/[^\s"'<>\\]+$/i.test(t)) throw new InputError('A photo link must be a full web address starting with https:// (' + t.slice(0, 60) + ')')
+  return t
+}
 
 function cleanDate(v) {
   const t = String(v || '').trim()
@@ -88,7 +111,7 @@ function list(arr, max, fn) {
   return arr.slice(0, max).map(fn).filter(Boolean)
 }
 
-const BLOCK_KINDS = ['wounds', 'items', 'text']
+const BLOCK_KINDS = ['wounds', 'items', 'text', 'photos']
 
 /** Clean everything the form sends. Unknown fields are dropped. */
 export function cleanContent(input) {
@@ -113,9 +136,9 @@ export function cleanContent(input) {
       dob:  cleanDate(patient.dob),
       sex:  ['Male', 'Female', 'Unknown'].includes(patient.sex) ? patient.sex : '',
       age:  line(patient.age, 20),
-      identity_note: para(patient.identity_note, 2000),
+      identity_note: rich(patient.identity_note, 4000),
     },
-    cause_of_death: para(c.cause_of_death, 20000),
+    cause_of_death: rich(c.cause_of_death, 40000),
     blocks: list(c.blocks, 40, (b) => {
       if (!b || !BLOCK_KINDS.includes(b.kind)) return null
       const x = {
@@ -123,22 +146,27 @@ export function cleanContent(input) {
         kind: b.kind,
         preset: line(b.preset, 40),
         title: line(b.title, 160),
-        intro: para(b.intro, 8000),
+        intro: rich(b.intro, 20000),
       }
       if (b.kind === 'wounds') {
         x.variant = b.variant === 'exit' ? 'exit' : 'entry'
         x.rows = list(b.rows, 60, (r) => {
-          const y = { code: line(r?.code, 20), location: line(r?.location, 200), size: line(r?.size, 60), notes: line(r?.notes, 600) }
-          return y.code || y.location || y.size || y.notes ? y : null
+          const y = { code: line(r?.code, 20), location: line(r?.location, 200), size: line(r?.size, 60), notes: line(r?.notes, 600), photo: cleanUrl(r?.photo) }
+          return y.code || y.location || y.size || y.notes || y.photo ? y : null
         })
       } else if (b.kind === 'items') {
         x.numbered = b.numbered === true
         x.items = list(b.items, 60, (i) => {
-          const y = { label: line(i?.label, 200), text: para(i?.text, 6000) }
+          const y = { label: line(i?.label, 200), text: rich(i?.text, 20000) }
           return y.label || y.text ? y : null
         })
+      } else if (b.kind === 'photos') {
+        x.photos = list(b.photos, 40, (ph) => {
+          const y = { url: cleanUrl(ph?.url), caption: line(ph?.caption, 300) }
+          return y.url ? y : null
+        })
       } else {
-        x.text = para(b.text, 30000)
+        x.text = rich(b.text, 60000)
       }
       return x
     }),
@@ -150,9 +178,9 @@ export function cleanContent(input) {
       blood_type:  line(detail.blood_type, 20),
       organ_donor: line(detail.organ_donor, 80),
     },
-    emergency_contact: para(c.emergency_contact, 2000),
+    emergency_contact: rich(c.emergency_contact, 6000),
     certificate: {
-      statement: para(cert.statement, 2000),
+      statement: rich(cert.statement, 4000),
       forensic: {
         name:  line(cert.forensic?.name, 120),
         title: line(cert.forensic?.title, 160),
@@ -164,7 +192,7 @@ export function cleanContent(input) {
         signature: cleanSignature(cert.director?.signature),
       },
     },
-    addendum: para(c.addendum, 20000),
+    addendum: rich(c.addendum, 40000),
   }
   if (JSON.stringify(out).length > MAX_CONTENT_CHARS) throw new InputError('This report is too large to save. Try smaller signature pictures.')
   return out
@@ -341,12 +369,12 @@ export async function handleAutopsy(req, res, deps = {}) {
     if (action === 'public') return await handlePublic(req, res, getSupabase())
 
     const READ = ['list', 'get', 'history', 'next', 'cases', 'people']
-    const WRITE = ['create', 'update', 'delete', 'relink']
+    const WRITE = ['create', 'update', 'delete', 'relink', 'upload', 'gdoc']
     if (!READ.includes(action) && !WRITE.includes(action)) return res.status(404).json({ error: 'Not found' })
     if (READ.includes(action) && req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' })
     if (WRITE.includes(action) && req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
 
-    const needs = ['next', 'cases', 'people', 'create', 'update', 'delete', 'relink'].includes(action) ? 2 : 1
+    const needs = ['next', 'cases', 'people', 'create', 'update', 'delete', 'relink', 'upload', 'gdoc'].includes(action) ? 2 : 1
     const session = await requireSection(req, res, SECTION, needs)
     if (!session) return
     const supabase = getSupabase()
@@ -395,6 +423,49 @@ export async function handleAutopsy(req, res, deps = {}) {
           .map((v) => ({ name: v.full_name || '', code: v.id_code || '' })).filter((v) => v.name),
       }))
       return res.status(200).json({ cases })
+    }
+
+    // ── UPLOAD ONE PHOTO ─────────────────────────────────────
+    if (action === 'upload') {
+      const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/.exec(String(body.data || ''))
+      if (!m) throw new InputError('Only JPG, PNG or WEBP pictures can be uploaded.')
+      const buf = Buffer.from(m[2], 'base64')
+      if (buf.length > PHOTO_MAX_BYTES) throw new InputError('This picture is too large to upload. Please use a smaller picture.')
+      const now = new Date()
+      const ext = m[1] === 'jpeg' ? 'jpg' : m[1]
+      const path = now.getUTCFullYear() + '/' + String(now.getUTCMonth() + 1).padStart(2, '0') + '/' + randomBytes(12).toString('hex') + '.' + ext
+      const store = supabase.storage.from(PHOTO_BUCKET)
+      const { error } = await store.upload(path, buf, { contentType: 'image/' + m[1], upsert: false, cacheControl: '31536000' })
+      if (error) {
+        const missing = /bucket|not found/i.test(error.message || '')
+        return res.status(missing ? 503 : 500).json({
+          error: missing
+            ? 'Photo uploads are not switched on yet (run docs/sql/medicolegal-photos.sql in Supabase). You can paste a picture link instead.'
+            : 'Could not upload the picture. You can paste a picture link instead.',
+        })
+      }
+      const { data } = store.getPublicUrl(path)
+      return res.status(200).json({ url: data.publicUrl })
+    }
+
+    // ── READ A SHARED GOOGLE DOC (for "Import existing report") ─
+    if (action === 'gdoc') {
+      const m = /\/document\/d\/([A-Za-z0-9_-]{20,})/.exec(String(body.url || ''))
+      if (!m) throw new InputError('That does not look like a Google Docs link. It should contain /document/d/…')
+      const doFetch = deps.fetch || fetch
+      let r
+      try {
+        r = await doFetch('https://docs.google.com/document/d/' + m[1] + '/export?format=docx', { redirect: 'follow' })
+      } catch (_) {
+        throw new InputError('Could not reach Google Docs. Download it as Word (File → Download → .docx) and upload that file instead.')
+      }
+      const type = String(r.headers.get('content-type') || '')
+      if (!r.ok || /text\/html/i.test(type)) {
+        throw new InputError('Google Docs did not allow reading this document. Set Share → “Anyone with the link” (Viewer), or download it as Word and upload the file.')
+      }
+      const buf = Buffer.from(await r.arrayBuffer())
+      if (buf.length > GDOC_MAX_BYTES) throw new InputError('This Google Doc is too large to read here (probably big pictures). Download it as Word (.docx) and upload the file instead.')
+      return res.status(200).json({ data: buf.toString('base64') })
     }
 
     // ── NEXT FILE NUMBER ─────────────────────────────────────

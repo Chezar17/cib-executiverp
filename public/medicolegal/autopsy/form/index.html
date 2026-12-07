@@ -50,6 +50,26 @@
 
     <form id="afForm" autocomplete="off" novalidate hidden>
 
+      <!-- Import an existing report -->
+      <section class="af-card af-import" id="s-import">
+        <header class="af-card-h">
+          <span class="af-no af-no-imp" aria-hidden="true">&#8681;</span><h2>Import an existing report</h2>
+          <span class="af-opt">Optional</span>
+          <button type="button" class="ml-btn ml-btn-sm ml-btn-ghost" id="impToggle" hidden>Show</button>
+        </header>
+        <div class="af-imp-body" id="impBody">
+          <p class="af-lead">Already wrote this report in <b>Google Docs</b>, <b>Word</b> or <b>PDF</b>? Import it and the form below fills itself in. Always check everything before saving.</p>
+          <div class="af-imp-row">
+            <label class="ml-btn ml-btn-primary af-imp-file">Choose Word or PDF file<input type="file" id="impFile" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden/></label>
+            <span class="af-imp-or">or</span>
+            <input class="ml-input" id="impUrl" type="url" placeholder="Paste a Google Docs link (shared as “Anyone with the link”)" aria-label="Google Docs link"/>
+            <button type="button" class="ml-btn" id="impGo">Import</button>
+          </div>
+          <div class="af-imp-status" id="impStatus" hidden></div>
+          <div class="af-imp-result" id="impResult" hidden></div>
+        </div>
+      </section>
+
       <!-- 1 -->
       <section class="af-card" id="s-file">
         <header class="af-card-h"><span class="af-no">01</span><h2>File &amp; dates</h2></header>
@@ -130,8 +150,7 @@
       <!-- 6 -->
       <section class="af-card" id="s-cod">
         <header class="af-card-h"><span class="af-no">06</span><h2>Cause of death</h2></header>
-        <textarea class="ml-textarea af-tall" data-k="cause_of_death" placeholder="e.g. Massive hemorrhage and traumatic cardiac injury due to multiple gunshot wounds involving the thorax and abdomen."></textarea>
-        <div class="ml-hint af-fmt">Tip: <code>**word**</code> makes it <b>bold</b> · start a line with <code>-</code> for a bullet point.</div>
+        <div class="rt-host" data-rt="cause_of_death" data-label="Cause of death" data-ph="e.g. Massive hemorrhage and traumatic cardiac injury due to multiple gunshot wounds involving the thorax and abdomen."></div>
       </section>
 
       <!-- 7 -->
@@ -176,14 +195,14 @@
       <!-- 9 -->
       <section class="af-card" id="s-contact">
         <header class="af-card-h"><span class="af-no">09</span><h2>Emergency contacts</h2><span class="af-opt">Optional</span></header>
-        <textarea class="ml-textarea" data-k="emergency_contact" placeholder="e.g. Officer Scott Hawkes"></textarea>
+        <div class="rt-host rt-host-small" data-rt="emergency_contact" data-label="Emergency contacts" data-ph="e.g. Officer Scott Hawkes"></div>
       </section>
 
       <!-- 10 -->
       <section class="af-card" id="s-cert">
         <header class="af-card-h"><span class="af-no">10</span><h2>Certificate of death</h2></header>
-        <label class="ml-label" for="fStatement">Statement</label>
-        <textarea class="ml-textarea" id="fStatement" data-k="certificate.statement"></textarea>
+        <label class="ml-label">Statement</label>
+        <div class="rt-host rt-host-small" data-rt="certificate.statement" data-label="Certificate statement"></div>
         <div class="af-signers">
           <div class="af-signer" data-signer="forensic">
             <div class="af-signer-h">Signer 1 · Forensic</div>
@@ -207,7 +226,7 @@
       <!-- 11 -->
       <section class="af-card" id="s-addendum">
         <header class="af-card-h"><span class="af-no">11</span><h2>Addendum</h2><span class="af-opt">Optional</span></header>
-        <textarea class="ml-textarea" data-k="addendum" placeholder="Anything added after the report was finished."></textarea>
+        <div class="rt-host" data-rt="addendum" data-label="Addendum" data-ph="Anything added after the report was finished."></div>
       </section>
 
       <datalist id="doctorNames"></datalist>
@@ -294,6 +313,8 @@
 <script src="/medicolegal/shared/ml-common.js"></script>
 <script src="/medicolegal/shared/autopsy-render.js"></script>
 <script src="/medicolegal/autopsy/signature-pad.js"></script>
+<script src="/medicolegal/autopsy/rich-text.js"></script>
+<script src="/medicolegal/autopsy/autopsy-import.js"></script>
 <script src="/medicolegal/autopsy/autopsy-form.js"></script>
 </body>
 </html>
