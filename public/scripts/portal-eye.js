@@ -387,9 +387,9 @@
     e.t.textContent = title || ''
     e.sub.classList.remove('on'); e.bar.classList.remove('on')
     e.z.classList.add('on'); body.classList.add('pe-zooming')
+    var already = e.z.classList.contains('on') && body.classList.contains('pe-zooming')
     e.c.style.transform = 'scale(60)'
-    var fadeIn = e.z.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fast ? 120 : 220, easing: 'ease', fill: 'forwards' })
-    Z.anims.push(fadeIn)
+    if (!already) Z.anims.push(e.z.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fast ? 120 : 220, easing: 'ease', fill: 'forwards' }))
     setTimeout(function () {
       before()                                          // the eye is behind the black screen again
       var g = pupilGeo()
@@ -406,7 +406,7 @@
         var f = e.z.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' })
         f.onfinish = function () { e.z.classList.remove('on'); clearZoomAnims(); f.cancel(); body.classList.remove('pe-zooming') }
       }
-    }, fast ? 130 : 240)
+    }, already ? 30 : (fast ? 130 : 240))
   }
   // Coming back with the browser's Back button after opening another page
   window.addEventListener('pageshow', function (ev) {
@@ -430,7 +430,10 @@
     beep(220, 0.5)
     zoomIn(m.n, function () {
       if (m.href) {
-        try { sessionStorage.setItem('cib_loading_title', m.n) } catch (e) {}   // the next page's loading screen keeps the same name
+        try {
+          sessionStorage.setItem('cib_loading_title', m.n)   // the next page's loading screen keeps the same name
+          sessionStorage.setItem('pe_back', JSON.stringify({ t: m.n, at: Date.now() }))   // coming back → zoom out of it
+        } catch (e) {}
         window.location.href = m.href
         return
       }
@@ -662,6 +665,15 @@
       var line = greetingWord() + ', ' + who + '.'
       setTimeout(function () { speakWelcome(line) }, reduced() ? 0 : 450)
     }
+    if (S.returning) {                    // back from a module page: the eye is already open, zoom out of the page
+      var back = S.returning; S.returning = null
+      zoomOut(back, function () {
+        S.welcome = false
+        buildRing(); setPhase('dash'); drawLid(1); S.sel = -1; look(0, 0); paint()
+        S.lastMove = Date.now(); S.idleAt = Date.now()
+      })
+      return
+    }
     setPhase('opening')
     S.welcome = true
     showPupil('welcome')
@@ -757,6 +769,15 @@
     var s = window.PortalAuth ? PortalAuth.getSession() : null
     var stored = !!(s && s.token && !(s.expires && Date.now() > s.expires))
     if (stored) {
+      var back = null
+      try { back = JSON.parse(sessionStorage.getItem('pe_back') || 'null'); sessionStorage.removeItem('pe_back') } catch (e) {}
+      if (back && back.t && Date.now() - (back.at || 0) < IDLE_MS) {
+        S.returning = back.t
+        var e = zoomEls()
+        e.t.textContent = back.t; e.c.style.left = '0px'; e.c.style.top = '0px'; e.c.style.width = '40px'; e.c.style.height = '40px'
+        e.c.style.transform = 'scale(200)'; e.sub.classList.remove('on'); e.bar.classList.remove('on')
+        e.z.classList.add('on'); body.classList.add('pe-zooming')
+      }
       startBoot()
     } else {
       setPhase('login')
