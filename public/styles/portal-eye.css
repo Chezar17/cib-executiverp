@@ -118,6 +118,9 @@ body:not(.pe-login) #pe-lform{transform:translate(-50%,-6px)}
 .pe-inp{width:100%;height:40px;padding:0 34px 0 2px;border:0;border-bottom:1px solid rgba(201,168,76,.22);border-radius:0;background:transparent;color:#E6E3DA;font:300 15px Roboto,sans-serif;outline:none;transition:border-color .25s}
 .pe-inp:focus{border-bottom-color:#C9A84C}.pe-inp::placeholder{color:#3F475C}
 .pe-inp.bad{border-bottom-color:#C0574B}
+/* Saved logins: the browser fills the fields and paints them light grey — keep them dark */
+.pe-inp:-webkit-autofill,.pe-inp:-webkit-autofill:hover,.pe-inp:-webkit-autofill:focus,.pe-inp:-webkit-autofill:active{-webkit-box-shadow:0 0 0 1000px #050912 inset!important;box-shadow:0 0 0 1000px #050912 inset!important;-webkit-text-fill-color:#E6E3DA!important;caret-color:#E6E3DA;transition:background-color 99999s ease 0s;font:300 15px Roboto,sans-serif}
+.pe-inp:autofill{background:transparent!important;color:#E6E3DA!important}
 .pe-peek{position:absolute;right:0;bottom:8px;width:28px;height:24px;border:0;background:transparent;color:#4F5870;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .pe-peek:hover{color:#C9A84C}
 .pe-go{height:44px;width:100%;border:1px solid rgba(201,168,76,.45);border-radius:22px;background:transparent;color:#C9A84C;font:400 12px Oswald,sans-serif;letter-spacing:4px;text-transform:uppercase;cursor:pointer;transition:background .25s,color .25s}
