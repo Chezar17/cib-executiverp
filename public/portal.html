@@ -1,0 +1,3103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/shared/scripts/portal-switch.js"></script>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NEXUS — CIB Internal Portal</title>
+<link rel="icon" href="images/cib-logo.png" type="image/png"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Roboto:wght@300;400;500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="shared/styles/tokens.css"/>
+<link rel="stylesheet" href="shared/styles/base.css"/>
+
+<link rel="stylesheet" href="shared/styles/portal-shell.css"/>
+<link rel="stylesheet" href="styles/nexus.css"/>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@200;300;400&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="styles/portal-eye.css"/>
+</head>
+<body class="pe-body pe-login page-visible">
+
+<!-- ═══ EYE PORTAL: slim header (shown after login) ═══ -->
+<header id="pe-header">
+  <div class="pe-h-left">
+    <img class="pe-logo" src="images/cib-logo.png" alt="CIB" onerror="this.style.display='none'"/>
+    <span class="pe-brand" id="nexusBrandTrigger">NEXUS</span>
+    <span class="pe-tag" id="dashSessionClearance" title="Your clearance">—</span>
+  </div>
+  <div class="pe-h-right">
+    <span class="pe-clock" id="liveClock">—</span>
+    <button class="pe-ib" type="button" data-tip="All modules" aria-label="All modules" onclick="PortalEye.backToEye()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button class="pe-ib nx-help-btn" type="button" data-tip="Panduan Portal" aria-label="Panduan Portal" onclick="ObSystem.replayGuide()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14 M12 17h.01"/></svg></button>
+    <button class="pe-ib nx-notif-bell" id="nxNotifBell" type="button" data-tip="Notifications" aria-label="Notifications" onclick="toggleNotifTray()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z M10 21h4"/></svg><span class="nx-notif-badge" id="nxNotifCount" style="display:none;">0</span></button>
+    <button class="pe-ib nx-notif-bell nx-mail-top-btn" id="nxMailBellBtn" type="button" data-tip="NMAIL" aria-label="NMAIL" onclick="NxMail.open()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 5h18v14H3z M3 6l9 7 9-7"/></svg><span class="nx-notif-badge" id="nxMailUnreadBadge" style="display:none;">0</span></button>
+    <span class="pe-sep"></span>
+    <span class="pe-timer" id="pe-timer" title="Automatic logout when idle"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="pe-timer-v">02:00:00</span></span>
+    <button class="pe-ib logout-btn" type="button" data-tip="Logout" aria-label="Logout" onclick="PortalEye.logout()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M15 4h4v16h-4 M10 8l-4 4 4 4 M6 12h10"/></svg></button>
+  </div>
+</header>
+
+<!-- ═══ EYE PORTAL: the eye, the login and the dashboard ═══ -->
+<div id="pe-root">
+  <div id="pe-ltop" class="pe-login-only"><a href="index.html">← Back to CIB website</a><span id="pe-lclock"></span></div>
+
+  <div id="pe-greet" class="pe-dash-only"><h1><span id="pe-greet-word">Good evening</span>, <b><span id="pe-rank"></span> <span id="pe-name"></span></b></h1></div>
+
+  <div id="pe-canvas">
+    <div id="pe-stage">
+      <img class="pe-seal" src="images/cib-logo.png" alt="" aria-hidden="true"/>
+      <svg class="pe-svg" viewBox="0 0 1200 700" aria-hidden="true">
+        <defs>
+          <linearGradient id="pe-lid" x1="0" x2="1"><stop offset="0" stop-color="#5E4C22"/><stop offset=".5" stop-color="#B89B55"/><stop offset="1" stop-color="#5E4C22"/></linearGradient>
+          <linearGradient id="pe-lid-red" x1="0" x2="1"><stop offset="0" stop-color="#5A1E1A"/><stop offset=".5" stop-color="#C0574B"/><stop offset="1" stop-color="#5A1E1A"/></linearGradient>
+          <linearGradient id="pe-hl" x1="0" x2="1"><stop offset="0" stop-color="#B89B55" stop-opacity="0"/><stop offset="1" stop-color="#B89B55" stop-opacity=".38"/></linearGradient>
+          <linearGradient id="pe-hr" x1="0" x2="1"><stop offset="0" stop-color="#B89B55" stop-opacity=".38"/><stop offset="1" stop-color="#B89B55" stop-opacity="0"/></linearGradient>
+          <radialGradient id="pe-white" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#0A1530" stop-opacity=".9"/><stop offset=".75" stop-color="#050B1C" stop-opacity=".8"/><stop offset="1" stop-color="#020409" stop-opacity=".5"/></radialGradient>
+        </defs>
+        <path id="pe-inner" d="M20 350 Q600 390 1180 350 Q600 390 20 350 Z" fill="url(#pe-white)"/>
+        <g id="pe-hair"><rect x="-1200" y="349.5" width="1220" height="1" fill="url(#pe-hl)"/><rect x="1180" y="349.5" width="1220" height="1" fill="url(#pe-hr)"/></g>
+      </svg>
+      <div id="pe-clip">
+        <div id="pe-fibers" aria-hidden="true"></div>
+        <div id="pe-ring">
+          <svg class="pe-svg" id="pe-arcs" viewBox="0 0 1200 700" aria-hidden="true"></svg>
+          <div id="pe-labels" aria-hidden="true"></div>
+          <div id="pe-nodes"></div>
+        </div>
+        <button id="pe-pupil" type="button" aria-label="NEXUS">
+          <span class="pe-pv" id="pe-pv-welcome"><span class="pe-pv-ok">ACCESS GRANTED</span><span class="pe-pv-name">Welcome,<br/><span id="pe-pw-who"></span></span></span>
+          <span class="pe-pv" id="pe-pv-module"><span class="pe-pv-name" id="pe-pm-name"></span><span class="pe-pv-desc" id="pe-pm-desc"></span></span>
+          <span class="pe-pv" id="pe-pv-idle"><span class="pe-pv-k">NEXUS</span><span class="pe-pv-desc">Point at the eye</span></span>
+          <span class="pe-pv" id="pe-pv-board">
+            <span class="pe-pv-k">CASE BOARD</span>
+            <span class="pe-board">
+              <span><b id="cbfMine">–</b><i>open</i></span>
+              <span><b id="cbfOverdue">–</b><i><span class="pe-dot" style="background:#C8763A"></span>overdue</i></span>
+              <span><b id="cbfBlocked">–</b><i><span class="pe-dot" style="background:#B5443A"></span>blocked</i></span>
+              <span><b class="gold" id="cbfUnread">–</b><i>new</i></span>
+            </span>
+          </span>
+        </button>
+      </div>
+      <svg class="pe-svg" id="pe-lids" viewBox="0 0 1200 700" aria-hidden="true">
+        <path id="pe-upper" fill="url(#pe-lid)" d=""/>
+        <path id="pe-lower" fill="url(#pe-lid)" d=""/>
+      </svg>
+    </div>
+  </div>
+
+  <div id="pe-bottom" class="pe-dash-only">
+    <div class="pe-laurel" aria-hidden="true">
+      <svg width="96" height="45" viewBox="0 0 150 70"><g fill="#9C8448"><path d="M146 58 Q80 62 14 14" fill="none" stroke="#9C8448" stroke-width="1.5"/><ellipse cx="128.2" cy="46" rx="11" ry="4.2" transform="rotate(-32 128.2 46)" opacity=".6"/><ellipse cx="132.2" cy="58" rx="11" ry="4.2" transform="rotate(12 132.2 58)" opacity=".5"/><ellipse cx="103.2" cy="42" rx="11" ry="4.2" transform="rotate(-37 103.2 42)" opacity=".7"/><ellipse cx="107.2" cy="54" rx="11" ry="4.2" transform="rotate(15 107.2 54)" opacity=".6"/><ellipse cx="78.2" cy="35" rx="11" ry="4.2" transform="rotate(-42 78.2 35)" opacity=".8"/><ellipse cx="82.2" cy="47" rx="11" ry="4.2" transform="rotate(18 82.2 47)" opacity=".65"/><ellipse cx="53.2" cy="25" rx="11" ry="4.2" transform="rotate(-47 53.2 25)" opacity=".9"/><ellipse cx="57.2" cy="37" rx="11" ry="4.2" transform="rotate(21 57.2 37)" opacity=".75"/><ellipse cx="28.2" cy="12" rx="11" ry="4.2" transform="rotate(-52 28.2 12)"/><ellipse cx="32.2" cy="24" rx="11" ry="4.2" transform="rotate(24 32.2 24)" opacity=".85"/></g></svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" style="margin-top:22px"><path d="M12 2l2.9 6.9 7.1.6-5.4 4.7 1.6 7-6.2-3.8-6.2 3.8 1.6-7L2 9.5l7.1-.6z" fill="#9C8448"/></svg>
+      <svg width="96" height="45" viewBox="0 0 150 70" style="transform:scaleX(-1)"><g fill="#9C8448"><path d="M146 58 Q80 62 14 14" fill="none" stroke="#9C8448" stroke-width="1.5"/><ellipse cx="128.2" cy="46" rx="11" ry="4.2" transform="rotate(-32 128.2 46)" opacity=".6"/><ellipse cx="132.2" cy="58" rx="11" ry="4.2" transform="rotate(12 132.2 58)" opacity=".5"/><ellipse cx="103.2" cy="42" rx="11" ry="4.2" transform="rotate(-37 103.2 42)" opacity=".7"/><ellipse cx="107.2" cy="54" rx="11" ry="4.2" transform="rotate(15 107.2 54)" opacity=".6"/><ellipse cx="78.2" cy="35" rx="11" ry="4.2" transform="rotate(-42 78.2 35)" opacity=".8"/><ellipse cx="82.2" cy="47" rx="11" ry="4.2" transform="rotate(18 82.2 47)" opacity=".65"/><ellipse cx="53.2" cy="25" rx="11" ry="4.2" transform="rotate(-47 53.2 25)" opacity=".9"/><ellipse cx="57.2" cy="37" rx="11" ry="4.2" transform="rotate(21 57.2 37)" opacity=".75"/><ellipse cx="28.2" cy="12" rx="11" ry="4.2" transform="rotate(-52 28.2 12)"/><ellipse cx="32.2" cy="24" rx="11" ry="4.2" transform="rotate(24 32.2 24)" opacity=".85"/></g></svg>
+    </div>
+    <div class="pe-search">
+      <button class="pe-sbtn" id="pe-search-btn" type="button" aria-label="Jump to a module" title="Jump to a module"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+      <span id="pe-search-box" class="pe-hidden" style="position:relative">
+        <svg class="pe-qi" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5E6880" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <label for="pe-q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Jump to a module</label>
+        <input class="pe-q" id="pe-q" type="search" placeholder="Jump to…" autocomplete="off"/>
+      </span>
+    </div>
+  </div>
+
+  <div id="pe-list" aria-label="Modules"></div>
+
+  <!-- Login: title above the line, form below it -->
+  <div id="pe-lhead" class="pe-login-only">
+    <img src="images/cib-logo.png" alt="CIB" onerror="this.style.display='none'"/>
+    <div class="pe-eyebrow">CENTRAL INVESTIGATION BUREAU</div>
+    <h1>DETECTIVE PORTAL</h1>
+    <div class="pe-lsub">Authorized personnel only</div>
+  </div>
+  <div id="pe-lform" class="pe-login-only">
+    <div class="pe-col" id="pe-login-box">
+      <div class="pe-fld"><label for="pe-in-name">NAME</label><input class="pe-inp" id="pe-in-name" type="text" placeholder="e.g. Elias Makya" autocomplete="username"/></div>
+      <div class="pe-fld"><label for="pe-in-pass">PASSWORD</label><input class="pe-inp" id="pe-in-pass" type="password" placeholder="Enter your password" autocomplete="current-password"/><button class="pe-peek" id="pe-peek" type="button" aria-label="Show password"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+      <div class="pe-attempts pe-hidden" id="pe-attempts"></div>
+      <button class="pe-go" id="pe-go" type="button">Access Portal</button>
+      <div class="pe-err pe-hidden" id="pe-err" role="alert"></div>
+      <div class="pe-ok pe-hidden" id="pe-ok" role="status"></div>
+      <div class="pe-forgot">Forgot your password? Contact<br/><b>Cmdr. Elias Makya</b> · Commander of CIB</div>
+    </div>
+    <div class="pe-col pe-hidden" id="pe-reset-box" style="gap:18px">
+      <div class="pe-rhead">PASSWORD RESET REQUIRED</div>
+      <div class="pe-rsub">Set your own password before entering NEXUS.</div>
+      <div class="pe-fld"><label for="pe-r-old">CURRENT PASSWORD</label><input class="pe-inp" id="pe-r-old" type="password" placeholder="Enter current password" autocomplete="current-password"/></div>
+      <div class="pe-fld"><label for="pe-r-new">NEW PASSWORD</label><input class="pe-inp" id="pe-r-new" type="password" placeholder="At least 8 characters" autocomplete="new-password"/>
+        <div class="pe-str"><div class="pe-str-bar"><i id="pe-str-fill"></i></div><span class="pe-str-txt" id="pe-str-txt"></span></div></div>
+      <div class="pe-fld"><label for="pe-r-ver">VERIFY NEW PASSWORD</label><input class="pe-inp" id="pe-r-ver" type="password" placeholder="Re-enter new password" autocomplete="new-password"/></div>
+      <button class="pe-go" id="pe-r-go" type="button">Save New Password</button>
+      <div class="pe-err pe-hidden" id="pe-r-err" role="alert"></div>
+    </div>
+  </div>
+
+  <!-- Login: monitoring warning + visitor data -->
+  <div class="pe-corner l pe-login-only">
+    <div class="pe-drawer" role="region" aria-label="Monitoring warning">
+      <div class="pe-dh" style="color:#B5443A">YOU ARE BEING MONITORED</div>
+      <p style="color:#A8B0C2">All activity on this portal is logged and traceable. By continuing, you acknowledge this.</p>
+      <ul>
+        <li>Every login attempt, page visit and session time is recorded.</li>
+        <li>Your IP address, approximate location and device details are logged with each session.</li>
+        <li>Repeated failed logins are detected and reported to CIB Command.</li>
+        <li>Session data is forwarded to CIB Forensics for review, whether or not the login succeeds.</li>
+      </ul>
+      <p style="font-size:11px;color:#4F5870">This portal is protected under CIB Directive 7-Alpha and San Andreas Digital Security Statutes. Unauthorized access is a criminal offense.</p>
+    </div>
+    <button class="pe-tab" type="button" aria-expanded="false"><span style="color:#B5443A">⚠</span>Monitoring</button>
+  </div>
+  <div class="pe-corner r pe-login-only">
+    <div class="pe-drawer" role="region" aria-label="Visitor data">
+      <div class="pe-dh" style="color:#B89B55">WHAT THIS CONNECTION SHOWS</div>
+      <div class="pe-rg">NETWORK</div>
+      <div class="pe-row"><span>IP address</span><b id="surv-ip">Fetching…</b></div>
+      <div class="pe-row"><span>Region</span><b id="surv-region">Fetching…</b></div>
+      <div class="pe-row"><span>ISP / Org</span><b id="surv-isp">Fetching…</b></div>
+      <div class="pe-rg">DEVICE</div>
+      <div class="pe-row"><span>Browser</span><b id="info-browser">—</b></div>
+      <div class="pe-row"><span>OS</span><b id="info-os">—</b></div>
+      <div class="pe-row"><span>Screen</span><b id="info-screen">—</b></div>
+      <div class="pe-row"><span>CPU cores</span><b id="info-cores">—</b></div>
+      <div class="pe-rg">SESSION</div>
+      <div class="pe-row"><span>Language</span><b id="info-lang">—</b></div>
+      <div class="pe-row"><span>Timezone</span><b id="info-tz">—</b></div>
+      <div class="pe-row"><span>Session ref</span><b id="surv-session-ref">—</b></div>
+      <p style="font-size:11px;color:#4F5870">Shown to you so you can see what your browser reveals. Nothing here is sent anywhere except the IP lookup above.</p>
+    </div>
+    <button class="pe-tab" type="button" aria-expanded="false"><span style="width:6px;height:6px;border-radius:50%;background:#6E9A6A"></span>Visitor data · live</button>
+  </div>
+  <div id="pe-status" class="pe-login-only">SECURE CHANNEL ACTIVE · © 2026 CENTRAL INVESTIGATION BUREAU</div>
+</div>
+
+<div id="pe-flash" aria-hidden="true"><div class="a">ACCESS GRANTED</div><div class="b"></div></div>
+
+
+<!-- SHELL -->
+<div class="nexus-shell">
+
+  <!-- MAIN -->
+  <div class="nx-main">
+
+    <!-- Panel header -->
+    <div class="nx-panel-header">
+      <button type="button" class="pe-back" onclick="PortalEye.backToEye()">← NEXUS</button>
+      <div>
+        <div class="nx-panel-breadcrumb" id="panelBreadcrumb">NEXUS · PORTAL</div>
+        <div class="nx-panel-title" id="panelTitle">Dashboard</div>
+        <div class="nx-panel-sub" id="panelSub">Command overview · Active session</div>
+      </div>
+      <div id="panelBadge"></div>
+    </div>
+
+    <!-- DASHBOARD PANEL (the eye replaces it on this page) -->
+    <div class="nx-panel panel-active" id="panel-dashboard"></div>
+
+    <!-- GUIDEBOOK PANEL -->
+    <div class="nx-panel" id="panel-guidebook">
+      <div class="lp-card">
+        <div class="lp-eyebrow">Official Document · Internal Use Only</div>
+        <div class="lp-title">CIB Official Guidebook</div>
+        <div class="lp-divider"></div>
+        <div class="lp-desc">Complete operational manual covering CIB standard procedures, chain of command, rules of engagement, division protocols, and conduct expectations for all CIB personnel. All detectives are expected to have read and understood the contents of this document in full before commencing field duties.</div>
+        <div class="lp-tags"><span class="lp-tag lp-tag-r">Internal</span><span class="lp-tag lp-tag-i">All Personnel</span></div>
+      </div>
+      <div class="lp-embed" aria-label="CIB Guidebook document">
+        <iframe class="lp-embed-frame" title="CIB Official Guidebook" src="about:blank" data-doc="guidebook" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <div class="lp-embed-bar">
+        <span class="lp-embed-hint">Preview below · Use new tab for full editor</span>
+        <a class="lp-open-btn" href="#" data-doc-open="guidebook" target="_blank" rel="noopener noreferrer">Open in new tab <span class="lp-open-btn-arrow">↗</span></a>
+      </div>
+      <div class="lp-info-strip">
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Maintained By</div><div class="lp-info-cell-value">CIB Command</div></div>
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Access Level</div><div class="lp-info-cell-value">All CIB Personnel</div></div>
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Format</div><div class="lp-info-cell-value">Google Document</div></div>
+      </div>
+    </div>
+
+    <!-- PENAL CODES PANEL -->
+    <div class="nx-panel" id="panel-penal">
+      <div class="lp-card">
+        <div class="lp-eyebrow">State Legislature · Reference Document</div>
+        <div class="lp-title">San Andreas Penal Code</div>
+        <div class="lp-divider"></div>
+        <div class="lp-desc">Official penal code of the State of San Andreas. The definitive reference for all criminal charges, applicable statutes, sentencing guidelines, and legal definitions used in CIB case prosecution. Detectives must consult this document when building charges against suspects to ensure evidentiary compliance.</div>
+        <div class="lp-tags"><span class="lp-tag lp-tag-i">LEO Reference</span><span class="lp-tag lp-tag-i">State Legislature</span></div>
+      </div>
+      <div class="lp-embed" aria-label="San Andreas Penal Code">
+      </div>
+      <div class="lp-embed-bar">
+        <span class="lp-embed-hint">The Penal Code is on the Executive RP Codex</span>
+        <a class="lp-open-btn" href="https://www.codex.executiverp.com/" target="_blank" rel="noopener noreferrer">Open Penal Codes <span class="lp-open-btn-arrow">↗</span></a>
+      </div>
+      <div class="lp-info-strip">
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Jurisdiction</div><div class="lp-info-cell-value">State of San Andreas</div></div>
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Authority</div><div class="lp-info-cell-value">SAPD Commissioner's Office</div></div>
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Format</div><div class="lp-info-cell-value">Executive RP Codex</div></div>
+      </div>
+    </div>
+
+    <!-- DIRECTORY PANEL -->
+    <div class="nx-panel" id="panel-directory">
+      <div class="lp-card">
+        <div class="lp-eyebrow">Classified Repository · All Divisions</div>
+        <div class="lp-title">CIB Complete Files Directory</div>
+        <div class="lp-divider"></div>
+        <div class="lp-desc">Master directory of all CIB case files, operation archives, intelligence reports, surveillance logs, evidence documentation, and divisional records across GRD and CID. This repository is the single source of truth for all Bureau investigative activity. Unauthorized access or disclosure constitutes a federal offense under the SAPD Intelligence Act.</div>
+        <div class="lp-tags"><span class="lp-tag lp-tag-ts">Top Secret</span><span class="lp-tag lp-tag-i">All Divisions</span></div>
+      </div>
+      <div class="lp-embed" aria-label="CIB files directory">
+        <iframe class="lp-embed-frame" title="CIB Complete Files Directory" id="nxDirectoryFrame" src="about:blank" data-doc="directory" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <div class="lp-embed-bar">
+        <span class="lp-embed-hint">Folder preview · Full Drive UI in new tab</span>
+        <a class="lp-open-btn" id="nxDirectoryOpen" href="#" data-doc-open="directory" target="_blank" rel="noopener noreferrer">Open in new tab <span class="lp-open-btn-arrow">↗</span></a>
+      </div>
+      <div class="lp-info-strip">
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Hosted On</div><div class="lp-info-cell-value">Google Drive</div></div>
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Access Level</div><div class="lp-info-cell-value">Top Secret · Cleared</div></div>
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Covers</div><div class="lp-info-cell-value">GRD · CID · All Cases</div></div>
+      </div>
+    </div>
+
+    <!-- WEEKLY REPORT -->
+    <div class="nx-panel" id="panel-weekly-report">
+      <div class="lp-card">
+        <div class="lp-eyebrow">Documents · Recurring submission</div>
+        <div class="lp-title">Weekly Report</div>
+        <div class="lp-divider"></div>
+        <div class="lp-desc">Select <strong>CIB</strong> or <strong>GIU</strong> to load the corresponding weekly report Google Document. A preview is embedded below; open in a new tab for full editing and tab navigation.</div>
+        <div class="lp-tags"><span class="lp-tag lp-tag-r">Internal</span><span class="lp-tag lp-tag-i">Weekly</span></div>
+      </div>
+      <div class="nx-weekly-report-toolbar" role="tablist" aria-label="Weekly report type">
+        <button type="button" class="nx-weekly-report-tab is-active" role="tab" aria-selected="true" data-weekly="cib" onclick="showWeeklyReport('cib')">CIB</button>
+        <button type="button" class="nx-weekly-report-tab nx-weekly-giu-gated" role="tab" aria-selected="false" data-weekly="giu" onclick="showWeeklyReport('giu')">GIU</button>
+      </div>
+      <div class="lp-embed" aria-label="Weekly report document preview">
+        <iframe id="nxWeeklyReportFrame" class="lp-embed-frame" title="Weekly report preview"
+          src="about:blank"
+          loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <div class="lp-embed-bar">
+        <span class="lp-embed-hint">Preview embedded · Full editor in Google Docs</span>
+        <a id="nxWeeklyReportOpenTab" class="lp-open-btn" href="#" target="_blank" rel="noopener noreferrer">Open in new tab <span class="lp-open-btn-arrow">↗</span></a>
+      </div>
+      <div class="lp-info-strip">
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Variants</div><div class="lp-info-cell-value">CIB · GIU</div></div>
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Format</div><div class="lp-info-cell-value">Google Document</div></div>
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Cadence</div><div class="lp-info-cell-value">Weekly</div></div>
+      </div>
+    </div>
+
+    <!-- WEAPONS PANEL -->
+    <div class="nx-panel" id="panel-weapons">
+      <div class="lp-card lp-red">
+        <div class="lp-eyebrow">GRD Intelligence · Active Monitoring</div>
+        <div class="lp-title">Weapon Trafficking Tracker</div>
+        <div class="lp-divider"></div>
+        <div class="lp-desc">Live tracker of known illegal arms networks operating within San Andreas. Maintained by the Gang Recon Division, this board includes active supply routes, seizure records, known distributors, inter-agency coordination logs, and ongoing interdiction efforts. Updated in real time by GRD field officers. Access restricted to GRD & CID personnel and CIB Command.</div>
+        <div class="lp-tags"><span class="lp-tag lp-tag-ts">Top Secret</span><span class="lp-tag" style="background:rgba(192,57,43,0.1);color:var(--red-alert);border:1px solid rgba(192,57,43,0.3);">CIB Eyes Only</span></div>
+      </div>
+      <div class="lp-embed" aria-label="Weapon trafficking tracker">
+        <iframe class="lp-embed-frame" title="Weapon Trafficking Tracker" id="nxWeaponsFrame" src="about:blank" data-doc="weapons" allow="fullscreen" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <div class="lp-embed-bar">
+        <span class="lp-embed-hint">Google Sheet · Full board in new tab</span>
+        <a class="lp-open-btn" id="nxWeaponsOpen" href="#" data-doc-open="weapons" target="_blank" rel="noopener noreferrer">Open in new tab <span class="lp-open-btn-arrow">↗</span></a>
+      </div>
+      <div class="lp-info-strip">
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Platform</div><div class="lp-info-cell-value">Google Sheet</div></div>
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Maintained By</div><div class="lp-info-cell-value">Gang Recon Division</div></div>
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Status</div><div class="lp-info-cell-value" style="color:var(--red-alert);">Active Monitoring</div></div>
+      </div>
+    </div>
+
+    <!-- GANG INTEL PANEL -->
+    <div class="nx-panel" id="panel-gang">
+      <div class="lp-card lp-orange">
+        <div class="lp-eyebrow">GRD Intelligence · Statewide Coverage</div>
+        <div class="lp-title">Gang Intelligence — State of San Andreas</div>
+        <div class="lp-divider"></div>
+        <div class="lp-desc">Comprehensive gang intelligence database maintained by the Gang Recon Division. Covers all active and monitored criminal organizations operating across San Andreas — including territorial boundaries, leadership hierarchies, threat level assessments, known associates, and historical activity records. Primary tool for tracking organized criminal networks statewide.</div>
+        <div class="lp-tags"><span class="lp-tag lp-tag-ts">Top Secret</span><span class="lp-tag lp-tag-o">GRD Database</span><span class="lp-tag lp-tag-i">Statewide</span></div>
+        <a class="lp-open-btn" href="gangintel/gang.html" style="background:var(--orange);">Open Intel Database <span class="lp-open-btn-arrow">›</span></a>
+      </div>
+      <div class="lp-info-strip">
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Division</div><div class="lp-info-cell-value">Gang Recon Division</div></div>
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Coverage</div><div class="lp-info-cell-value">Statewide · All Factions</div></div>
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Classification</div><div class="lp-info-cell-value" style="color:var(--orange);">Top Secret</div></div>
+      </div>
+    </div>
+
+    <!-- INFORMANT PANEL -->
+    <div class="nx-panel" id="panel-informant">
+      <div class="lp-card lp-red">
+        <div class="lp-eyebrow">Classified Registry · Handler Access Only</div>
+        <div class="lp-title">CIB Informant Registry</div>
+        <div class="lp-divider"></div>
+        <div class="lp-desc">Secure database of all active, inactive, and burned informants currently registered with the Central Investigation Bureau. Includes handler assignments, gang affiliations, active tasking, and handler notes. Identities are strictly classified. Access is restricted to the assigned handler and CIB Command only. Unauthorized disclosure of informant identities is a federal offense and may endanger lives.</div>
+        <div class="lp-tags"><span class="lp-tag lp-tag-ts">Top Secret</span><span class="lp-tag" style="background:rgba(192,57,43,0.1);color:var(--red-alert);border:1px solid rgba(192,57,43,0.3);">Handler Eyes Only</span><span class="lp-tag lp-tag-i">33 Registered</span></div>
+        <a class="lp-open-btn" href="informantregistry/informant.html">Open Registry <span class="lp-open-btn-arrow">›</span></a>
+      </div>
+      <div class="lp-info-strip">
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Total Registered</div><div class="lp-info-cell-value">33 Informants</div></div>
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Access</div><div class="lp-info-cell-value">Handler + Command Only</div></div>
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Classification</div><div class="lp-info-cell-value" style="color:var(--red-alert);">Top Secret</div></div>
+      </div>
+    </div>
+
+    <!-- INVESTIGATION REPORTS PANEL -->
+    <div class="nx-panel" id="panel-reports">
+      <div class="lp-card" style="border-top:2px solid #4fc3f7;background:linear-gradient(135deg,rgba(10,20,40,0.5),transparent);">
+        <div class="lp-eyebrow">CID &mdash; Form 0001 &middot; Criminal Investigation Division</div>
+        <div class="lp-title">Investigation Reports</div>
+        <div class="lp-divider"></div>
+        <div class="lp-desc">Secure repository for all formal Investigation Reports filed by CIB detectives. Each report covers the complete documentation of a criminal case including victim and suspect details, witness affidavits, forensic evidence, autopsy results, and final case closure. Reports can be created, edited, and exported as official PDF documents matching the CID Form 0001 standard format.</div>
+        <div class="lp-tags"><span class="lp-tag lp-tag-ts">Top Secret</span><span class="lp-tag lp-tag-r">CIB Only</span><span class="lp-tag lp-tag-i">Form 0001</span></div>
+        <a class="lp-open-btn" href="reports/reports.html" style="background:#4fc3f7;color:#0a0f1e;">Open Reports Module <span class="lp-open-btn-arrow">&rsaquo;</span></a>
+      </div>
+      <div class="lp-info-strip">
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Maintained By</div><div class="lp-info-cell-value">Criminal Investigation Division</div></div>
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Export Format</div><div class="lp-info-cell-value">PDF &middot; CID Form 0001</div></div>
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Classification</div><div class="lp-info-cell-value" style="color:#4fc3f7;">Top Secret</div></div>
+      </div>
+    </div>
+
+
+    <!-- PUBLIC ANNOUNCEMENTS PANEL -->
+    <div class="nx-panel" id="panel-announcements">
+
+      <!-- Header card -->
+      <div class="lp-card" style="border-top:2px solid #4fc3f7;background:linear-gradient(135deg,rgba(10,20,40,0.6),transparent);">
+        <div class="lp-eyebrow">CIB Public Affairs · External Communications</div>
+        <div class="lp-title">Public Announcements</div>
+        <div class="lp-divider"></div>
+        <div class="lp-desc">Central hub for managing all public-facing content published on the CIB website. Use the sections below to draft and publish press releases, recruit notices, community advisories, and official departmental statements. All content published here is visible to the public — review carefully before submitting. Managed by CIB Command and Public Affairs.</div>
+        <div class="lp-tags">
+          <span class="lp-tag" style="background:rgba(79,195,247,0.1);color:#4fc3f7;border:1px solid rgba(79,195,247,0.3);">Public Facing</span>
+          <span class="lp-tag lp-tag-i">Command · Public Affairs</span>
+        </div>
+      </div>
+
+      <!-- Announcement sub-pages grid -->
+      <div style="padding:28px 32px 0;">
+        <div style="font-family:'Roboto Mono',monospace;font-size:9px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:16px;">
+          &#9679; Select a page to manage
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;">
+
+          <!-- Press Releases -->
+          <a href="pa.html" class="ann-card" style="text-decoration:none;">
+            <div class="ann-card-inner">
+              <div class="ann-card-icon-wrap" style="border-color:rgba(79,195,247,0.25);background:rgba(79,195,247,0.06);">
+                <svg viewBox="0 0 24 24" style="fill:#4fc3f7;width:20px;height:20px;"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8l8 5 8-5v10zm-8-7L4 6h16l-8 5z"/></svg>
+              </div>
+              <div class="ann-card-body">
+                <div class="ann-card-title" style="color:#4fc3f7;">Press Releases</div>
+                <div class="ann-card-desc">Manage official CIB press statements, operation announcements, and media communications. Publish directly to the public press room.</div>
+                <div class="ann-card-footer">
+                  <span class="ann-card-tag" style="color:#4fc3f7;border-color:rgba(79,195,247,0.25);">PAO MANAGER</span>
+                  <span class="ann-card-arrow" style="color:#4fc3f7;">→</span>
+                </div>
+              </div>
+            </div>
+          </a>
+
+          <!-- Recruitment -->
+          <!--
+            TO SET THE URL: replace the href="#" below with the full URL of your
+            recruitment / join page, e.g. href="https://your-cib-site.com/recruit"
+          -->
+          <a href="#" target="_blank" rel="noopener noreferrer" class="ann-card" style="text-decoration:none;">
+            <div class="ann-card-inner">
+              <div class="ann-card-icon-wrap" style="border-color:rgba(201,168,76,0.25);background:rgba(201,168,76,0.06);">
+                <svg viewBox="0 0 24 24" style="fill:var(--gold);width:20px;height:20px;"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+              </div>
+              <div class="ann-card-body">
+                <div class="ann-card-title" style="color:var(--gold);">Recruitment</div>
+                <div class="ann-card-desc">Active hiring notices, application windows, and joining requirements for CIB divisions.</div>
+                <div class="ann-card-footer">
+                  <span class="ann-card-tag" style="color:var(--gold);border-color:rgba(201,168,76,0.25);">OPEN RECRUITMENT</span>
+                  <span class="ann-card-arrow" style="color:var(--gold);">↗</span>
+                </div>
+              </div>
+            </div>
+          </a>
+
+          <!-- Community Advisories -->
+          <!--
+            TO SET THE URL: replace the href="#" below with the full URL of your
+            advisories / notices page, e.g. href="https://your-cib-site.com/advisories"
+          -->
+          <a href="#" target="_blank" rel="noopener noreferrer" class="ann-card" style="text-decoration:none;">
+            <div class="ann-card-inner">
+              <div class="ann-card-icon-wrap" style="border-color:rgba(230,126,34,0.25);background:rgba(230,126,34,0.06);">
+                <svg viewBox="0 0 24 24" style="fill:#E67E22;width:20px;height:20px;"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+              </div>
+              <div class="ann-card-body">
+                <div class="ann-card-title" style="color:#E67E22;">Community Advisories</div>
+                <div class="ann-card-desc">Public safety warnings, area alerts, and community notices issued by CIB.</div>
+                <div class="ann-card-footer">
+                  <span class="ann-card-tag" style="color:#E67E22;border-color:rgba(230,126,34,0.25);">ADVISORY</span>
+                  <span class="ann-card-arrow" style="color:#E67E22;">↗</span>
+                </div>
+              </div>
+            </div>
+          </a>
+
+          <!-- Official Statements -->
+          <!--
+            TO SET THE URL: replace the href="#" below with the full URL of your
+            official statements page, e.g. href="https://your-cib-site.com/statements"
+          -->
+          <a href="#" target="_blank" rel="noopener noreferrer" class="ann-card" style="text-decoration:none;">
+            <div class="ann-card-inner">
+              <div class="ann-card-icon-wrap" style="border-color:rgba(39,174,96,0.25);background:rgba(39,174,96,0.06);">
+                <svg viewBox="0 0 24 24" style="fill:#27AE60;width:20px;height:20px;"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zm-5 4h8v2H8v-2zm0 4h5v2H8v-2z"/></svg>
+              </div>
+              <div class="ann-card-body">
+                <div class="ann-card-title" style="color:#27AE60;">Official Statements</div>
+                <div class="ann-card-desc">Formal departmental positions, policy declarations, and command-issued public statements.</div>
+                <div class="ann-card-footer">
+                  <span class="ann-card-tag" style="color:#27AE60;border-color:rgba(39,174,96,0.25);">OFFICIAL</span>
+                  <span class="ann-card-arrow" style="color:#27AE60;">↗</span>
+                </div>
+              </div>
+            </div>
+          </a>
+
+          <!-- Wanted Notices -->
+          <!--
+            TO SET THE URL: replace the href="#" below with the full URL of your
+            wanted / most-wanted page, e.g. href="https://your-cib-site.com/wanted"
+          -->
+          <a href="#" target="_blank" rel="noopener noreferrer" class="ann-card" style="text-decoration:none;">
+            <div class="ann-card-inner">
+              <div class="ann-card-icon-wrap" style="border-color:rgba(192,57,43,0.3);background:rgba(192,57,43,0.06);">
+                <svg viewBox="0 0 24 24" style="fill:var(--red-alert);width:20px;height:20px;"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 4c1.4 0 2.8.5 3.9 1.5L5.5 16.9C4.5 15.8 4 14.4 4 13c0-3.9 3.6-7 8-7zm0 14c-1.4 0-2.8-.5-3.9-1.5l10.4-10.4c1 1.1 1.5 2.5 1.5 3.9 0 3.9-3.6 7-8 7z"/></svg>
+              </div>
+              <div class="ann-card-body">
+                <div class="ann-card-title" style="color:var(--red-alert);">Wanted Notices</div>
+                <div class="ann-card-desc">Public wanted bulletins, active warrants, and persons of interest published for community awareness.</div>
+                <div class="ann-card-footer">
+                  <span class="ann-card-tag" style="color:var(--red-alert);border-color:rgba(192,57,43,0.3);">WANTED</span>
+                  <span class="ann-card-arrow" style="color:var(--red-alert);">↗</span>
+                </div>
+              </div>
+            </div>
+          </a>
+
+          <!-- Event Notices -->
+          <!--
+            TO SET THE URL: replace the href="#" below with the full URL of your
+            events / calendar page, e.g. href="https://your-cib-site.com/events"
+          -->
+          <a href="#" target="_blank" rel="noopener noreferrer" class="ann-card" style="text-decoration:none;">
+            <div class="ann-card-inner">
+              <div class="ann-card-icon-wrap" style="border-color:rgba(155,89,182,0.25);background:rgba(155,89,182,0.06);">
+                <svg viewBox="0 0 24 24" style="fill:#9B59B6;width:20px;height:20px;"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7v-5z"/></svg>
+              </div>
+              <div class="ann-card-body">
+                <div class="ann-card-title" style="color:#9B59B6;">Event Notices</div>
+                <div class="ann-card-desc">Scheduled operations, community events, training exercises, and public-facing CIB activities.</div>
+                <div class="ann-card-footer">
+                  <span class="ann-card-tag" style="color:#9B59B6;border-color:rgba(155,89,182,0.25);">EVENTS</span>
+                  <span class="ann-card-arrow" style="color:#9B59B6;">↗</span>
+                </div>
+              </div>
+            </div>
+          </a>
+
+        </div>
+      </div>
+
+      <!-- Info strip -->
+      <div class="lp-info-strip" style="margin-top:28px;">
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Maintained By</div><div class="lp-info-cell-value">CIB Command · Public Affairs</div></div>
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Visibility</div><div class="lp-info-cell-value" style="color:#4fc3f7;">Public · External</div></div>
+        <div class="lp-info-cell"><div class="lp-info-cell-label">Review Required</div><div class="lp-info-cell-value">Before All Publications</div></div>
+      </div>
+
+    </div><!-- /panel-announcements -->
+
+  </div><!-- /nx-main -->
+</div><!-- /nexus-shell -->
+
+<div id="inf-toast" style="position:fixed;bottom:28px;right:28px;z-index:22000;display:flex;flex-direction:column;gap:8px;pointer-events:none;"></div>
+
+
+<!-- NMAIL FULLSCREEN -->
+<div id="nxMailOverlay" class="is-hidden" aria-hidden="true">
+  <div class="nx-mail-backdrop" onclick="NxMail.close()" aria-hidden="true"></div>
+    <div class="nx-mail-shell nx-gmail-shell" role="dialog" aria-modal="true" aria-label="NMAIL" onclick="event.stopPropagation()">
+      <header class="nx-gmail-topbar">
+        <div class="nx-gmail-brand-block">
+          <span class="nx-gmail-brand">NMAIL</span>
+          <span class="nx-gmail-chip">TS · secure internal mail</span>
+        </div>
+        <div class="nx-gmail-search-wrap">
+          <div class="nx-gmail-search-inner" role="search">
+            <span class="nx-gmail-search-glyph" aria-hidden="true">⌕</span>
+            <input type="text" class="nx-gmail-search-input" disabled placeholder="Search mail (coming soon)" aria-label="Search (coming soon)" />
+          </div>
+        </div>
+        <div class="nx-gmail-top-actions">
+          <button type="button" class="nx-gmail-icon-btn nx-mail-close-gmail" onclick="NxMail.close()" aria-label="Close NMAIL">&times;</button>
+        </div>
+      </header>
+
+      <div class="nx-gmail-frame">
+        <aside class="nx-gmail-sidebar" aria-label="Mail navigation">
+          <button type="button" class="nx-gmail-compose-pill" id="nxMailComposeFab" title="New message">
+            <svg class="nx-gmail-compose-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            Compose
+          </button>
+
+          <nav class="nx-gmail-nav-links">
+            <div class="nx-gmail-nav-item is-active" role="presentation">
+              <span class="nx-gmail-nav-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" d="M19 3H4.99c-1.1 0-1.98.89-1.98 2L3 19c0 1.1.89 2 1.99 2H19c1.1 0 2-.9 2-2V5c0-1.11-.9-2-2-2zm0 12h-4c0 1.66-1.35 3-3 3s-3-1.34-3-3H4.99V5H19v10z"/></svg></span>
+              <span class="nx-gmail-nav-txt">Inbox</span>
+              <span class="nx-gmail-nav-tag" id="nxMailNavUnreadBadge" aria-live="polite"></span>
+            </div>
+            <div class="nx-gmail-nav-item is-muted" aria-disabled="true" title="Coming soon">
+              <span class="nx-gmail-nav-ic" aria-hidden="true">★</span>
+              <span class="nx-gmail-nav-txt">Starred</span>
+            </div>
+            <div class="nx-gmail-nav-item is-muted" aria-disabled="true" title="Coming soon">
+              <span class="nx-gmail-nav-ic" aria-hidden="true">⏷</span>
+              <span class="nx-gmail-nav-txt">Snoozed</span>
+            </div>
+          </nav>
+        </aside>
+
+        <section class="nx-gmail-pane-list" aria-label="Conversation list">
+          <header class="nx-gmail-pane-list-head">
+            <div class="nx-gmail-list-tabs">
+              <button type="button" class="nx-gmail-tab is-active">Primary</button>
+              <button type="button" class="nx-gmail-tab" disabled>Promotions</button>
+              <button type="button" class="nx-gmail-tab" disabled>Social</button>
+            </div>
+          </header>
+          <div class="nx-gmail-list-toolbar-row">
+            <button type="button" class="nx-gmail-mini-ic disabled" disabled title="Select">&nbsp;</button>
+            <button type="button" class="nx-gmail-mini-ic" id="nxMailRefreshList" title="Refresh">↻</button>
+          </div>
+          <div class="nx-gmail-thread-scroll" id="nxMailThreadList"></div>
+        </section>
+
+        <section class="nx-gmail-pane-read" aria-label="Read mail">
+          <div class="nx-gmail-read-toolbar" aria-hidden="false">
+            <div class="nx-gmail-read-toolbar-inner">
+              <button type="button" class="nx-gmail-toolbar-ic disabled" disabled title="Archive">&nbsp;</button>
+              <button type="button" class="nx-gmail-toolbar-ic disabled" disabled title="Spam">&nbsp;</button>
+              <button type="button" class="nx-gmail-toolbar-ic disabled" disabled title="Mark unread">&nbsp;</button>
+              <span class="nx-gmail-toolbar-gap"></span>
+              <button type="button" class="nx-gmail-toolbar-ic disabled" disabled title="Star">★</button>
+            </div>
+          </div>
+          <header class="nx-gmail-thread-subject-slot" id="nxMailThreadHeader"></header>
+
+          <div class="nx-gmail-conv-scroll" id="nxMailConvScroll">
+            <div id="nxMailMsgs" class="nx-gmail-msgs-host"><div class="nx-mail-empty">Select a conversation on the left or tap Compose.</div></div>
+
+            <footer id="nxMailComposer" class="nx-gmail-reply-sheet" role="presentation">
+              <div class="nx-msgs-conv-shell nx-msgs-conv-shell--reply" role="presentation">
+                <div class="nx-mail-msg-cells nx-msg-cells nx-msg-cells--conv">
+                  <article class="nx-mail-msg-email nx-gmail-msg nx-gmail-reply-compose is-received">
+                    <header class="nx-mail-msg-email-hdr nx-gmail-msg-strip">
+                      <div class="nx-mail-msg-email-row nx-gmail-reply-top-row">
+                        <span class="nx-mail-msg-email-k">Draft reply</span>
+                        <div class="nx-mail-msg-email-v">
+                          <span class="nx-gmail-reply-draft-label">Not sent — tap Send to deliver to this thread.</span>
+                        </div>
+                      </div>
+                      <div class="nx-mail-msg-email-row">
+                        <span class="nx-mail-msg-email-k">To</span>
+                        <div class="nx-mail-msg-email-v">
+                          <div id="nxMailReplyMeta"></div>
+                        </div>
+                      </div>
+                    </header>
+                    <div class="nx-mail-msg-email-body nx-gmail-reply-compose-body nx-mail-attach-drop-zone" id="nxMailReplyDropZone">
+                      <textarea id="nxMailReplyBody" class="nx-gmail-reply-textarea nx-mail-msg-native-ta" placeholder="Write your reply…"></textarea>
+                      <label class="nx-gmail-label-sm">Attachments — upload to Nexus storage when added</label>
+                      <div class="nx-mail-reply-attach-add-row">
+                        <button type="button" id="nxMailReplyAttachPickBtn" class="nx-mail-mini-filepick">Choose files…</button>
+                        <input type="file" id="nxMailReplyFileInp" class="nx-mail-visually-hidden-file" multiple title="Attachments" tabindex="-1" aria-hidden="true" />
+                      </div>
+                      <div id="nxMailReplyImgList" class="nx-mail-reply-attach-list" aria-live="polite"></div>
+                      <div class="nx-gmail-reply-footer">
+                        <button type="button" id="nxMailSendReplyBtn" class="nx-gmail-send-submit">Send</button>
+                      </div>
+                    </div>
+                  </article>
+                </div>
+              </div>
+            </footer>
+          </div>
+        </section>
+
+      </div>
+
+        <div class="nx-mail-compose-overlay nx-gmail-compose-overlay" id="nxMailComposeModal" aria-hidden="true">
+        <div class="nx-mail-compose-modal gmail-compose" onclick="event.stopPropagation()">
+          <header class="gmail-cm-titlebar">
+            <span class="gmail-cm-title" id="nxMailComposeTitle">New message</span>
+            <div class="gmail-cm-win-btns">
+              <button type="button" class="gmail-cm-win-btn" id="nxMailComposeMinBtn" title="Minimize" aria-label="Minimize">−</button>
+              <button type="button" class="gmail-cm-win-btn" id="nxMailComposeMaxBtn" title="Full screen" aria-label="Full screen">⤢</button>
+              <button type="button" class="gmail-cm-win-btn gmail-cm-close" id="nxMailComposeCloseBtn" title="Close" aria-label="Close">×</button>
+            </div>
+          </header>
+            <div class="gmail-cm-sheet nx-mail-attach-drop-zone" id="nxMailComposeDropZone">
+            <div class="gmail-cm-field-row gmail-cm-to-row">
+              <span class="gmail-cm-label">To</span>
+              <div class="gmail-cm-field-grow gmail-cm-recip-grow">
+                <div class="gmail-cm-recip-editor">
+                  <div id="nxMailComposeToChips" class="gmail-cm-chips" aria-live="polite"></div>
+                  <div class="gmail-cm-recip-inputline">
+                    <input type="text" id="nxMailComposeTo" class="gmail-cm-input gmail-cm-recip-draft" autocomplete="off" spellcheck="false" placeholder="Search directory — pick a name to add, or type a badge and press Enter" />
+                  </div>
+                </div>
+                <div class="nx-mail-dir-sug gmail-cm-dir-sug" id="nxMailDirSuggestTo"></div>
+              </div>
+              <div class="gmail-cm-cc-bcc">
+                <button type="button" class="gmail-cm-inline-link" id="nxMailComposeCcBtn">Cc</button>
+                <button type="button" class="gmail-cm-inline-link" id="nxMailComposeBccBtn">Bcc</button>
+              </div>
+            </div>
+            <div class="gmail-cm-field-row is-hidden" id="nxMailComposeCcRow">
+              <span class="gmail-cm-label">Cc</span>
+              <div class="gmail-cm-field-grow gmail-cm-recip-grow">
+                <div class="gmail-cm-recip-editor">
+                  <div id="nxMailComposeCcChips" class="gmail-cm-chips" aria-live="polite"></div>
+                  <div class="gmail-cm-recip-inputline">
+                    <input type="text" id="nxMailComposeCcInp" class="gmail-cm-input gmail-cm-recip-draft" autocomplete="off" spellcheck="false" placeholder="Same as To — pick from list or type badge, Enter to add" />
+                  </div>
+                </div>
+                <div class="nx-mail-dir-sug gmail-cm-dir-sug" id="nxMailDirSuggestCc"></div>
+              </div>
+            </div>
+            <div class="gmail-cm-field-row is-hidden" id="nxMailComposeBccRow">
+              <span class="gmail-cm-label">Bcc</span>
+              <div class="gmail-cm-field-grow gmail-cm-recip-grow">
+                <div class="gmail-cm-recip-editor">
+                  <div id="nxMailComposeBccChips" class="gmail-cm-chips" aria-live="polite"></div>
+                  <div class="gmail-cm-recip-inputline">
+                    <input type="text" id="nxMailComposeBccInp" class="gmail-cm-input gmail-cm-recip-draft" autocomplete="off" spellcheck="false" placeholder="Hidden from other recipients — pick or type badge, Enter to add" />
+                  </div>
+                </div>
+                <div class="nx-mail-dir-sug gmail-cm-dir-sug" id="nxMailDirSuggestBcc"></div>
+              </div>
+            </div>
+            <div class="gmail-cm-field-row">
+              <span class="gmail-cm-label">Subject</span>
+              <input type="text" id="nxMailComposeSub" class="gmail-cm-input gmail-cm-line" placeholder="Subject…" spellcheck="true" />
+            </div>
+            <div class="gmail-cm-body-wrap">
+              <div id="nxMailComposeBody" class="gmail-cm-body" contenteditable="true" tabindex="0" data-placeholder="Compose message…"></div>
+            </div>
+            <div class="gmail-cm-img-row is-hidden" id="nxMailComposeImgRow">
+              <div class="gmail-cm-attach-stack">
+                <span class="gmail-cm-attach-hint">Drop files or choose — uploads start immediately (like Gmail); up to 15.</span>
+                <div class="gmail-cm-attach-add-row">
+                  <button type="button" class="gmail-cm-img-add-btn" id="nxMailComposeAttachPickBtn">Choose files…</button>
+                  <input type="file" id="nxMailComposeFileInp" class="nx-mail-visually-hidden-file" multiple tabindex="-1" aria-hidden="true" title="Attachments" />
+                </div>
+                <div id="nxMailComposeImgList" class="gmail-compose-attach-list" aria-live="polite"></div>
+              </div>
+            </div>
+            <div class="gmail-cm-toolbar-wrap" id="nxMailComposeToolbarWrap">
+              <div class="gmail-cm-toolbar" id="nxMailComposeToolbar">
+                <button type="button" class="gmail-tb-btn" data-cmd="undo" title="Undo">↶</button>
+                <button type="button" class="gmail-tb-btn" data-cmd="redo" title="Redo">↷</button>
+                <span class="gmail-tb-sep"></span>
+                <select class="gmail-tb-select" id="nxMailComposeFont" title="Font">
+                  <option value="sans-serif" selected>Sans Serif</option>
+                  <option value="serif">Serif</option>
+                  <option value="monospace">Monospace</option>
+                </select>
+                <select class="gmail-tb-select gmail-tb-narrow" id="nxMailComposeSize" title="Size">
+                  <option value="2">Normal</option>
+                  <option value="3">Slightly larger</option>
+                  <option value="4">Large</option>
+                  <option value="6">Small heading</option>
+                  <option value="7">Large heading</option>
+                </select>
+                <span class="gmail-tb-sep"></span>
+                <button type="button" class="gmail-tb-btn gmail-tb-strong" data-cmd="bold" title="Bold"><b>B</b></button>
+                <button type="button" class="gmail-tb-btn gmail-tb-italic" data-cmd="italic" title="Italic"><i>I</i></button>
+                <button type="button" class="gmail-tb-btn gmail-tb-under" data-cmd="underline" title="Underline"><u>U</u></button>
+                <span class="gmail-tb-sep"></span>
+                <button type="button" class="gmail-tb-btn" data-cmd="insertUnorderedList" title="Bullet list">•≡</button>
+                <button type="button" class="gmail-tb-btn" data-cmd="insertOrderedList" title="Numbered list">1.</button>
+                <button type="button" class="gmail-tb-btn" data-cmd="outdent" title="Decrease indent">«</button>
+                <button type="button" class="gmail-tb-btn" data-cmd="indent" title="Increase indent">»</button>
+                <button type="button" class="gmail-tb-btn" data-cmd="formatBlock" data-val="blockquote" title="Quote">❝</button>
+                <button type="button" class="gmail-tb-btn" data-cmd="removeFormat" title="Clear formatting">T̷</button>
+              </div>
+            </div>
+            <div id="nxMailComposeErr" class="gmail-cm-compose-err is-hidden" role="alert" aria-live="polite"></div>
+            <div class="gmail-cm-footer">
+              <div class="gmail-cm-footer-left">
+                <div class="gmail-cm-send-split">
+                  <button type="button" class="gmail-cm-send-main" id="nxMailComposeSendBtn">Send</button>
+                  <button type="button" class="gmail-cm-send-caret" id="nxMailComposeSendMenuBtn" title="Send options" aria-hidden="true" tabindex="-1">▾</button>
+                </div>
+                <button type="button" class="gmail-cm-icon-btn" id="nxMailComposeToolbarToggle" title="Text format (Aa)">Aa</button>
+                <button type="button" class="gmail-cm-icon-btn" id="nxMailComposeAttachBtn" title="Attachments">📎</button>
+                <button type="button" class="gmail-cm-icon-btn" id="nxMailComposeLinkBtn" title="Link">🔗</button>
+                <button type="button" class="gmail-cm-icon-btn" id="nxMailComposeImgBtn" title="Attachments">🖼</button>
+                <button type="button" class="gmail-cm-icon-btn gmail-cm-icon-muted" disabled title="—">▴</button>
+                <button type="button" class="gmail-cm-icon-btn gmail-cm-icon-muted" disabled title="—">✎</button>
+                <button type="button" class="gmail-cm-icon-btn gmail-cm-icon-muted" disabled title="—">⋮</button>
+              </div>
+              <button type="button" class="gmail-cm-trash" id="nxMailComposeDiscard" title="Discard draft">🗑</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+</div>
+
+<!-- GIU SAP OVERLAY -->
+<div id="giu-overlay" aria-hidden="true">
+  <div id="giu-flash"></div>
+  <div id="giu-shell">
+    <div id="giu-topbar">
+      <div id="giu-topbar-left">
+        <div id="giu-sap-label">SAP &middot; SPECIAL ACCESS PROGRAM</div>
+        <div id="giu-sap-sublabel">COMPARTMENTED &middot; EYES ONLY &middot; GIU CLEARANCE REQUIRED</div>
+      </div>
+      <div id="giu-topbar-right">
+        <span id="giu-clock">&#8212;</span>
+        <button id="giu-exit-btn" onclick="exitGIU()">&#9664; EXIT SAP</button>
+      </div>
+    </div>
+    <div id="giu-class-banner">
+      <div class="giu-banner-dots"><span></span><span></span><span></span></div>
+      <div id="giu-banner-text">TS/SCI // SPECIAL ACCESS PROGRAM // GIU EYES ONLY // UNAUTHORIZED ACCESS IS A CAPITAL OFFENSE</div>
+      <div class="giu-banner-dots"><span></span><span></span><span></span></div>
+    </div>
+    <div id="giu-main">
+      <div id="giu-header">
+        <div id="giu-logo-wrap">
+          <img id="giu-logo" src="images/GIU.png" alt="GIU" onerror="this.style.display='none'"/>
+          <div id="giu-logo-scan"></div>
+        </div>
+        <div id="giu-header-text">
+          <div id="giu-header-eyebrow">SPECIAL ACCESS PROGRAM &middot; ACTIVE</div>
+          <div id="giu-header-title">GANG INTELLIGENCE UNIT</div>
+          <div id="giu-header-sub">Los Santos Police Department &middot; Covert Operations Division</div>
+          <div id="giu-welcome-line">WELCOME, <span id="giu-callsign">&#8212;</span><span id="giu-welcome-cursor">&#9608;</span></div>
+        </div>
+      </div>
+      <div id="giu-defcon-wrap">
+        <div id="giu-defcon-label">CURRENT THREAT ASSESSMENT</div>
+        <div id="giu-defcon-row">
+          <div class="giu-defcon-level" data-level="1"><div class="giu-defcon-num">1</div><div class="giu-defcon-name">MAXIMUM</div></div>
+          <div class="giu-defcon-level" data-level="2"><div class="giu-defcon-num">2</div><div class="giu-defcon-name">SEVERE</div></div>
+          <div class="giu-defcon-level" data-level="3"><div class="giu-defcon-num">3</div><div class="giu-defcon-name">HIGH</div></div>
+          <div class="giu-defcon-level" data-level="4"><div class="giu-defcon-num">4</div><div class="giu-defcon-name">ELEVATED</div></div>
+          <div class="giu-defcon-level" data-level="5"><div class="giu-defcon-num">5</div><div class="giu-defcon-name">NORMAL</div></div>
+        </div>
+        <div id="giu-defcon-status-text">DEFCON <span id="giu-defcon-current">5</span> &mdash; <span id="giu-defcon-desc">NORMAL OPERATIONS</span></div>
+      </div>
+      <div id="giu-content-grid">
+        <div class="giu-section" id="giu-directives-section">
+          <div class="giu-section-header">
+            <div class="giu-section-eyebrow">GIU COMMAND &middot; STANDING ORDERS</div>
+            <div class="giu-section-title">ACTIVE DIRECTIVES</div>
+            <div class="giu-section-line"></div>
+          </div>
+          <div class="giu-section-body">
+            <p class="giu-section-desc">Operational directives issued by GIU Command to all active unit members. Directives supersede standard CIB protocols. Compliance is mandatory. Failure to execute constitutes a breach of special access obligations.</p>
+            <div class="giu-directive-tags">
+              <span class="giu-tag">GIU COMMAND ONLY</span>
+              <span class="giu-tag giu-tag-red">STANDING ORDERS</span>
+              <span class="giu-tag">COVERT OPS</span>
+            </div>
+            <a class="giu-btn" href="giu/directives.html">ACCESS DIRECTIVES <span class="giu-btn-arrow">&rsaquo;</span></a>
+          </div>
+        </div>
+        <div class="giu-section" id="giu-status-section">
+          <div class="giu-section-header">
+            <div class="giu-section-eyebrow">SAP &middot; SYSTEM STATUS</div>
+            <div class="giu-section-title">SESSION DETAILS</div>
+            <div class="giu-section-line"></div>
+          </div>
+          <div class="giu-status-grid">
+            <div class="giu-status-row"><span class="giu-status-label">Program</span><span class="giu-status-val">Gang Intelligence Unit</span></div>
+            <div class="giu-status-row"><span class="giu-status-label">Callsign</span><span class="giu-status-val giu-val-red" id="giu-status-callsign">&#8212;</span></div>
+            <div class="giu-status-row"><span class="giu-status-label">Classification</span><span class="giu-status-val giu-val-red">TS/SCI &middot; SAP</span></div>
+            <div class="giu-status-row"><span class="giu-status-label">Access Tier</span><span class="giu-status-val">GIU Compartmented</span></div>
+            <div class="giu-status-row"><span class="giu-status-label">Audit Log</span><span class="giu-status-val giu-val-active">&#9679; RECORDING</span></div>
+            <div class="giu-status-row"><span class="giu-status-label">Cover Protocol</span><span class="giu-status-val giu-val-active">&#9679; ACTIVE</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="giu-footer">
+      <span>GIU SAP &middot; GANG INTELLIGENCE UNIT &middot; LOS SANTOS POLICE DEPARTMENT &middot; ALL ACCESS IS LOGGED AND MONITORED</span>
+      <span id="giu-footer-right">TS/SCI // COMPARTMENTED // GIU EYES ONLY</span>
+    </div>
+  </div>
+</div>
+
+<script src="shared/scripts/portal-auth.js"></script>
+<script src="shared/scripts/site-ui.js"></script>
+<script src="scripts/nexus-mail.js"></script>
+<script src="scripts/portal-nexus.js"></script>
+<script src="scripts/portal-eye.js"></script>
+
+<!-- ═══════════════════════════════════════════════════════════
+     ONBOARDING SYSTEM — CPT. Jadda Quetzalli
+     Bahasa Indonesia · Audio per step · Highlight overlay
+     ═══════════════════════════════════════════════════════════ -->
+<style>
+/* ── Sidebar help button ── */
+.nx-help-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 8px 10px;
+  background: transparent;
+  border: 1px solid rgba(201,168,76,0.15);
+  color: rgba(201,168,76,0.5);
+  font-family: 'Roboto Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: left;
+}
+.nx-help-btn:hover {
+  background: rgba(201,168,76,0.07);
+  border-color: rgba(201,168,76,0.4);
+  color: var(--gold, #C9A84C);
+}
+.nx-help-btn svg {
+  flex-shrink: 0;
+  opacity: 0.7;
+  transition: opacity 0.2s;
+}
+.nx-help-btn:hover svg { opacity: 1; }
+
+/* ── Onboarding backdrop ──
+   No longer applies its own dark bg — spotlight box-shadow does all dimming.
+   Still used as a full-screen pointer-events catcher. */
+#ob-backdrop {
+  position:fixed;inset:0;z-index:8000;
+  background:transparent;
+  display:none;
+  pointer-events:none;
+}
+#ob-backdrop.ob-active { display:block; pointer-events:auto; }
+
+/* ── Spotlight cutout via box-shadow trick ──
+   ONE dark layer only. The element inside the spotlight is visible
+   because it gets z-index:8002 via .ob-target-highlight (added in JS). */
+#ob-spotlight {
+  position:fixed;
+  border-radius:4px;
+  box-shadow:
+    0 0 0 9999px rgba(0,0,0,0.82),          /* single dim layer — whole screen except cutout */
+    0 0 0 3px rgba(201,168,76,0.9),          /* gold ring just outside the element */
+    0 0 20px 4px rgba(201,168,76,0.4),       /* gold glow ring */
+    0 0 40px 8px rgba(201,168,76,0.15);      /* outer soft halo */
+  border:2px solid rgba(201,168,76,0.95);
+  transition:
+    top    0.42s cubic-bezier(0.22,1,0.36,1),
+    left   0.42s cubic-bezier(0.22,1,0.36,1),
+    width  0.42s cubic-bezier(0.22,1,0.36,1),
+    height 0.42s cubic-bezier(0.22,1,0.36,1),
+    opacity 0.25s ease;
+  z-index:8001;
+  pointer-events:none;
+  animation:ob-spotlight-pulse 2.5s ease-in-out infinite;
+}
+@keyframes ob-spotlight-pulse {
+  0%,100% {
+    box-shadow:
+      0 0 0 9999px rgba(0,0,0,0.82),
+      0 0 0 3px rgba(201,168,76,0.9),
+      0 0 20px 4px rgba(201,168,76,0.4),
+      0 0 40px 8px rgba(201,168,76,0.15);
+    border-color:rgba(201,168,76,0.95);
+  }
+  50% {
+    box-shadow:
+      0 0 0 9999px rgba(0,0,0,0.82),
+      0 0 0 4px rgba(255,210,80,1),
+      0 0 28px 6px rgba(201,168,76,0.55),
+      0 0 55px 12px rgba(201,168,76,0.22);
+    border-color:rgba(255,210,80,1);
+  }
+}
+#ob-spotlight.ob-hidden { opacity:0; width:0;height:0; pointer-events:none; }
+
+/* ── Lifted target element ──
+   Applied in JS to whichever element is being spotlighted.
+   Must sit ABOVE the spotlight (z-index:8002) so it's visible through the cutout. */
+.ob-target-highlight {
+  position:relative;
+  z-index:8002 !important;
+  /* Subtle brightness boost so it pops against the dim surround */
+  filter:brightness(1.12) saturate(1.1);
+  transition:filter 0.3s ease;
+}
+
+/* ── Dialog card ── */
+#ob-card {
+  position:fixed;
+  width:420px;
+  background:#080E1C;
+  border:1px solid rgba(201,168,76,0.25);
+  border-top:3px solid var(--gold,#C9A84C);
+  z-index:8010;
+  transition:
+    top     0.38s cubic-bezier(0.22,1,0.36,1),
+    left    0.38s cubic-bezier(0.22,1,0.36,1),
+    opacity 0.25s ease,
+    backdrop-filter 0.25s ease;
+  box-shadow:0 24px 64px rgba(0,0,0,0.7);
+  overflow:hidden;
+  /* Constrain card height so it never overflows the viewport */
+  max-height:calc(100vh - 32px);
+  display:flex;
+  flex-direction:column;
+  /* Smooth repositioning — never snap */
+  will-change: top, left, opacity;
+}
+/* ── Guide header ── */
+.ob-card-header {
+  display:flex;align-items:stretch;gap:0;
+  background:linear-gradient(135deg,rgba(12,20,40,1),rgba(8,14,28,1));
+  border-bottom:1px solid rgba(201,168,76,0.15);
+  position:relative;overflow:hidden;
+  flex-shrink:0;
+}
+.ob-card-header::before {
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse at 0% 50%,rgba(201,168,76,0.07),transparent 70%);
+}
+.ob-guide-photo-wrap {
+  width:90px;flex-shrink:0;position:relative;overflow:hidden;
+}
+.ob-guide-photo {
+  width:100%;height:100%;object-fit:cover;object-position:top center;
+  display:block;filter:grayscale(15%) contrast(1.05);
+}
+.ob-guide-photo-scan {
+  position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,rgba(201,168,76,0.7),transparent);
+  animation:ob-scan 3s ease-in-out infinite;
+}
+@keyframes ob-scan {
+  0%,100%{top:0;opacity:0} 10%{opacity:1} 90%{opacity:1} 0%{top:0} 100%{top:100%}
+  50%{top:50%}
+}
+.ob-guide-info {
+  padding:14px 16px;display:flex;flex-direction:column;justify-content:center;gap:3px;
+  position:relative;
+}
+.ob-guide-eyebrow {
+  font-family:'Roboto Mono',monospace;font-size:8px;letter-spacing:3px;
+  color:var(--gold,#C9A84C);text-transform:uppercase;opacity:0.7;
+}
+.ob-guide-name {
+  font-family:'Oswald',sans-serif;font-size:15px;letter-spacing:3px;
+  color:#fff;text-transform:uppercase;
+}
+.ob-guide-rank {
+  font-family:'Roboto Mono',monospace;font-size:9px;letter-spacing:2px;
+  color:rgba(240,237,228,0.45);text-transform:uppercase;margin-top:2px;
+}
+.ob-audio-indicator {
+  display:flex;align-items:center;gap:3px;margin-top:6px;
+}
+.ob-audio-bar {
+  width:2px;border-radius:1px;background:var(--gold,#C9A84C);opacity:0;
+  animation:ob-bar 1s ease-in-out infinite;
+}
+.ob-audio-bar:nth-child(1){height:6px;animation-delay:0s}
+.ob-audio-bar:nth-child(2){height:10px;animation-delay:0.15s}
+.ob-audio-bar:nth-child(3){height:7px;animation-delay:0.3s}
+.ob-audio-bar:nth-child(4){height:12px;animation-delay:0.1s}
+.ob-audio-bar:nth-child(5){height:5px;animation-delay:0.25s}
+.ob-audio-playing .ob-audio-bar { opacity:0.8; }
+@keyframes ob-bar {
+  0%,100%{transform:scaleY(0.4)} 50%{transform:scaleY(1)}
+}
+
+/* ── Volume control ── */
+.ob-volume-row {
+  display:flex;align-items:center;gap:8px;
+  padding:8px 16px 10px;
+  border-top:1px solid rgba(255,255,255,0.05);
+  flex-shrink:0;
+}
+.ob-vol-icon {
+  width:26px;height:26px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  background:transparent;border:none;padding:0;cursor:pointer;
+  color:rgba(201,168,76,0.55);
+  transition:color 0.15s;
+}
+.ob-vol-icon:hover { color:rgba(201,168,76,0.9); }
+.ob-vol-icon svg { width:14px;height:14px;fill:currentColor;display:block; }
+.ob-vol-slider-wrap {
+  flex:1;position:relative;height:16px;
+  display:flex;align-items:center;
+}
+/* Track */
+.ob-vol-slider-wrap::before {
+  content:'';position:absolute;left:0;right:0;height:2px;
+  background:rgba(255,255,255,0.1);border-radius:1px;
+  pointer-events:none;
+}
+/* Filled track — driven by JS via --vol CSS var */
+.ob-vol-slider-wrap::after {
+  content:'';position:absolute;left:0;height:2px;
+  width:calc(var(--vol, 0.8) * 100%);
+  background:rgba(201,168,76,0.7);border-radius:1px;
+  pointer-events:none;transition:width 0.05s linear;
+}
+input#obVolSlider {
+  position:relative;width:100%;height:16px;
+  -webkit-appearance:none;appearance:none;
+  background:transparent;border:none;outline:none;cursor:pointer;
+  margin:0;padding:0;z-index:1;
+}
+input#obVolSlider::-webkit-slider-thumb {
+  -webkit-appearance:none;appearance:none;
+  width:10px;height:10px;border-radius:50%;
+  background:var(--gold,#C9A84C);
+  box-shadow:0 0 6px rgba(201,168,76,0.5);
+  border:none;cursor:pointer;
+  transition:transform 0.15s,box-shadow 0.15s;
+}
+input#obVolSlider::-moz-range-thumb {
+  width:10px;height:10px;border-radius:50%;
+  background:var(--gold,#C9A84C);
+  box-shadow:0 0 6px rgba(201,168,76,0.5);
+  border:none;cursor:pointer;
+}
+input#obVolSlider::-webkit-slider-thumb:hover {
+  transform:scale(1.35);
+  box-shadow:0 0 10px rgba(201,168,76,0.75);
+}
+input#obVolSlider::-webkit-slider-runnable-track { background:transparent; }
+input#obVolSlider::-moz-range-track { background:transparent; }
+.ob-vol-pct {
+  font-family:'Roboto Mono',monospace;font-size:8px;letter-spacing:1px;
+  color:rgba(201,168,76,0.45);width:26px;text-align:right;flex-shrink:0;
+}
+
+/* ── Step badge ── */
+.ob-step-badge {
+  position:absolute;top:10px;right:12px;
+  font-family:'Roboto Mono',monospace;font-size:8px;letter-spacing:2px;
+  color:rgba(201,168,76,0.5);text-transform:uppercase;
+}
+
+/* ── Content area ── */
+.ob-card-body {
+  padding:20px 22px 0;
+  overflow-y:auto;
+  flex:1 1 auto;
+  /* Custom scrollbar to match dark theme */
+  scrollbar-width:thin;
+  scrollbar-color:rgba(201,168,76,0.3) transparent;
+}
+.ob-card-body::-webkit-scrollbar { width:4px; }
+.ob-card-body::-webkit-scrollbar-track { background:transparent; }
+.ob-card-body::-webkit-scrollbar-thumb { background:rgba(201,168,76,0.3);border-radius:2px; }
+.ob-card-body::-webkit-scrollbar-thumb:hover { background:rgba(201,168,76,0.5); }
+.ob-step-label {
+  font-family:'Roboto Mono',monospace;font-size:9px;letter-spacing:3px;
+  color:var(--gold,#C9A84C);text-transform:uppercase;opacity:0.7;margin-bottom:8px;
+}
+.ob-dialogue {
+  font-family:'Roboto Mono',monospace;font-size:11px;line-height:1.85;
+  color:rgba(240,237,228,0.82);min-height:64px;
+  letter-spacing:0.3px;
+  padding-bottom:6px;
+}
+.ob-dialogue .ob-cursor {
+  display:inline-block;width:7px;height:11px;
+  background:var(--gold,#C9A84C);opacity:0.8;
+  animation:ob-blink 0.7s step-end infinite;vertical-align:text-bottom;
+}
+@keyframes ob-blink { 50%{opacity:0} }
+
+/* ── Progress dots ── */
+.ob-progress {
+  display:flex;align-items:center;gap:5px;padding:14px 22px 0;
+  flex-shrink:0;
+}
+.ob-dot {
+  width:5px;height:5px;border-radius:50%;
+  background:rgba(255,255,255,0.15);transition:all 0.3s;
+  flex-shrink:0;
+}
+.ob-dot.ob-done { background:rgba(201,168,76,0.5); }
+.ob-dot.ob-current {
+  background:var(--gold,#C9A84C);
+  box-shadow:0 0 6px rgba(201,168,76,0.6);
+  width:16px;border-radius:3px;
+}
+
+/* ── Footer buttons ── */
+.ob-card-footer {
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 22px 18px;margin-top:14px;
+  border-top:1px solid rgba(255,255,255,0.06);
+  gap:10px;
+  flex-shrink:0;
+}
+.ob-btn {
+  font-family:'Oswald',sans-serif;font-size:11px;letter-spacing:3px;
+  text-transform:uppercase;padding:8px 20px;cursor:pointer;
+  border:none;transition:all 0.15s;
+}
+.ob-btn-skip {
+  background:transparent;color:rgba(240,237,228,0.35);
+  border:1px solid rgba(255,255,255,0.08);
+}
+.ob-btn-skip:hover { color:rgba(240,237,228,0.6);border-color:rgba(255,255,255,0.2); }
+.ob-btn-next {
+  background:var(--gold,#C9A84C);color:#0a0f1e;
+  min-width:100px;
+}
+.ob-btn-next:hover { background:#d4ac50; }
+.ob-btn-back {
+  background:none;
+  border:1px solid rgba(255,255,255,0.15);
+  color:rgba(240,237,228,0.55);
+  font-family:'Roboto Mono',monospace;
+  font-size:10px;letter-spacing:2px;
+  padding:9px 16px;cursor:pointer;
+  transition:all 0.15s;
+}
+.ob-btn-back:hover { color:rgba(240,237,228,0.85);border-color:rgba(255,255,255,0.3); }
+.ob-btn-back:disabled { opacity:0.25;cursor:not-allowed; }
+
+/* ── Confirm prompt (need assistance?) ── */
+#ob-confirm {
+  position:fixed;inset:0;z-index:8020;
+  display:none;align-items:center;justify-content:center;
+  background:rgba(0,0,0,0);
+  transition:background 0.35s ease;
+}
+#ob-confirm.ob-active {
+  display:flex;
+  animation:ob-confirm-in 0.35s ease forwards;
+}
+@keyframes ob-confirm-in {
+  0%   { background:rgba(0,0,0,0); }
+  100% { background:rgba(0,0,0,0.92); }
+}
+.ob-confirm-box {
+  width:480px;background:#080E1C;
+  border:1px solid rgba(201,168,76,0.25);
+  border-top:3px solid var(--gold,#C9A84C);
+  overflow:hidden;
+  animation:ob-box-in 0.4s cubic-bezier(0.22,1,0.36,1) both;
+  box-shadow:0 32px 80px rgba(0,0,0,0.85), 0 0 0 1px rgba(201,168,76,0.08);
+}
+@keyframes ob-box-in {
+  0%   { opacity:0; transform:translateY(28px) scale(0.96); }
+  100% { opacity:1; transform:translateY(0)    scale(1); }
+}
+.ob-confirm-header {
+  display:flex;align-items:stretch;
+  background:linear-gradient(135deg,rgba(12,20,40,1),rgba(8,14,28,1));
+  border-bottom:1px solid rgba(201,168,76,0.12);
+}
+.ob-confirm-photo { width:100px;flex-shrink:0;overflow:hidden; }
+.ob-confirm-photo img {
+  width:100%;height:100%;object-fit:cover;object-position:top center;
+  filter:grayscale(15%);display:block;
+}
+.ob-confirm-intro { padding:18px 20px;display:flex;flex-direction:column;justify-content:center;gap:4px; }
+.ob-confirm-eyebrow {
+  font-family:'Roboto Mono',monospace;font-size:8px;letter-spacing:3px;
+  color:var(--gold,#C9A84C);text-transform:uppercase;opacity:0.7;
+}
+.ob-confirm-name {
+  font-family:'Oswald',sans-serif;font-size:16px;letter-spacing:3px;
+  color:#fff;text-transform:uppercase;
+}
+.ob-confirm-sub {
+  font-family:'Roboto Mono',monospace;font-size:9px;letter-spacing:2px;
+  color:rgba(240,237,228,0.4);text-transform:uppercase;
+}
+.ob-confirm-body { padding:22px 24px; }
+.ob-confirm-text {
+  font-family:'Roboto Mono',monospace;font-size:11px;line-height:1.85;
+  color:rgba(240,237,228,0.75);margin-bottom:20px;letter-spacing:0.3px;
+}
+.ob-confirm-btns { display:flex;gap:12px; }
+.ob-confirm-yes {
+  flex:1;padding:10px;font-family:'Oswald',sans-serif;font-size:12px;
+  letter-spacing:3px;text-transform:uppercase;
+  background:var(--gold,#C9A84C);color:#0a0f1e;border:none;cursor:pointer;
+  transition:background 0.15s;
+}
+.ob-confirm-yes:hover { background:#d4ac50; }
+.ob-confirm-no {
+  flex:1;padding:10px;font-family:'Oswald',sans-serif;font-size:12px;
+  letter-spacing:3px;text-transform:uppercase;
+  background:transparent;color:rgba(240,237,228,0.4);
+  border:1px solid rgba(255,255,255,0.1);cursor:pointer;
+  transition:all 0.15s;
+}
+.ob-confirm-no:hover { color:rgba(240,237,228,0.7);border-color:rgba(255,255,255,0.25); }
+
+/* ── Confirm prompt — audio player row ── */
+.ob-confirm-audio-row {
+  display:flex;align-items:center;gap:8px;
+  padding:10px 14px;margin-bottom:18px;
+  background:rgba(201,168,76,0.04);
+  border:1px solid rgba(201,168,76,0.12);
+}
+.ob-confirm-audio-bars {
+  display:flex;align-items:center;gap:3px;flex-shrink:0;
+}
+.ob-confirm-audio-bar {
+  width:2px;border-radius:1px;background:var(--gold,#C9A84C);opacity:0.25;
+  transition:opacity 0.2s;
+}
+.ob-confirm-audio-bar:nth-child(1){height:6px}
+.ob-confirm-audio-bar:nth-child(2){height:10px}
+.ob-confirm-audio-bar:nth-child(3){height:7px}
+.ob-confirm-audio-bar:nth-child(4){height:12px}
+.ob-confirm-audio-bar:nth-child(5){height:5px}
+.ob-confirm-audio-playing .ob-confirm-audio-bar {
+  opacity:0.85;
+  animation:ob-bar 1s ease-in-out infinite;
+}
+.ob-confirm-audio-playing .ob-confirm-audio-bar:nth-child(1){animation-delay:0s}
+.ob-confirm-audio-playing .ob-confirm-audio-bar:nth-child(2){animation-delay:0.15s}
+.ob-confirm-audio-playing .ob-confirm-audio-bar:nth-child(3){animation-delay:0.3s}
+.ob-confirm-audio-playing .ob-confirm-audio-bar:nth-child(4){animation-delay:0.1s}
+.ob-confirm-audio-playing .ob-confirm-audio-bar:nth-child(5){animation-delay:0.25s}
+.ob-confirm-vol-wrap {
+  flex:1;display:flex;align-items:center;gap:8px;
+}
+.ob-confirm-vol-label {
+  font-family:'Roboto Mono',monospace;font-size:8px;letter-spacing:2px;
+  color:rgba(201,168,76,0.45);text-transform:uppercase;white-space:nowrap;flex-shrink:0;
+}
+.ob-confirm-vol-slider-wrap {
+  flex:1;position:relative;height:16px;display:flex;align-items:center;
+}
+.ob-confirm-vol-slider-wrap::before {
+  content:'';position:absolute;left:0;right:0;height:2px;
+  background:rgba(255,255,255,0.1);border-radius:1px;pointer-events:none;
+}
+.ob-confirm-vol-slider-wrap::after {
+  content:'';position:absolute;left:0;height:2px;
+  width:calc(var(--cvol, 0.8) * 100%);
+  background:rgba(201,168,76,0.7);border-radius:1px;
+  pointer-events:none;transition:width 0.05s linear;
+}
+input#obConfirmVolSlider {
+  position:relative;width:100%;height:16px;
+  -webkit-appearance:none;appearance:none;
+  background:transparent;border:none;outline:none;cursor:pointer;
+  margin:0;padding:0;z-index:1;
+}
+input#obConfirmVolSlider::-webkit-slider-thumb {
+  -webkit-appearance:none;appearance:none;
+  width:10px;height:10px;border-radius:50%;
+  background:var(--gold,#C9A84C);
+  box-shadow:0 0 6px rgba(201,168,76,0.5);
+  border:none;cursor:pointer;
+}
+input#obConfirmVolSlider::-moz-range-thumb {
+  width:10px;height:10px;border-radius:50%;
+  background:var(--gold,#C9A84C);
+  box-shadow:0 0 6px rgba(201,168,76,0.5);
+  border:none;cursor:pointer;
+}
+input#obConfirmVolSlider::-webkit-slider-runnable-track { background:transparent; }
+input#obConfirmVolSlider::-moz-range-track { background:transparent; }
+.ob-confirm-vol-pct {
+  font-family:'Roboto Mono',monospace;font-size:8px;letter-spacing:1px;
+  color:rgba(201,168,76,0.45);width:26px;text-align:right;flex-shrink:0;
+}
+</style>
+
+<!-- Confirm prompt -->
+<div id="ob-confirm">
+  <div class="ob-confirm-box">
+    <div class="ob-confirm-header">
+      <div class="ob-confirm-photo">
+        <img src="images/jadda_va.jpg" alt="CPT. Jadda Quetzalli"
+             onerror="this.parentElement.style.display='none'"/>
+      </div>
+      <div class="ob-confirm-intro">
+        <div class="ob-confirm-eyebrow">CIB · Panduan Sistem</div>
+        <div class="ob-confirm-name">CPT. Jadda Quetzalli</div>
+        <div class="ob-confirm-sub">Officer Guidance · NEXUS Portal</div>
+      </div>
+    </div>
+    <div class="ob-confirm-body">
+      <div class="ob-confirm-text" id="ob-confirm-text">
+        Welcome to NEXUS.<br><br>
+        Apakah kamu membutuhkan panduan singkat untuk mengenal fitur-fitur di NEXUS?
+      </div>
+      <!-- Audio player — matches guide card volume row style -->
+      <div class="ob-confirm-audio-row">
+        <div class="ob-confirm-audio-bars" id="obConfirmAudioBars">
+          <div class="ob-confirm-audio-bar"></div>
+          <div class="ob-confirm-audio-bar"></div>
+          <div class="ob-confirm-audio-bar"></div>
+          <div class="ob-confirm-audio-bar"></div>
+          <div class="ob-confirm-audio-bar"></div>
+        </div>
+        <div class="ob-confirm-vol-wrap">
+          <div class="ob-confirm-vol-label">Volume</div>
+          <div class="ob-confirm-vol-slider-wrap" id="obConfirmVolWrap" style="--cvol:0.8;">
+            <input type="range" id="obConfirmVolSlider" min="0" max="1" step="0.01" value="0.8"
+                   oninput="obConfirmSetVolume(this.value)"/>
+          </div>
+          <div class="ob-confirm-vol-pct" id="obConfirmVolPct">80%</div>
+        </div>
+      </div>
+      <div class="ob-confirm-btns">
+        <button class="ob-confirm-yes" onclick="ObSystem.startGuide()">Ya, Mulai Panduan</button>
+        <button class="ob-confirm-no" onclick="ObSystem.skipGuide()">Tidak, Lewati</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Spotlight + card -->
+<div id="ob-backdrop"></div>
+<div id="ob-spotlight" class="ob-hidden"></div>
+<div id="ob-card" style="display:none;">
+  <div class="ob-card-header">
+    <div class="ob-guide-photo-wrap">
+      <img class="ob-guide-photo" src="images/jadda_va.jpg" alt="CPT. Jadda Quetzalli"
+           onerror="this.parentElement.style.background='#111'"/>
+      <div class="ob-guide-photo-scan"></div>
+    </div>
+    <div class="ob-guide-info">
+      <div class="ob-guide-eyebrow">Head of CID</div>
+      <div class="ob-guide-name">CPT. Jadda Quetzalli</div>
+      <div class="ob-guide-rank">CIB · System Guide</div>
+      <div class="ob-audio-indicator" id="obAudioIndicator">
+        <div class="ob-audio-bar"></div>
+        <div class="ob-audio-bar"></div>
+        <div class="ob-audio-bar"></div>
+        <div class="ob-audio-bar"></div>
+        <div class="ob-audio-bar"></div>
+      </div>
+    </div>
+    <div class="ob-step-badge" id="obStepBadge">1 / 19</div>
+  </div>
+  <div class="ob-card-body">
+    <div class="ob-step-label" id="obStepLabel">Selamat Datang</div>
+    <div class="ob-dialogue" id="obDialogue"></div>
+  </div>
+  <div class="ob-progress" id="obProgress"></div>
+  <div class="ob-volume-row">
+    <button class="ob-vol-icon" id="obVolMuteBtn" title="Mute / Unmute" onclick="ObSystem.toggleMute()">
+      <svg id="obVolIconSvg" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+    </button>
+    <div class="ob-vol-slider-wrap" id="obVolSliderWrap" style="--vol:0.8;">
+      <input type="range" id="obVolSlider" min="0" max="1" step="0.01" value="0.8"
+             oninput="ObSystem.setVolume(this.value)"/>
+    </div>
+    <div class="ob-vol-pct" id="obVolPct">80%</div>
+  </div>
+  <div class="ob-card-footer">
+    <button class="ob-btn ob-btn-skip" onclick="ObSystem.endGuide()">Lewati Semua</button>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="ob-btn ob-btn-back" id="obBackBtn" onclick="ObSystem.prevStep()">← Kembali</button>
+      <button class="ob-btn ob-btn-next" id="obNextBtn" onclick="ObSystem.nextStep()">Lanjut →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Per-step audio elements — place your MP3/OGG files in /audio/onboarding/ -->
+<!--
+  HOW TO ADD AUDIO:
+  1. Create a folder: audio/onboarding/
+  2. For each step, name your file to match the src below
+  3. Supported: .mp3 (preferred), .ogg (fallback)
+  4. Audio plays automatically when the step text finishes typing
+
+  Step audio files:
+    ob_step_01_welcome.mp3          → Sambutan selamat datang
+    ob_step_02_dashboard.mp3        → Pengenalan dashboard
+    ob_step_03_clearance.mp3        → Clearance level
+    ob_step_04_timeout.mp3          → Session timeout
+    ob_step_05_logout.mp3           → Cara logout
+    ob_step_06_documents.mp3        → Seksi Documents
+    ob_step_07_guidebook.mp3        → CIB Guidebook
+    ob_step_08_penal.mp3            → Penal Codes
+    ob_step_09_directory.mp3        → Main Directory
+    ob_step_10_intelligence.mp3     → Seksi Intelligence (intro)
+    ob_step_11_weapons.mp3          → Weapons Tracker
+    ob_step_12_gang.mp3             → Gang Intelligence
+    ob_step_13_informant.mp3        → Informant Registry
+    ob_step_14_hvc.mp3              → High Value Criminal Registry
+    ob_step_15_internal.mp3         → Seksi Internal (intro)
+    ob_step_16_budget.mp3           → Budget Ledger
+    ob_step_17_announcements.mp3    → Public Announcements
+    ob_step_18_reports.mp3          → Investigation Reports
+    ob_step_19_panduan.mp3          → Tombol Panduan Portal
+    ob_step_20_done.mp3             → Penutup
+-->
+<audio id="ob-audio" preload="none"></audio>
+
+<!-- Confirm prompt audio — plays when the welcome prompt appears -->
+<!--
+  HOW TO ADD THE CONFIRM AUDIO:
+  1. Place your audio file at:  audio/onboarding/ob_confirm_welcome.mp3
+  2. That's it — it plays automatically when the confirm prompt opens,
+     and stops when the user clicks either button.
+
+  File name:   ob_confirm_welcome.mp3
+  Folder:      audio/onboarding/
+  Full path:   audio/onboarding/ob_confirm_welcome.mp3
+
+  Tip: Keep it short (10–20 seconds) — just CPT. Jadda introducing herself
+       and asking if the user wants the portal guide.
+-->
+<audio id="ob-confirm-audio" preload="none"
+       src="audio/onboarding/ob_confirm_welcome.mp3"></audio>
+
+<script>
+// ── Confirm prompt audio controller ──────────────────────────
+// Shares _volume/_muted state with the main onboarding system via
+// the ObSystem.setVolume API so both sliders stay in sync.
+
+let _confirmVol  = 0.8
+
+function obConfirmSetVolume(val) {
+  _confirmVol = parseFloat(val)
+  const el = document.getElementById('ob-confirm-audio')
+  if (el) el.volume = _confirmVol
+
+  // Update slider fill and pct label
+  const wrap = document.getElementById('obConfirmVolWrap')
+  if (wrap) wrap.style.setProperty('--cvol', _confirmVol)
+  const pct = document.getElementById('obConfirmVolPct')
+  if (pct) pct.textContent = Math.round(_confirmVol * 100) + '%'
+  const slider = document.getElementById('obConfirmVolSlider')
+  if (slider) slider.value = _confirmVol
+}
+
+function obConfirmPlayAudio() {
+  const el = document.getElementById('ob-confirm-audio')
+  const bars = document.getElementById('obConfirmAudioBars')
+  if (!el) return
+  el.volume = _confirmVol
+  el.currentTime = 0
+  el.onplay  = () => bars && bars.classList.add('ob-confirm-audio-playing')
+  el.onended = () => bars && bars.classList.remove('ob-confirm-audio-playing')
+  el.onpause = () => bars && bars.classList.remove('ob-confirm-audio-playing')
+  el.play().catch(() => {}) // silent fail if browser blocks autoplay
+}
+
+function obConfirmStopAudio() {
+  const el = document.getElementById('ob-confirm-audio')
+  const bars = document.getElementById('obConfirmAudioBars')
+  if (el) { el.pause(); el.currentTime = 0 }
+  if (bars) bars.classList.remove('ob-confirm-audio-playing')
+}
+
+// Observe the confirm overlay for ob-active class changes
+// so we can auto-play/stop without touching ObSystem internals
+;(function () {
+  const target = document.getElementById('ob-confirm')
+  if (!target) return
+  const observer = new MutationObserver(() => {
+    if (target.classList.contains('ob-active')) {
+      // Small delay so the box-in animation starts first
+      setTimeout(obConfirmPlayAudio, 300)
+    } else {
+      obConfirmStopAudio()
+    }
+  })
+  observer.observe(target, { attributes: true, attributeFilter: ['class'] })
+})()
+
+// Patch ObSystem.startGuide and skipGuide to stop confirm audio when dismissed
+document.addEventListener('DOMContentLoaded', () => {
+  const _origStart = ObSystem.startGuide.bind(ObSystem)
+  const _origSkip  = ObSystem.skipGuide.bind(ObSystem)
+  ObSystem.startGuide = function () { obConfirmStopAudio(); _origStart() }
+  ObSystem.skipGuide  = function () { obConfirmStopAudio(); _origSkip()  }
+})
+</script>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  NEXUS ONBOARDING SYSTEM
+//  Guide: CPT. Jadda Quetzalli · Bahasa Indonesia
+//  Reads rank+name from PortalAuth session
+// ═══════════════════════════════════════════════════════════
+
+;(function () {
+
+  // ── Config ─────────────────────────────────────────────────
+  const ONBOARDING_API = '/api/onboarding'  // see hvc.js — handleOnboarding
+  const AUDIO_BASE     = 'audio/onboarding/'
+  const TYPE_SPEED_MS  = 50   // ms per character when typing dialogue
+
+  // ── Guide steps definition ─────────────────────────────────
+  // target: CSS selector to highlight (null = centre card, no spotlight)
+  // audio:  filename inside AUDIO_BASE (without path)
+  // pos:    preferred card position ('right'|'left'|'below'|'above'|'centre')
+  function buildSteps(rank, name) {
+    return [
+      // ── Step 1 · Welcome ────────────────────────────────────
+      {
+        label:  'Selamat Datang',
+        target: null,
+        pos:    'centre',
+        audio:  'ob_step_01_welcome.mp3',
+        text:   `Halo, ${rank} ${name}! Saya Kapten Jadda Quetzalli, Head of CID, yang akan memandu kamu di NEXUS.\n\nNEXUS adalah pusat kendali internal CIB — tempat kamu mengakses semua dokumen, intelijen, dan operasi yang bersifat rahasia.\n\nMari saya tunjukkan fitur-fitur utamanya.`,
+      },
+      // ── Step 2 · Dashboard overview ─────────────────────────
+      {
+        label:  'Tampilan Dashboard',
+        target: '#pe-greet',
+        pos:    'below',
+        audio:  'ob_step_02_dashboard.mp3',
+        text:   `Ini adalah Dashboard utama NEXUS. Di sini kamu bisa melihat semua informasi sesi aktifmu secara sekilas.\n\nPerhatikan panel di sebelah kanan — di sana tercantum identitas resmi dan status clearance-mu saat ini.`,
+      },
+      // ── Step 3 · Clearance level ─────────────────────────────
+      {
+        label:  'Clearance Level',
+        target: '#dashSessionClearance',
+        pos:    'left',
+        audio:  'ob_step_03_clearance.mp3',
+        text:   `Clearance Level menunjukkan tingkat akses yang dimiliki oleh kamu di dalam sistem NEXUS.\n\nSemakin tinggi clearance-mu, semakin banyak panel dan dokumen yang bisa kamu akses. Jangan pernah membagikan credential ini ke siapapun.`,
+      },
+      // ── Step 4 · Session timeout ──────────────────────────────
+      {
+        label:  'Session Timeout',
+        target: '#pe-timer',
+        pos:    'above',
+        audio:  'ob_step_04_timeout.mp3',
+        text:   `NEXUS secara otomatis akan logout jika kamu tidak aktif selama 30 menit.\n\nIni adalah protokol keamanan CIB. Pastikan kamu selalu logout secara manual sebelum meninggalkan perangkat.`,
+      },
+      // ── Step 5 · Logout ──────────────────────────────────────
+      {
+        label:  'Cara Logout',
+        target: '.logout-btn',
+        pos:    'below',
+        audio:  'ob_step_05_logout.mp3',
+        text:   `Tombol Logout ada di pojok kanan atas topbar. Klik tombol ini setiap kali kamu selesai menggunakan NEXUS.\n\nSelalu logout setelah sesi selesai — ini kewajiban keamanan, bukan opsional.`,
+      },
+      // ── Step 6 · Documents section ───────────────────────────
+      {
+        label:  'Seksi Documents',
+        target: '#pe-sec-0',
+        pos:    'below',
+        audio:  'ob_step_06_documents.mp3',
+        text:   `Section Documents berisi tiga dokumen fundamental yang wajib kamu kuasai sebagai anggota CIB.\n\nMasing-masing dokumen memiliki tingkat akses yang berbeda — pastikan kamu membaca sesuai clearance-mu.`,
+        targetParent: true,
+      },
+      // ── Step 7 · CIB Guidebook ───────────────────────────────
+      {
+        label:  'CIB Guidebook',
+        target: '#pe-root [onclick*="guidebook"]',
+        pos:    'right',
+        audio:  'ob_step_07_guidebook.mp3',
+        text:   `CIB Guidebook adalah manual operasional lengkap yang mencakup semua prosedur standar CIB — mulai dari aturan engagement, chain of command, hingga protokol lapangan.\n\nWajib dibaca oleh semua personel.`,
+      },
+      // ── Step 8 · Penal Codes ─────────────────────────────────
+      {
+        label:  'Penal Codes',
+        target: '#pe-root [data-penal]',
+        pos:    'right',
+        audio:  'ob_step_08_penal.mp3',
+        text:   `Penal Codes berisi kode hukum pidana resmi Negara Bagian San Andreas.\n\nGunakan ini sebagai referensi saat melakukan penangkapan, pengajuan dakwaan, atau konsultasi hukum dalam operasi lapangan.`,
+      },
+      // ── Step 9 · Main Directory ───────────────────────────────
+      {
+        label:  'Main Directory',
+        target: '#pe-root [onclick*="directory"]',
+        pos:    'left',
+        audio:  'ob_step_09_directory.mp3',
+        text:   `Main Directory adalah direktori induk seluruh berkas CIB — termasuk arsip kasus, laporan operasi, catatan intelijen, log pengawasan, dan dokumentasi bukti.`,
+      },
+      // ── Step 10 · Intelligence section ───────────────────────
+      // Target the Intelligence dash-cat wrapper directly via its label child text
+      {
+        label:  'Seksi Intelligence',
+        target: '#pe-sec-1',
+        pos:    'below',
+        audio:  'ob_step_10_intelligence.mp3',
+        text:   `Sekarang kita masuk ke Section Intelligence — bagian paling sensitif di NEXUS.\nSection ini berisi empat modul intelijen operasional yang digunakan oleh divisi GRD dan CID.`,
+        targetParent: true,
+      },
+      // ── Step 11 · Weapons Tracker ────────────────────────────
+      {
+        label:  'Weapons Tracker',
+        target: '#pe-root [onclick*="weapons"]',
+        pos:    'right',
+        audio:  'ob_step_11_weapons.mp3',
+        text:   `Weapons Tracker adalah sistem pelacakan langsung jaringan senjata ilegal yang beroperasi di San Andreas.\n\nDikelola oleh Gang Recon Division, papan ini mencakup rute pasokan aktif, catatan penyitaan, distributor yang diketahui, log koordinasi antar-instansi, dan upaya interdiksi yang sedang berjalan.\n\nHanya untuk personel CIB berklearance tinggi.`,
+      },
+      // ── Step 12 · Gang Intelligence ──────────────────────────
+      {
+        label:  'Gang Intelligence',
+        target: '#pe-root [onclick*="gang"]',
+        pos:    'right',
+        audio:  'ob_step_12_gang.mp3',
+        text:   `Gang Intelligence adalah basis data intelijen geng komprehensif yang dikelola oleh Gang Recon Division.\n\nMencakup profil geng aktif, pemetaan wilayah territorial, penilaian ancaman, jaringan komunikasi internal geng, dan riwayat operasi penindakan yang telah dilakukan oleh CIB.`,
+      },
+      // ── Step 13 · Informant Registry ─────────────────────────
+      {
+        label:  'Informant Registry',
+        target: '#pe-root [onclick*="informant"]',
+        pos:    'left',
+        audio:  'ob_step_13_informant.mp3',
+        text:   `Informant Registry adalah basis data aman yang menyimpan seluruh informan aktif, tidak aktif, maupun yang sudah ketahuan (burned).\n\nIdentitas setiap informan adalah informasi paling sensitif di seluruh portal. Akses tanpa otorisasi merupakan pelanggaran berat dan dapat berujung pada pemecatan serta tuntutan pidana.`,
+      },
+      // ── Step 14 · HVC dashboard card ─────────────────────────
+      {
+        label:  'High Value Criminal',
+        target: '#pe-root .dash-mod.mod-hvc',
+        pos:    'left',
+        audio:  'ob_step_14_hvc.mp3',
+        text:   `HIGH VALUE CRIMINAL REGISTRY — direktori rahasia seluruh target kriminal bernilai tinggi yang sedang dilacak oleh CIB.\n\nSetiap entri mencakup profil lengkap, riwayat kejahatan, koneksi jaringan, dan status operasi yang sedang berjalan. Data ini hanya dapat diakses oleh personel dengan otorisasi khusus dari CIB Command.`,
+      },
+      // ── Step 15 · Internal section intro ─────────────────────
+      {
+        label:  'Seksi Internal',
+        target: '#pe-sec-2',
+        pos:    'below',
+        audio:  'ob_step_15_internal.mp3',
+        text:   `Terakhir, kita masuk ke Section Internal — area operasional yang mencakup anggaran, komunikasi publik, dan dokumentasi kasus resmi CIB.\n\nSection ini digunakan secara rutin oleh semua divisi dalam menjalankan administrasi dan operasi harian.`,
+        targetParent: true,
+      },
+      // ── Step 16 · Budget Ledger ───────────────────────────────
+      {
+        label:  'Budget Ledger',
+        target: '#pe-root [href*="finance"]',
+        pos:    'right',
+        audio:  'ob_step_16_budget.mp3',
+        text:   `Budget Ledger adalah buku anggaran operasional CIB dan catatan pengeluaran personel.Mencakup seluruh transaksi keuangan departemen, kartu pengeluaran pribadi, dan log anggaran divisi.`,
+      },
+      // ── Step 17 · Public Announcements ───────────────────────
+      {
+        label:  'Public Announcements',
+        target: '#pe-root [onclick*="announcements"]',
+        pos:    'right',
+        audio:  'ob_step_17_announcements.mp3',
+        text:   `Public Announcements adalah pusat pengelolaan seluruh konten publik yang diterbitkan di website resmi CIB.`,
+      },
+      // ── Step 18 · Investigation Reports ──────────────────────
+      {
+        label:  'Investigation Reports',
+        target: '#pe-root [onclick*="reports"]',
+        pos:    'left',
+        audio:  'ob_step_18_reports.mp3',
+        text:   `Investigation Reports adalah repositori aman untuk seluruh Laporan Investigasi formal yang diajukan oleh detektif CIB. Disini kamu bisa membuat Investigation Reports yang mengikuti standar pengadilan`,
+      },
+      // ── Step 19 · Panduan Portal button ──────────────────────
+      {
+        label:  'Panduan Portal',
+        target: '.nx-help-btn',
+        pos:    'right',
+        audio:  'ob_step_19_panduan.mp3',
+        text:   `Satu hal lagi sebelum kita selesai — tombol ini.\n\nJika kamu membutuhkan panduan ini kembali di masa mendatang, cukup klik tombol "Panduan Portal" di pojok kiri bawah sidebar.`,
+      },
+      // ── Step 20 · Done ───────────────────────────────────────
+      {
+        label:  'Panduan Selesai',
+        target: null,
+        pos:    'centre',
+        audio:  'ob_step_20_done.mp3',
+        text:   `Itu dia gambaran umum NEXUS, ${rank} ${name}.\n\nKamu sudah siap mengoperasikan portal ini. Jika membutuhkan bantuan, jangan ragu untuk menghubungi CIB Command.\n\nSelamat bertugas. Stay Safe.`,
+      },
+    ]
+  }
+
+  // ── State ──────────────────────────────────────────────────
+  let _steps     = []
+  let _stepIdx   = 0
+  let _typeTimer = null
+  let _session   = null
+  let _active    = false
+
+  // ── DOM refs ───────────────────────────────────────────────
+  const $ = id => document.getElementById(id)
+  const backdrop  = () => $('ob-backdrop')
+  const spotlight = () => $('ob-spotlight')
+  const card      = () => $('ob-card')
+  const confirm   = () => $('ob-confirm')
+  const audio     = () => $('ob-audio')
+  const nextBtn   = () => $('obNextBtn')
+  const backBtn   = () => $('obBackBtn')
+
+  // ── Audio ──────────────────────────────────────────────────
+  let _volume  = 0.8   // persisted across steps
+  let _muted   = false
+  let _prevVol = 0.8   // remembered before mute
+
+  function playStepAudio(filename) {
+    const el = audio()
+    if (!el || !filename) return
+    el.pause()
+    el.src = AUDIO_BASE + filename
+    el.volume = _muted ? 0 : _volume
+    el.load()
+    const ind = $('obAudioIndicator')
+    el.onplay  = () => ind && ind.classList.add('ob-audio-playing')
+    el.onended = () => ind && ind.classList.remove('ob-audio-playing')
+    el.onpause = () => ind && ind.classList.remove('ob-audio-playing')
+    el.play().catch(() => {})
+  }
+  function stopAudio() {
+    const el = audio()
+    if (el) { el.pause(); el.currentTime = 0 }
+    const ind = $('obAudioIndicator')
+    if (ind) ind.classList.remove('ob-audio-playing')
+  }
+
+  // Update the speaker icon based on current volume level
+  function _updateVolIcon() {
+    const svg = $('obVolIconSvg')
+    if (!svg) return
+    let path
+    if (_muted || _volume === 0) {
+      // Muted — speaker with X
+      path = 'M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z'
+    } else if (_volume < 0.4) {
+      // Low volume — speaker with one wave
+      path = 'M18.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z'
+    } else {
+      // Full volume — speaker with two waves
+      path = 'M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z'
+    }
+    svg.innerHTML = `<path d="${path}"/>`
+  }
+
+  // ── Spotlight positioning ──────────────────────────────────
+  let _lastHighlightedEl = null   // track so we can remove the class when moving on
+
+  function positionSpotlight(selector, targetElOverride) {
+    const sp = spotlight()
+
+    // Remove highlight from the previously spotlighted element
+    if (_lastHighlightedEl) {
+      _lastHighlightedEl.classList.remove('ob-target-highlight')
+      _lastHighlightedEl = null
+    }
+
+    if (!selector) {
+      sp.className = 'ob-hidden'
+      return
+    }
+
+    // targetElOverride lets callers pass a pre-resolved element (e.g. a parent wrapper)
+    const el = targetElOverride || document.querySelector(selector)
+    if (!el) { sp.className = 'ob-hidden'; return }
+
+    const r = el.getBoundingClientRect()
+    const pad = 8
+    sp.style.top    = (r.top  - pad) + 'px'
+    sp.style.left   = (r.left - pad) + 'px'
+    sp.style.width  = (r.width  + pad * 2) + 'px'
+    sp.style.height = (r.height + pad * 2) + 'px'
+    sp.className = ''
+
+    // Lift the target element above the box-shadow dim so it's clearly visible
+    el.classList.add('ob-target-highlight')
+    _lastHighlightedEl = el
+  }
+
+  // ── Card positioning ───────────────────────────────────────
+  function positionCard(selector, pos, resolvedEl) {
+    const c = card()
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const cw = 420
+    // Re-measure card height — it may have changed with new content
+    c.style.opacity = '0'   // hide briefly for accurate measurement
+    const ch = Math.min(c.offsetHeight || 300, vh - 32)
+    c.style.opacity = ''
+    const margin = 16
+
+    if (!selector || pos === 'centre') {
+      c.style.left    = ((vw - cw) / 2) + 'px'
+      c.style.top     = ((vh - ch) / 2) + 'px'
+      c.style.opacity = '1'
+      return
+    }
+
+    const el = resolvedEl || document.querySelector(selector)
+    if (!el) {
+      c.style.left    = ((vw - cw) / 2) + 'px'
+      c.style.top     = ((vh - ch) / 2) + 'px'
+      c.style.opacity = '1'
+      return
+    }
+
+    const r   = el.getBoundingClientRect()
+    const pad = 20
+
+    // ── Returns {left,top} clamped to viewport ───────────────
+    function computePos(p) {
+      let left, top
+      switch (p) {
+        case 'right':
+          left = r.right + pad
+          top  = Math.max(margin, r.top)
+          break
+        case 'left':
+          left = r.left - cw - pad
+          top  = Math.max(margin, r.top)
+          break
+        case 'below':
+          top  = r.bottom + pad
+          left = r.left + r.width / 2 - cw / 2
+          break
+        case 'above':
+          top  = r.top - ch - pad
+          left = r.left + r.width / 2 - cw / 2
+          break
+        default:
+          return { left: (vw-cw)/2, top: (vh-ch)/2, overlaps: false, fits: true }
+      }
+      left = Math.max(margin, Math.min(vw - cw - margin, left))
+      top  = Math.max(margin, Math.min(vh - ch - margin, top))
+
+      // Overlap check — does the card rect intersect the spotlight rect?
+      const cRight  = left + cw
+      const cBottom = top  + ch
+      const overlaps = !(cRight < r.left - 8 || left > r.right + 8 ||
+                         cBottom < r.top  - 8 || top  > r.bottom + 8)
+
+      // Fits check — card not clipped by viewport
+      const fits = (top >= margin && left >= margin &&
+                    left + cw <= vw - margin && top + ch <= vh - margin)
+      return { left, top, overlaps, fits }
+    }
+
+    // Try requested pos → opposite → remaining sides
+    const opposite = { right:'left', left:'right', below:'above', above:'below' }
+    const order = [pos, opposite[pos], 'right', 'left', 'above', 'below']
+    let best = null
+    for (const p of order) {
+      const candidate = computePos(p)
+      if (!candidate.overlaps && candidate.fits) { best = candidate; break }
+      if (!best) best = candidate   // keep first as last-resort fallback
+    }
+
+    c.style.left = best.left + 'px'
+    c.style.top  = best.top  + 'px'
+
+    // If still overlapping (tiny screen), make card semi-transparent
+    // so the spotlighted element is still readable through it.
+    if (best.overlaps) {
+      c.style.opacity        = '0.75'
+      c.style.backdropFilter = 'blur(3px)'
+      c.style.webkitBackdropFilter = 'blur(3px)'
+    } else {
+      c.style.opacity        = '1'
+      c.style.backdropFilter = ''
+      c.style.webkitBackdropFilter = ''
+    }
+  }
+
+  // ── Typewriter dialogue ────────────────────────────────────
+  function typeText(text, onDone) {
+    clearTimeout(_typeTimer)
+    const el = $('obDialogue')
+    if (!el) return
+    el.innerHTML = ''
+    let i = 0
+    const chars = text.split('')
+    nextBtn().disabled = false   // always enabled — user can skip typing
+
+    function tick() {
+      if (i < chars.length) {
+        // Render \n as <br>
+        if (chars[i] === '\n') {
+          el.innerHTML += '<br/>'
+        } else {
+          // Append as text node to avoid XSS
+          el.appendChild(document.createTextNode(chars[i]))
+        }
+        i++
+        _typeTimer = setTimeout(tick, TYPE_SPEED_MS)
+      } else {
+        // Typing done — show cursor briefly then run callback
+        const cursor = document.createElement('span')
+        cursor.className = 'ob-cursor'
+        el.appendChild(cursor)
+        setTimeout(() => {
+          cursor.remove()
+          nextBtn().disabled = false
+          if (onDone) onDone()
+        }, 600)
+      }
+    }
+    tick()
+  }
+
+  // ── Progress dots ──────────────────────────────────────────
+  function updateProgress() {
+    const el = $('obProgress')
+    if (!el) return
+    el.innerHTML = _steps.map((_, i) =>
+      `<div class="ob-dot${i < _stepIdx ? ' ob-done' : i === _stepIdx ? ' ob-current' : ''}"></div>`
+    ).join('')
+  }
+
+  // Skip tour steps that point at sections this user cannot open (hidden by access rules)
+  function visibleSteps(steps) {
+    return steps.filter(function (st) {
+      if (!st.target) return true
+      const el = document.querySelector(st.target)
+      if (!el) return true
+      return !el.closest('[data-sec], [data-sec-group]') || getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0
+    })
+  }
+
+  // ── Render a step ──────────────────────────────────────────
+  function renderStep(idx) {
+    const step = _steps[idx]
+    if (!step) return
+
+    $('obStepLabel').textContent = step.label
+    $('obStepBadge').textContent = `${idx + 1} / ${_steps.length}`
+    nextBtn().textContent = idx === _steps.length - 1 ? 'Selesai ✓' : 'Lanjut →'
+    nextBtn().disabled = false   // always enabled
+
+    // Back button: disabled only on the very first step
+    if (backBtn()) backBtn().disabled = (idx === 0)
+
+    updateProgress()
+
+    // Show card first (so we can measure its height), then position
+    card().style.display = 'flex'
+
+    // Resolve the actual DOM element to spotlight.
+    // If step.targetParent is true, walk up to the nearest .dash-cat wrapper.
+    let _resolvedEl = null
+    if (step.target) {
+      const found = document.querySelector(step.target)
+      if (found) {
+        _resolvedEl = step.targetParent ? (found.closest('.dash-cat') || found) : found
+      }
+    }
+
+    // Initial position (instant, before scroll)
+    positionSpotlight(step.target, _resolvedEl)
+    setTimeout(() => { positionCard(step.target, step.pos, _resolvedEl) }, 20)
+
+    // Re-position after scroll animation settles (~500ms)
+    // This ensures spotlight is on the now-visible element
+    setTimeout(() => {
+      positionSpotlight(step.target, _resolvedEl)
+      positionCard(step.target, step.pos, _resolvedEl)
+    }, 520)
+
+    // Play audio immediately — parallel to typewriter, not after it
+    playStepAudio(step.audio)
+    typeText(step.text)
+
+    // Auto-scroll so the highlighted element is clearly visible
+    if (step.target) {
+      const el = document.querySelector(step.target)
+      if (el) {
+        // 1. If element is inside the scrollable .nx-main, scroll that container
+        const nxMain = document.querySelector('.nx-main')
+        if (nxMain && nxMain.contains(el)) {
+          const elRect   = el.getBoundingClientRect()
+          const mainRect = nxMain.getBoundingClientRect()
+          const elCenterInMain = (elRect.top - mainRect.top) + nxMain.scrollTop + (elRect.height / 2)
+          const targetScroll   = elCenterInMain - (nxMain.clientHeight / 2)
+          nxMain.scrollTo({ top: Math.max(0, targetScroll), behavior: 'smooth' })
+        }
+        // 2. If element is inside the .nx-sidebar, scroll the sidebar
+        const sidebar = document.querySelector('.nx-sidebar')
+        if (sidebar && sidebar.contains(el)) {
+          const elRect  = el.getBoundingClientRect()
+          const sbRect  = sidebar.getBoundingClientRect()
+          const elCenterInSb = (elRect.top - sbRect.top) + sidebar.scrollTop + (elRect.height / 2)
+          const targetScroll = elCenterInSb - (sidebar.clientHeight / 2)
+          sidebar.scrollTo({ top: Math.max(0, targetScroll), behavior: 'smooth' })
+        }
+        // 3. Fallback — native smooth scroll for fixed/other elements
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }
+    }
+  }
+
+  // ── API calls ──────────────────────────────────────────────
+  async function checkOnboarded() {
+    try {
+      const token = sessionStorage.getItem('cib_token')
+      const res   = await fetch(ONBOARDING_API, {
+        headers: { 'x-session-token': token || '' }
+      })
+      if (!res.ok) return true  // on error, don't block the user
+      const json = await res.json()
+      return json.has_onboarded === true
+    } catch { return true }
+  }
+
+  async function markOnboarded() {
+    try {
+      const token = sessionStorage.getItem('cib_token')
+      await fetch(ONBOARDING_API, {
+        method:  'POST',
+        headers: {
+          'Content-Type':    'application/json',
+          'x-session-token': token || ''
+        }
+      })
+    } catch { /* silent fail */ }
+  }
+
+  // ── Public API ─────────────────────────────────────────────
+  window.ObSystem = {
+
+    // Called by PortalAuth.onReady after session resolves
+    init: async function (session) {
+      _session = session  // always cache — replayGuide() needs it
+
+      const done = await checkOnboarded()
+      if (done) return  // already onboarded — do nothing
+
+      // Build steps with real rank+name from session
+      const rank = session?.rank || 'Petugas'
+      const name = session?.name || session?.badge || 'Anonim'
+      _steps = visibleSteps(buildSteps(rank, name))
+
+      // Show the confirm prompt after a short delay (let dashboard render)
+      setTimeout(() => {
+        confirm().classList.add('ob-active')
+      }, 400)
+    },
+
+    // Manually re-launch the guide — called by the "?" sidebar button.
+    // Works even after onboarding is marked done in the DB.
+    replayGuide: function () {
+      // If guide is already running, do nothing
+      if (_active) return
+
+      const session = _session
+      const rank = session?.rank || 'Petugas'
+      const name = session?.name || session?.badge || 'Anonim'
+
+      // Rebuild steps (session data may have been unavailable on first load)
+      _steps = visibleSteps(buildSteps(rank, name))
+
+      // Close confirm prompt if somehow still showing
+      confirm().classList.remove('ob-active')
+
+      // Start guide from step 1
+      backdrop().classList.add('ob-active')
+      _stepIdx = 0
+      _active  = true
+      renderStep(0)
+    },
+
+    startGuide: function () {
+      confirm().classList.remove('ob-active')
+      backdrop().classList.add('ob-active')
+      _stepIdx = 0
+      _active  = true
+      renderStep(0)
+    },
+
+    skipGuide: function () {
+      confirm().classList.remove('ob-active')
+      markOnboarded()
+    },
+
+    nextStep: function () {
+      if (!_active) return
+      stopAudio()
+      clearTimeout(_typeTimer)
+      _stepIdx++
+      if (_stepIdx >= _steps.length) {
+        ObSystem.endGuide()
+        return
+      }
+      renderStep(_stepIdx)
+    },
+
+    prevStep: function () {
+      if (!_active || _stepIdx <= 0) return
+      stopAudio()
+      clearTimeout(_typeTimer)
+      _stepIdx--
+      renderStep(_stepIdx)
+    },
+
+    endGuide: function () {
+      _active = false
+      stopAudio()
+      clearTimeout(_typeTimer)
+
+      // Remove highlight from last spotlighted element
+      if (_lastHighlightedEl) {
+        _lastHighlightedEl.classList.remove('ob-target-highlight')
+        _lastHighlightedEl = null
+      }
+
+      // Fade out
+      card().style.transition   = 'opacity 0.3s'
+      card().style.opacity      = '0'
+      backdrop().style.opacity  = '0'
+      backdrop().style.transition = 'opacity 0.3s'
+
+      setTimeout(() => {
+        card().style.display    = 'none'
+        card().style.opacity    = '1'
+        backdrop().classList.remove('ob-active')
+        backdrop().style.opacity = '1'
+        spotlight().className   = 'ob-hidden'
+      }, 320)
+
+      markOnboarded()
+    },
+
+    // ── Volume control ─────────────────────────────────────────
+    setVolume: function (val) {
+      _volume = parseFloat(val)
+      _muted  = (_volume === 0)
+      const el = audio()
+      if (el) el.volume = _volume
+      // Update slider fill track and percentage label
+      const wrap = $('obVolSliderWrap')
+      if (wrap) wrap.style.setProperty('--vol', _volume)
+      const pct = $('obVolPct')
+      if (pct) pct.textContent = Math.round(_volume * 100) + '%'
+      // Update mute button icon
+      _updateVolIcon()
+      // Sync slider thumb position
+      const slider = $('obVolSlider')
+      if (slider) slider.value = _volume
+    },
+
+    toggleMute: function () {
+      if (_muted) {
+        // Un-mute — restore previous volume (min 0.1 so it's audible)
+        _muted  = false
+        _volume = _prevVol > 0.05 ? _prevVol : 0.5
+      } else {
+        // Mute — remember current volume
+        _prevVol = _volume
+        _volume  = 0
+        _muted   = true
+      }
+      ObSystem.setVolume(_volume)
+    },
+  }
+
+  // Handle window resize — reposition if active
+  window.addEventListener('resize', () => {
+    if (!_active || _stepIdx >= _steps.length) return
+    const step = _steps[_stepIdx]
+    positionSpotlight(step.target)
+    positionCard(step.target, step.pos)
+  })
+
+})()
+</script>
+
+<!-- ═══════════════════════════════════════════════════════════
+     NEXUS NOTIFICATION SYSTEM
+     ═══════════════════════════════════════════════════════════ -->
+<style>
+/* ── Bell button ── */
+.nx-notif-bell {
+  position:relative;
+  display:flex; align-items:center; justify-content:center;
+  width:34px; height:34px;
+  background:transparent; border:1px solid var(--navy-border);
+  color:var(--muted); cursor:pointer; transition:all 0.15s;
+  flex-shrink:0;
+}
+.nx-notif-bell:hover { color:var(--white); border-color:rgba(255,255,255,0.3); background:rgba(255,255,255,0.04); }
+.nx-notif-bell.has-new { color:#f39c12; border-color:rgba(243,156,18,0.4); animation:nxBellPulse 2s ease-in-out infinite; }
+@keyframes nxBellPulse {
+  0%,100% { box-shadow:0 0 0 0 rgba(243,156,18,0); }
+  50%      { box-shadow:0 0 0 4px rgba(243,156,18,0.15); }
+}
+.nx-notif-badge {
+  position:absolute; top:-4px; right:-4px;
+  min-width:16px; height:16px; padding:0 4px;
+  border-radius:8px; background:#e74c3c;
+  font-family:'Roboto Mono',monospace; font-size:9px; font-weight:700;
+  color:#fff; display:flex; align-items:center; justify-content:center;
+  line-height:1; border:1px solid #060A14;
+}
+
+/* ── Notification popup ── */
+.nx-notif-popup {
+  position:fixed; top:0; left:0; right:0; bottom:0;
+  z-index:5000; display:flex; align-items:center; justify-content:center;
+  pointer-events:none; opacity:0; transition:opacity 0.25s;
+}
+.nx-notif-popup.active { opacity:1; pointer-events:all; }
+.nx-notif-popup-backdrop {
+  position:absolute; inset:0; background:rgba(0,0,0,0.6);
+}
+.nx-notif-popup-card {
+  position:relative; z-index:1;
+  width:100%; max-width:480px; margin:0 16px;
+  border-top:3px solid var(--nx-notif-accent, #f39c12);
+  background:#0D1526; border-left:1px solid var(--navy-border);
+  border-right:1px solid var(--navy-border); border-bottom:1px solid var(--navy-border);
+  box-shadow:0 24px 60px rgba(0,0,0,0.7);
+  transform:translateY(-20px); transition:transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+}
+.nx-notif-popup.active .nx-notif-popup-card { transform:translateY(0); }
+
+.nx-notif-popup-head {
+  display:flex; align-items:center; gap:10px;
+  padding:14px 18px 10px;
+  border-bottom:1px solid rgba(255,255,255,0.06);
+}
+.nx-notif-popup-icon {
+  width:32px; height:32px; border-radius:50%; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  font-size:15px;
+  background:var(--nx-notif-icon-bg, rgba(243,156,18,0.15));
+  border:1px solid var(--nx-notif-icon-border, rgba(243,156,18,0.3));
+}
+.nx-notif-popup-typelabel {
+  font-family:'Roboto Mono',monospace; font-size:9px; letter-spacing:3px;
+  text-transform:uppercase; color:var(--nx-notif-accent, #f39c12);
+  margin-bottom:2px; opacity:0.85;
+}
+.nx-notif-popup-title {
+  font-family:'Oswald',sans-serif; font-size:16px; letter-spacing:2px;
+  color:var(--white); text-transform:uppercase; line-height:1.2;
+}
+.nx-notif-popup-close {
+  margin-left:auto; background:transparent; border:none;
+  color:var(--muted); cursor:pointer; font-size:18px; line-height:1;
+  padding:4px; transition:color 0.15s; flex-shrink:0;
+}
+.nx-notif-popup-close:hover { color:var(--white); }
+
+.nx-notif-popup-body {
+  padding:14px 18px;
+  font-family:'Roboto',sans-serif; font-size:13px; line-height:1.7;
+  color:var(--muted); border-bottom:1px solid rgba(255,255,255,0.06);
+}
+.nx-notif-popup-footer {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:10px 18px; gap:10px;
+}
+.nx-notif-popup-meta {
+  font-family:'Roboto Mono',monospace; font-size:9px; letter-spacing:1px;
+  color:var(--muted); opacity:0.5;
+}
+.nx-notif-popup-btns { display:flex; gap:8px; }
+.nx-notif-popup-btn {
+  font-family:'Roboto Mono',monospace; font-size:9px; letter-spacing:2px;
+  text-transform:uppercase; padding:6px 14px; cursor:pointer;
+  border:1px solid var(--navy-border); background:transparent; color:var(--muted);
+  transition:all 0.15s;
+}
+.nx-notif-popup-btn:hover { color:var(--white); border-color:rgba(255,255,255,0.3); }
+.nx-notif-popup-btn.primary {
+  background:var(--nx-notif-accent, #f39c12);
+  color:#fff; border-color:transparent;
+  opacity:0.9;
+}
+.nx-notif-popup-btn.primary:hover { opacity:1; }
+
+/* ── Page counter pill (if multiple) ── */
+.nx-notif-counter {
+  font-family:'Roboto Mono',monospace; font-size:10px; letter-spacing:1px;
+  color:var(--muted); opacity:0.6;
+}
+
+/* ══════════════════════════════════════════════════════════
+   WARNING TYPE — Critical Red Alert Override
+   Applied via .nx-notif-popup.is-warning on the root element
+   ══════════════════════════════════════════════════════════ */
+@keyframes nxWarnPulse {
+  0%,100% { box-shadow: 0 0 0 0 rgba(231,76,60,0), 0 24px 60px rgba(0,0,0,0.7); }
+  50%      { box-shadow: 0 0 0 6px rgba(231,76,60,0.18), 0 24px 60px rgba(0,0,0,0.7); }
+}
+@keyframes nxWarnScan {
+  0%   { background-position: 0 0; }
+  100% { background-position: 0 4px; }
+}
+@keyframes nxWarnBlink {
+  0%,49% { opacity: 1; }
+  50%,100% { opacity: 0.55; }
+}
+@keyframes nxWarnSlideIn {
+  0%   { transform: translateY(-28px) scale(0.97); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+.nx-notif-popup.is-warning .nx-notif-popup-backdrop {
+  background: rgba(60,0,0,0.75);
+}
+.nx-notif-popup.is-warning .nx-notif-popup-card {
+  border-top: none;
+  border-left: none;
+  border-right: none;
+  border-bottom: none;
+  outline: 2px solid #e74c3c;
+  outline-offset: 0;
+  box-shadow: 0 0 0 1px rgba(231,76,60,0.3), 0 0 40px rgba(231,76,60,0.25), 0 24px 60px rgba(0,0,0,0.85);
+  animation: nxWarnPulse 1.8s ease-in-out infinite, nxWarnSlideIn 0.32s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  background: #0D1526;
+  overflow: hidden;
+}
+
+/* Red scanline stripe banner at very top */
+.nx-notif-popup.is-warning .nx-notif-popup-card::before {
+  content: '⚠ CRITICAL ALERT ⚠ CRITICAL ALERT ⚠ CRITICAL ALERT ⚠ CRITICAL ALERT ⚠';
+  display: block;
+  background: #c0392b;
+  color: #fff;
+  font-family: 'Roboto Mono', monospace;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  padding: 5px 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+  animation: nxWarnBlink 1.1s step-end infinite;
+}
+
+/* Subtle scanline texture on head */
+.nx-notif-popup.is-warning .nx-notif-popup-head {
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 3px,
+    rgba(231,76,60,0.04) 3px,
+    rgba(231,76,60,0.04) 4px
+  );
+  border-bottom: 1px solid rgba(231,76,60,0.3);
+  padding: 16px 18px 12px;
+}
+
+.nx-notif-popup.is-warning .nx-notif-popup-icon {
+  width: 40px; height: 40px;
+  background: rgba(231,76,60,0.2);
+  border: 2px solid #e74c3c;
+  border-radius: 0;
+  font-size: 20px;
+  animation: nxWarnBlink 1.1s step-end infinite;
+  flex-shrink: 0;
+}
+
+.nx-notif-popup.is-warning .nx-notif-popup-typelabel {
+  font-size: 8px;
+  letter-spacing: 4px;
+  color: #e74c3c;
+  opacity: 1;
+  font-weight: 700;
+}
+
+.nx-notif-popup.is-warning .nx-notif-popup-title {
+  color: #fff;
+  font-size: 17px;
+  letter-spacing: 2.5px;
+}
+
+.nx-notif-popup.is-warning .nx-notif-popup-close {
+  color: rgba(231,76,60,0.7);
+}
+.nx-notif-popup.is-warning .nx-notif-popup-close:hover {
+  color: #e74c3c;
+}
+
+.nx-notif-popup.is-warning .nx-notif-popup-body {
+  border-left: 3px solid #e74c3c;
+  margin: 14px 18px;
+  padding: 10px 14px;
+  background: rgba(231,76,60,0.06);
+  border-bottom: none;
+  color: #ddd;
+  font-size: 13px;
+}
+
+.nx-notif-popup.is-warning .nx-notif-popup-footer {
+  background: rgba(231,76,60,0.05);
+  border-top: 1px solid rgba(231,76,60,0.2);
+}
+
+.nx-notif-popup.is-warning .nx-notif-popup-btn.primary {
+  background: #c0392b;
+  border-color: #e74c3c;
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 3px;
+}
+.nx-notif-popup.is-warning .nx-notif-popup-btn.primary:hover {
+  background: #e74c3c;
+}
+.nx-notif-popup.is-warning .nx-notif-popup-btn:not(.primary) {
+  border-color: rgba(231,76,60,0.3);
+  color: rgba(231,76,60,0.7);
+}
+.nx-notif-popup.is-warning .nx-notif-popup-btn:not(.primary):hover {
+  border-color: #e74c3c;
+  color: #e74c3c;
+}
+
+/* ── Notification Tray (slide-in from right) ── */
+.nx-notif-tray {
+  position:fixed; top:0; right:0; bottom:0; width:340px;
+  background:#070C18; border-left:1px solid var(--navy-border);
+  z-index:4500; display:flex; flex-direction:column;
+  transform:translateX(100%); transition:transform 0.3s ease;
+  box-shadow:-8px 0 32px rgba(0,0,0,0.5);
+}
+.nx-notif-tray.open { transform:translateX(0); }
+.nx-notif-tray-backdrop {
+  position:fixed; inset:0; z-index:4490;
+  background:rgba(0,0,0,0.4);
+  display:none;
+}
+.nx-notif-tray-backdrop.open { display:block; }
+
+.nx-notif-tray-head {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:16px 18px; border-bottom:1px solid var(--navy-border);
+  flex-shrink:0;
+  background:rgba(201,168,76,0.03);
+}
+.nx-notif-tray-title {
+  font-family:'Oswald',sans-serif; font-size:13px; letter-spacing:3px;
+  color:var(--gold); text-transform:uppercase;
+}
+.nx-notif-tray-close {
+  background:transparent; border:none; color:var(--muted);
+  cursor:pointer; font-size:16px; line-height:1; padding:4px;
+  transition:color 0.15s;
+}
+.nx-notif-tray-close:hover { color:var(--white); }
+
+.nx-notif-tray-scroll {
+  flex:1; overflow-y:auto; overflow-x:hidden;
+}
+.nx-notif-tray-empty {
+  padding:32px 18px; text-align:center;
+  font-family:'Roboto Mono',monospace; font-size:10px; letter-spacing:2px;
+  color:var(--muted); opacity:0.4; text-transform:uppercase;
+}
+.nx-notif-tray-item {
+  padding:14px 18px; border-bottom:1px solid rgba(255,255,255,0.05);
+  cursor:pointer; transition:background 0.12s;
+  border-left:3px solid transparent;
+}
+.nx-notif-tray-item:hover { background:rgba(255,255,255,0.02); }
+.nx-notif-tray-item.seen { opacity:0.55; }
+.nx-notif-tray-item-row {
+  display:flex; align-items:center; gap:8px; margin-bottom:5px;
+}
+.nx-notif-tray-badge {
+  font-family:'Roboto Mono',monospace; font-size:8px; letter-spacing:2px;
+  padding:2px 7px; text-transform:uppercase; flex-shrink:0;
+}
+.nx-notif-tray-item-title {
+  font-family:'Oswald',sans-serif; font-size:12px; letter-spacing:1.5px;
+  color:var(--white); text-transform:uppercase; line-height:1.3; margin-bottom:4px;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+.nx-notif-tray-item-msg {
+  font-family:'Roboto',sans-serif; font-size:11px; color:var(--muted); opacity:0.7;
+  line-height:1.5;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+.nx-notif-tray-item-meta {
+  font-family:'Roboto Mono',monospace; font-size:9px; letter-spacing:1px;
+  color:var(--muted); opacity:0.4; margin-top:6px;
+}
+
+/* scrollbar */
+.nx-notif-tray-scroll::-webkit-scrollbar { width:4px; }
+.nx-notif-tray-scroll::-webkit-scrollbar-track { background:transparent; }
+.nx-notif-tray-scroll::-webkit-scrollbar-thumb { background:var(--navy-border); border-radius:2px; }
+</style>
+
+<!-- Notification Popup -->
+<div class="nx-notif-popup" id="nxNotifPopup" aria-modal="true">
+  <div class="nx-notif-popup-backdrop" onclick="dismissCurrentNotif()"></div>
+  <div class="nx-notif-popup-card">
+    <div class="nx-notif-popup-head">
+      <div class="nx-notif-popup-icon" id="nxPopupIcon">📢</div>
+      <div>
+        <div class="nx-notif-popup-typelabel" id="nxPopupTypeLabel">Announcement</div>
+        <div class="nx-notif-popup-title" id="nxPopupTitle">—</div>
+      </div>
+      <button class="nx-notif-popup-close" onclick="dismissCurrentNotif()" title="Dismiss">✕</button>
+    </div>
+    <div class="nx-notif-popup-body" id="nxPopupBody">—</div>
+    <div class="nx-notif-popup-footer">
+      <div>
+        <div class="nx-notif-counter" id="nxPopupCounter"></div>
+        <div class="nx-notif-popup-meta" id="nxPopupMeta"></div>
+      </div>
+      <div class="nx-notif-popup-btns">
+        <button class="nx-notif-popup-btn" onclick="skipToNextNotif()">Next</button>
+        <button class="nx-notif-popup-btn primary" onclick="dismissCurrentNotif()">Dismiss</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Notification Tray -->
+<div class="nx-notif-tray-backdrop" id="nxNotifTrayBackdrop" onclick="closeNotifTray()"></div>
+<div class="nx-notif-tray" id="nxNotifTray" aria-label="Notifications">
+  <div class="nx-notif-tray-head">
+    <span class="nx-notif-tray-title">Notifications</span>
+    <button class="nx-notif-tray-close" onclick="closeNotifTray()">✕</button>
+  </div>
+  <div class="nx-notif-tray-scroll" id="nxNotifTrayScroll">
+    <div class="nx-notif-tray-empty">Loading...</div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  NEXUS NOTIFICATION SYSTEM
+//  Polls /api/press-releases?type=notification on load
+//  Shows popup for unread; bell opens tray for all
+// ═══════════════════════════════════════════════════════════
+;(function () {
+
+  const NT_API = '/api/press-releases?type=notification'
+
+  // Per-type display config
+  const NT_META = {
+    announcement: { label:'ANNOUNCEMENT', icon:'📢', accent:'#4fc3f7',  iconBg:'rgba(79,195,247,0.15)',  iconBorder:'rgba(79,195,247,0.3)',  trayBorderColor:'#4fc3f7'  },
+    reminder:     { label:'REMINDER',     icon:'🔔', accent:'#a29bfe',  iconBg:'rgba(162,155,254,0.15)', iconBorder:'rgba(162,155,254,0.3)', trayBorderColor:'#a29bfe' },
+    alert:        { label:'ALERT',        icon:'⚡', accent:'#f39c12',  iconBg:'rgba(243,156,18,0.15)',  iconBorder:'rgba(243,156,18,0.3)',  trayBorderColor:'#f39c12'  },
+    warning:      { label:'⚠ CRITICAL WARNING', icon:'🚨', accent:'#e74c3c',  iconBg:'rgba(231,76,60,0.15)',   iconBorder:'rgba(231,76,60,0.3)',   trayBorderColor:'#e74c3c'  },
+  }
+
+  let _allNotifs     = []    // all fetched notifications
+  let _pendingQueue  = []    // notifications not yet dismissed by this user
+  let _currentIdx    = 0     // index into _pendingQueue for popup
+  let _badge         = null  // current user badge (for per-user dismiss tracking)
+  let _trayOpen      = false
+
+  // ── Local dismiss cache (localStorage) ───────────────────
+  // Key: cib_notif_dismissed_{badge}  Value: JSON array of notification IDs
+  // This is the primary guard — checked immediately on load before auth resolves.
+  // The server-side dismissed_by array is a secondary source of truth.
+
+  function _localCacheKey(badge) {
+    return 'cib_notif_dismissed_' + (badge || '_anon')
+  }
+
+  function _getLocalDismissed(badge) {
+    if (!badge) return []
+    try {
+      const raw = localStorage.getItem(_localCacheKey(badge))
+      return raw ? JSON.parse(raw) : []
+    } catch(e) { return [] }
+  }
+
+  function _addLocalDismissed(badge, notifId) {
+    if (!badge || !notifId) return
+    try {
+      const arr = _getLocalDismissed(badge)
+      if (!arr.includes(notifId)) {
+        arr.push(notifId)
+        localStorage.setItem(_localCacheKey(badge), JSON.stringify(arr))
+      }
+    } catch(e) {}
+  }
+
+  // ── Helpers ───────────────────────────────────────────────
+
+  function getBadge() {
+    // _badge is set directly from the PortalAuth session via hookObSystem → startNotifSystem.
+    // Fallback to sessionStorage only as a safety net (e.g. tray opened before init).
+    if (_badge) return _badge
+    try {
+      const raw = sessionStorage.getItem('cib_session')
+      if (raw) _badge = JSON.parse(raw)?.badge || null
+    } catch(e) {}
+    return _badge
+  }
+
+  function getToken() {
+    return sessionStorage.getItem('cib_token') || ''
+  }
+
+  function isDismissed(notif) {
+    const b = getBadge()
+    // 1) Check local cache first — works even before auth resolves
+    if (b && _getLocalDismissed(b).includes(notif.id)) return true
+    // 2) Fall back to server-side dismissed_by array
+    if (!b) return false
+    return Array.isArray(notif.dismissed_by) && notif.dismissed_by.includes(b)
+  }
+
+  function timeAgo(iso) {
+    if (!iso) return ''
+    const diff = Date.now() - new Date(iso).getTime()
+    const mins = Math.floor(diff / 60000)
+    if (mins < 1)  return 'just now'
+    if (mins < 60) return `${mins}m ago`
+    const hrs = Math.floor(mins / 60)
+    if (hrs < 24) return `${hrs}h ago`
+    return `${Math.floor(hrs/24)}d ago`
+  }
+
+  // ── Fetch notifications ───────────────────────────────────
+
+  async function fetchNotifications() {
+    try {
+      const res  = await fetch(NT_API)
+      const json = await res.json()
+      if (!json.success) return
+      _allNotifs = json.data || []
+      _pendingQueue = _allNotifs.filter(n => !isDismissed(n))
+      updateBell()
+      renderTray()
+      // Show popup for first unread notification
+      if (_pendingQueue.length > 0) {
+        _currentIdx = 0
+        showPopup(_pendingQueue[0])
+      }
+    } catch(e) {
+      // Silently fail — portal stays functional
+    }
+  }
+
+  // ── Bell state ────────────────────────────────────────────
+
+  function updateBell() {
+    const bell  = document.getElementById('nxNotifBell')
+    const badge = document.getElementById('nxNotifCount')
+    if (!bell || !badge) return
+    const count = _pendingQueue.length + ((window.CBNotif && window.CBNotif.unread()) || 0)
+    if (count > 0) {
+      bell.classList.add('has-new')
+      badge.style.display  = 'flex'
+      badge.textContent    = count > 9 ? '9+' : String(count)
+    } else {
+      bell.classList.remove('has-new')
+      badge.style.display  = 'none'
+    }
+  }
+
+  // ── Popup ─────────────────────────────────────────────────
+
+  function showPopup(notif) {
+    if (!notif) return
+    const m = NT_META[notif.type] || NT_META.announcement
+    const popup = document.getElementById('nxNotifPopup')
+    const card  = popup?.querySelector('.nx-notif-popup-card')
+    if (!popup) return
+
+    // Toggle warning class on the root popup element for CSS override
+    if (notif.type === 'warning') {
+      popup.classList.add('is-warning')
+    } else {
+      popup.classList.remove('is-warning')
+    }
+
+    // Apply type theming via CSS variables on the card
+    card.style.setProperty('--nx-notif-accent',       m.accent)
+    card.style.setProperty('--nx-notif-icon-bg',      m.iconBg)
+    card.style.setProperty('--nx-notif-icon-border',  m.iconBorder)
+    card.style.borderTopColor = notif.type === 'warning' ? 'transparent' : m.accent
+
+    document.getElementById('nxPopupIcon').textContent      = m.icon
+    document.getElementById('nxPopupTypeLabel').textContent = m.label
+    document.getElementById('nxPopupTitle').textContent     = notif.title || '—'
+    document.getElementById('nxPopupBody').textContent      = notif.message || ''
+    document.getElementById('nxPopupMeta').textContent      = 'Posted ' + timeAgo(notif.created_at) + (notif.created_by ? ' · ' + notif.created_by : '')
+
+    // Counter pill
+    const counter = document.getElementById('nxPopupCounter')
+    if (_pendingQueue.length > 1) {
+      counter.textContent = `${_currentIdx + 1} of ${_pendingQueue.length} unread`
+    } else {
+      counter.textContent = ''
+    }
+
+    // Show/hide Next button
+    const nextBtn = popup.querySelector('.nx-notif-popup-btn:not(.primary)')
+    if (nextBtn) nextBtn.style.display = _pendingQueue.length > 1 ? 'inline-block' : 'none'
+
+    popup.classList.add('active')
+  }
+
+  function hidePopup() {
+    const popup = document.getElementById('nxNotifPopup')
+    if (popup) {
+      popup.classList.remove('active')
+      popup.classList.remove('is-warning')
+    }
+  }
+
+  // ── Dismiss (marks per-user on backend) ──────────────────
+
+  async function dismissNotif(notif) {
+    if (!notif) return
+    const b = getBadge()
+
+    // 1) Persist to localStorage immediately — this prevents re-showing on any future page load
+    if (b) _addLocalDismissed(b, notif.id)
+
+    // 2) Optimistically mark on the in-memory object
+    if (!Array.isArray(notif.dismissed_by)) notif.dismissed_by = []
+    if (b && !notif.dismissed_by.includes(b)) notif.dismissed_by.push(b)
+
+    // 3) Update pending queue and UI
+    _pendingQueue = _allNotifs.filter(n => !isDismissed(n))
+    updateBell()
+    renderTray()
+
+    // 4) Persist to backend (best-effort — localStorage is the primary guard)
+    try {
+      await fetch(NT_API + '&action=dismiss', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'x-session-token': getToken() },
+        body: JSON.stringify({ id: notif.id }),
+      })
+    } catch(e) { /* silent */ }
+  }
+
+  // ── Public handlers (called from onclick) ─────────────────
+
+  window.dismissCurrentNotif = async function () {
+    const notif = _pendingQueue[_currentIdx]
+    hidePopup()
+    if (notif) await dismissNotif(notif)
+    // Advance to next if any
+    _currentIdx = 0
+    const next = _pendingQueue[0]
+    if (next) {
+      setTimeout(() => showPopup(next), 300)
+    }
+  }
+
+  window.skipToNextNotif = function () {
+    _currentIdx = (_currentIdx + 1) % _pendingQueue.length
+    const notif = _pendingQueue[_currentIdx]
+    if (notif) showPopup(notif)
+    else hidePopup()
+  }
+
+  // Lets the Case Board notifications (below) refresh the shared bell + tray
+  window.nxRefreshNotifBell = function () { updateBell(); renderTray() }
+
+  window.toggleNotifTray = function () {
+    _trayOpen ? closeNotifTray() : openNotifTray()
+  }
+
+  function openNotifTray() {
+    _trayOpen = true
+    document.getElementById('nxNotifTray').classList.add('open')
+    document.getElementById('nxNotifTrayBackdrop').classList.add('open')
+    renderTray()
+  }
+
+  window.closeNotifTray = function () {
+    _trayOpen = false
+    document.getElementById('nxNotifTray').classList.remove('open')
+    document.getElementById('nxNotifTrayBackdrop').classList.remove('open')
+  }
+
+  // ── Tray render ───────────────────────────────────────────
+
+  function renderTray() {
+    const el = document.getElementById('nxNotifTrayScroll')
+    if (!el) return
+    const personal = window.CBNotif ? window.CBNotif.trayHtml() : ''
+    if (!_allNotifs.length) {
+      el.innerHTML = personal || '<div class="nx-notif-tray-empty">No active notifications.</div>'
+      return
+    }
+    el.innerHTML = personal + (personal ? '<div class="cbt-sec">Announcements</div>' : '') + _allNotifs.map(n => {
+      const m      = NT_META[n.type] || NT_META.announcement
+      const seen   = isDismissed(n)
+      const bStyle = `color:${m.accent};background:${m.iconBg};border:1px solid ${m.iconBorder};`
+      return `<div class="nx-notif-tray-item${seen ? ' seen' : ''}" style="border-left-color:${m.trayBorderColor};" onclick="nxTrayItemClick('${n.id}')">
+        <div class="nx-notif-tray-item-row">
+          <span class="nx-notif-tray-badge" style="${bStyle}">${m.icon} ${m.label}</span>
+          ${!seen ? '<span style="width:6px;height:6px;border-radius:50%;background:#f39c12;display:inline-block;flex-shrink:0;" title="Unread"></span>' : ''}
+        </div>
+        <div class="nx-notif-tray-item-title">${escNx(n.title)}</div>
+        <div class="nx-notif-tray-item-msg">${escNx(n.message)}</div>
+        <div class="nx-notif-tray-item-meta">${timeAgo(n.created_at)}${n.created_by ? ' · ' + escNx(n.created_by) : ''}</div>
+      </div>`
+    }).join('')
+  }
+
+  window.nxTrayItemClick = async function (id) {
+    const n = _allNotifs.find(x => x.id === id)
+    if (!n) return
+    closeNotifTray()
+    // Show popup for this notification
+    const queueIdx = _pendingQueue.findIndex(x => x.id === id)
+    if (queueIdx >= 0) {
+      _currentIdx = queueIdx
+      showPopup(_pendingQueue[_currentIdx])
+    } else {
+      // Already dismissed — just show it as a re-read popup
+      _currentIdx = 0
+      const m = NT_META[n.type] || NT_META.announcement
+      const popup = document.getElementById('nxNotifPopup')
+      const card  = popup?.querySelector('.nx-notif-popup-card')
+      if (!popup) return
+      if (n.type === 'warning') {
+        popup.classList.add('is-warning')
+      } else {
+        popup.classList.remove('is-warning')
+      }
+      card.style.setProperty('--nx-notif-accent', m.accent)
+      card.style.setProperty('--nx-notif-icon-bg', m.iconBg)
+      card.style.setProperty('--nx-notif-icon-border', m.iconBorder)
+      card.style.borderTopColor = n.type === 'warning' ? 'transparent' : m.accent
+      document.getElementById('nxPopupIcon').textContent      = m.icon
+      document.getElementById('nxPopupTypeLabel').textContent = m.label
+      document.getElementById('nxPopupTitle').textContent     = n.title || '—'
+      document.getElementById('nxPopupBody').textContent      = n.message || ''
+      document.getElementById('nxPopupMeta').textContent      = 'Posted ' + timeAgo(n.created_at) + (n.created_by ? ' · ' + n.created_by : '')
+      document.getElementById('nxPopupCounter').textContent   = ''
+      const nextBtn = popup.querySelector('.nx-notif-popup-btn:not(.primary)')
+      if (nextBtn) nextBtn.style.display = 'none'
+      // Override dismiss to just close
+      window._nxOverrideDismiss = () => { hidePopup(); window._nxOverrideDismiss = null }
+      popup.classList.add('active')
+    }
+  }
+
+  // Patch dismissCurrentNotif to support override
+  const _origDismiss = window.dismissCurrentNotif
+  window.dismissCurrentNotif = async function () {
+    if (window._nxOverrideDismiss) { window._nxOverrideDismiss(); return }
+    return _origDismiss()
+  }
+
+  function escNx(str) {
+    return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+  }
+
+  // ── Init: hook into ObSystem.init which PortalAuth calls after auth resolves ──
+  //
+  //  ObSystem.init(session) is the guaranteed post-auth entry point in nexus.html.
+  //  We wrap it so the notification system gets the confirmed badge the moment
+  //  PortalAuth hands it over — no blind setTimeout race condition.
+
+  function startNotifSystem(badge) {
+    _badge = badge || null
+    fetchNotifications()
+  }
+
+  // Wrap ObSystem.init — defer until the object exists (it's defined later in the same script block)
+  function hookObSystem() {
+    if (!window.ObSystem) {
+      // ObSystem not yet defined; retry on next tick
+      setTimeout(hookObSystem, 50)
+      return
+    }
+    const _origObInit = window.ObSystem.init.bind(window.ObSystem)
+    window.ObSystem.init = async function (session) {
+      // Boot notifications with the confirmed badge from the session
+      startNotifSystem(session?.badge || null)
+      // Then run normal ObSystem logic
+      return _origObInit(session)
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', hookObSystem)
+  } else {
+    hookObSystem()
+  }
+
+})()
+</script>
+<!-- ═══════════════════════════════════════════════════════════
+     CASE BOARD — dashboard banner + personal notifications
+     (shares the bell/tray above; never shows pop-ups)
+═══════════════════════════════════════════════════════════ -->
+<style>
+.cbf {
+  position: relative; display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1.6fr) auto; align-items: center; gap: 24px;
+  margin: 0 0 26px; padding: 22px 26px; text-decoration: none; color: inherit; overflow: hidden;
+  background: linear-gradient(120deg, rgba(201,168,76,0.16), rgba(201,168,76,0.04) 45%, rgba(13,21,38,0.6));
+  border: 1px solid rgba(201,168,76,0.45); border-left: 4px solid #C9A84C;
+  box-shadow: 0 0 0 1px rgba(201,168,76,0.08), 0 10px 30px rgba(0,0,0,0.35); transition: transform .15s, box-shadow .15s;
+}
+.cbf:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(201,168,76,0.3), 0 16px 40px rgba(0,0,0,0.45); }
+.cbf-eyebrow { display: flex; align-items: center; gap: 8px; font-family: 'Roboto Mono', monospace; font-size: 10px; letter-spacing: 2px; color: #C9A84C; text-transform: uppercase; }
+.cbf-pulse { width: 8px; height: 8px; border-radius: 50%; background: #C9A84C; box-shadow: 0 0 0 0 rgba(201,168,76,.6); animation: cbfPulse 2s infinite; }
+@keyframes cbfPulse { 0% { box-shadow: 0 0 0 0 rgba(201,168,76,.6) } 70% { box-shadow: 0 0 0 9px rgba(201,168,76,0) } 100% { box-shadow: 0 0 0 0 rgba(201,168,76,0) } }
+.cbf-title { font-family: 'Oswald', sans-serif; font-size: 26px; letter-spacing: 2px; text-transform: uppercase; color: #fff; margin: 6px 0 4px; }
+.cbf-desc { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.cbf-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.cbf-stat { background: rgba(8,12,24,0.55); border: 1px solid rgba(255,255,255,0.07); padding: 10px 12px; }
+.cbf-num { font-family: 'Oswald', sans-serif; font-size: 26px; color: #fff; line-height: 1; }
+.cbf-num.warn { color: #f0a654; } .cbf-num.red { color: #ff7b6b; } .cbf-num.gold { color: #E8C97A; }
+.cbf-lbl { font-family: 'Roboto Mono', monospace; font-size: 9px; letter-spacing: 1.2px; color: var(--muted); text-transform: uppercase; margin-top: 6px; }
+.cbf-cta { font-family: 'Oswald', sans-serif; font-size: 14px; letter-spacing: 1.5px; text-transform: uppercase; background: #C9A84C; color: #0a0f1e; padding: 12px 20px; white-space: nowrap; }
+.cbf-cta span { font-size: 18px; margin-left: 4px; }
+.cbf:hover .cbf-cta { background: #E8C97A; }
+@media (max-width: 1100px) { .cbf { grid-template-columns: 1fr; } .cbf-cta { justify-self: start; } }
+@media (max-width: 600px) { .cbf-stats { grid-template-columns: repeat(2, 1fr); } }
+.nx-nav-casebrd { background: rgba(201,168,76,0.08); border-left-color: #C9A84C !important; }
+
+/* tray: Case Board section */
+.cbt-sec { font-family: 'Roboto Mono', monospace; font-size: 9px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; padding: 12px 18px 6px; display: flex; justify-content: space-between; align-items: center; }
+.cbt-sec button { background: none; border: none; color: #C9A84C; font-size: 10px; cursor: pointer; letter-spacing: 0; font-family: 'Roboto', sans-serif; text-transform: none; }
+.cbt-item { display: block; padding: 12px 18px; border-bottom: 1px solid rgba(255,255,255,0.05); border-left: 3px solid transparent; cursor: pointer; text-decoration: none; }
+.cbt-item:hover { background: rgba(255,255,255,0.03); }
+.cbt-item.unread { border-left-color: #C9A84C; background: rgba(201,168,76,0.05); }
+.cbt-code { font-family: 'Roboto Mono', monospace; font-size: 9px; letter-spacing: 1px; color: #C9A84C; }
+.cbt-title { font-size: 12px; color: var(--white); margin: 3px 0; line-height: 1.4; }
+.cbt-line { font-size: 11px; color: var(--muted); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cbt-meta { font-family: 'Roboto Mono', monospace; font-size: 9px; color: var(--muted); opacity: .6; margin-top: 4px; }
+</style>
+<script>
+;(function () {
+  'use strict'
+  const API = '/api/reports?board='
+  const POLL_MS = 60 * 1000
+  let list = []
+  let started = false
+
+  function token () { return sessionStorage.getItem('cib_token') || '' }
+  function badge () { return sessionStorage.getItem('cib_badge') || '' }
+  function esc (s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;') }
+  function code (no) { return 'CASE-' + String(no || 0).padStart(4, '0') }
+  function ago (iso) {
+    const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000)
+    if (s < 60) return 'just now'
+    if (s < 3600) return Math.floor(s / 60) + 'm ago'
+    if (s < 86400) return Math.floor(s / 3600) + 'h ago'
+    return Math.floor(s / 86400) + 'd ago'
+  }
+  function today () { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') }
+  function set (id, v) { const el = document.getElementById(id); if (el) el.textContent = v }
+
+  // No access to one part (e.g. no Case Board access) → stop asking for that part only.
+  // The bell itself works for everyone who is logged in (Case Board + PICP notifications).
+  const blocked = {}
+  async function get (what) {
+    if (blocked[what]) throw new Error('no access')
+    const r = await fetch(API + what, { headers: { 'x-session-token': token() } })
+    if (r.status === 403) blocked[what] = true
+    if (!r.ok) throw new Error('HTTP ' + r.status)
+    return r.json()
+  }
+
+  async function loadNotifs () {
+    try {
+      const j = await get('notifications')
+      list = j.notifications || []
+    } catch (_) { list = [] }
+    const unread = list.filter(n => !n.is_read).length
+    const cbUnread = list.filter(n => !n.is_read && !isPicp(n)).length   // Case Board counter: Case Board only
+    set('cbfUnread', cbUnread)
+    const nav = document.getElementById('cbNavCount')
+    if (nav) { nav.style.display = cbUnread ? '' : 'none'; nav.textContent = cbUnread > 9 ? '9+' : String(cbUnread) }
+    if (window.nxRefreshNotifBell) window.nxRefreshNotifBell()
+  }
+
+  /** PICP notifications are not about a Case Board case */
+  function isPicp (n) { return n.kind === 'picp' || !n.case_id }
+
+  async function loadSummary () {
+    try {
+      const j = await get('cases')
+      const me = badge()
+      const mine = (j.cases || []).filter(c => (c.assignees || []).includes(me) && c.status !== 'completed')
+      set('cbfMine', mine.length)
+      set('cbfOverdue', mine.filter(c => c.due_date && c.due_date < today()).length)
+      set('cbfBlocked', mine.filter(c => c.status === 'blocker').length)
+    } catch (_) { /* banner keeps its dashes */ }
+  }
+
+  function title (n) {
+    if ((n.count || 1) > 1) return n.count + ' updates on ' + (n.case_title || 'this case')
+    const lines = n.lines || []
+    return lines.length ? lines[lines.length - 1].text : 'Case update'
+  }
+
+  // Used by the shared tray above
+  window.CBNotif = {
+    unread: function () { return list.filter(n => !n.is_read).length },
+    trayHtml: function () {
+      if (!list.length) return ''
+      const hasUnread = list.some(n => !n.is_read)
+      return '<div class="cbt-sec"><span>For you</span>' +
+        (hasUnread ? '<button type="button" onclick="event.stopPropagation();CBNotif.markAll()">Mark all as read</button>' : '') + '</div>' +
+        list.slice(0, 15).map(n => {
+          const lines = n.lines || []
+          const sub = (n.count || 1) > 1 ? lines.slice(-2).map(l => l.text).join(' · ') : (n.case_title || '')
+          if (isPicp(n)) {
+            return '<a class="cbt-item' + (n.is_read ? '' : ' unread') + '" href="/picp/picp.html" onclick="CBNotif.openId(event,\'' + esc(n.id) + '\')">' +
+              '<div class="cbt-code" style="color:#4fc3f7;">PICP</div>' +
+              '<div class="cbt-title">' + esc(title(n)) + '</div>' +
+              '<div class="cbt-line">' + esc(n.case_title || 'Patrol Investigator Certification') + '</div>' +
+              '<div class="cbt-meta">' + esc(ago(n.updated_at)) + '</div></a>'
+          }
+          return '<a class="cbt-item' + (n.is_read ? '' : ' unread') + '" href="caseboard/caseboard.html?case=' + encodeURIComponent(n.case_id) + '" onclick="CBNotif.open(event,\'' + esc(n.case_id) + '\')">' +
+            '<div class="cbt-code">' + esc(code(n.case_no)) + '</div>' +
+            '<div class="cbt-title">' + esc(title(n)) + '</div>' +
+            '<div class="cbt-line">' + esc(sub) + '</div>' +
+            '<div class="cbt-meta">' + esc(ago(n.updated_at)) + '</div></a>'
+        }).join('')
+    },
+    open: function (e, caseId) {
+      // mark read in the background, then follow the link
+      try {
+        fetch(API + 'notifications', { method: 'PUT', keepalive: true, headers: { 'x-session-token': token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ case_id: caseId }) })
+      } catch (_) {}
+    },
+    openId: function (e, id) {
+      // single notification (PICP) → mark read in the background, then follow the link
+      try {
+        fetch(API + 'notifications', { method: 'PUT', keepalive: true, headers: { 'x-session-token': token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id }) })
+      } catch (_) {}
+    },
+    markAll: async function () {
+      list.forEach(n => { n.is_read = true })
+      if (window.nxRefreshNotifBell) window.nxRefreshNotifBell()
+      set('cbfUnread', 0)
+      const nav = document.getElementById('cbNavCount'); if (nav) nav.style.display = 'none'
+      try { await fetch(API + 'notifications', { method: 'PUT', headers: { 'x-session-token': token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ all: true }) }) } catch (_) {}
+    }
+  }
+
+  // Start once the login check has passed (PortalAuth adds .page-visible)
+  function start () {
+    if (started) return
+    if (!document.body.classList.contains('page-visible') || !token()) { setTimeout(start, 400); return }
+    started = true
+    loadNotifs()
+    loadSummary()
+    setInterval(function () { if (!document.hidden) { loadNotifs(); loadSummary() } }, POLL_MS)
+  }
+  start()
+})()
+</script>
+</body>
+</html>
