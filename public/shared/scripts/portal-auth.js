@@ -77,41 +77,46 @@
   // and it shows whenever the body is hidden.
   var LOADER_ID = 'cib-page-loader'
 
+  // Same look as the NEXUS eye's "diving into the pupil" screen, so opening a
+  // module from the eye flows straight into this page without a jump.
+  var LOADER_TITLE_KEY = 'cib_loading_title'
+
   function injectLoaderStyles () {
     if (document.getElementById(LOADER_ID + '-style')) return
     var css =
-      '#' + LOADER_ID + '{position:fixed;inset:0;z-index:2147483000;background:#0A0F1E;display:flex;align-items:center;justify-content:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease .12s,visibility 0s linear .37s;}' +
+      '#' + LOADER_ID + '{position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 50%,#060B18 0%,#03050C 45%,#020409 100%);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease .12s,visibility 0s linear .37s;}' +
       '#' + LOADER_ID + '.cpl-on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .25s ease .12s,visibility 0s;}' +
       '#' + LOADER_ID + '.cpl-instant{transition:none;}' +
-      '#' + LOADER_ID + ' .cpl-top{position:absolute;top:0;left:0;right:0;height:3px;background:rgba(201,168,76,.15);overflow:hidden;}' +
-      '#' + LOADER_ID + ' .cpl-top span{position:absolute;top:0;left:0;height:100%;width:35%;background:#C9A84C;box-shadow:0 0 8px rgba(201,168,76,.7);animation:cplSlide 1.1s ease-in-out infinite;}' +
-      '#' + LOADER_ID + ' .cpl-box{display:flex;flex-direction:column;align-items:center;gap:16px;}' +
-      '#' + LOADER_ID + ' .cpl-logo{width:64px;height:64px;border:2px solid #C9A84C;border-radius:50%;display:flex;align-items:center;justify-content:center;animation:cplPulse 1.6s ease-in-out infinite;}' +
-      '#' + LOADER_ID + ' .cpl-logo img{width:48px;height:48px;object-fit:contain;}' +
-      '#' + LOADER_ID + ' .cpl-text{font-family:"Roboto Mono",monospace;font-size:11px;letter-spacing:3px;color:#C9A84C;text-transform:uppercase;}' +
-      '#' + LOADER_ID + ' .cpl-bar{width:200px;height:2px;background:rgba(201,168,76,.15);overflow:hidden;position:relative;}' +
-      '#' + LOADER_ID + ' .cpl-bar span{position:absolute;top:0;left:0;height:100%;width:40%;background:#C9A84C;animation:cplSlide 1.1s ease-in-out infinite;}' +
+      '#' + LOADER_ID + ' .cpl-title{position:absolute;left:0;right:0;top:50%;margin-top:-44px;padding:0 24px;text-align:center;font:200 52px/1.1 Oswald,sans-serif;letter-spacing:10px;text-transform:uppercase;color:#D8D4C8;}' +
+      '#' + LOADER_ID + ' .cpl-text{position:absolute;left:0;right:0;top:50%;margin-top:30px;text-align:center;font:400 10px "Roboto Mono",monospace;letter-spacing:6px;color:#5E6880;text-transform:uppercase;}' +
+      '#' + LOADER_ID + ' .cpl-bar{position:absolute;left:50%;top:50%;margin:62px 0 0 -110px;width:220px;height:1px;background:rgba(201,168,76,.15);overflow:hidden;}' +
+      '#' + LOADER_ID + ' .cpl-bar span{position:absolute;top:0;left:0;height:100%;width:40%;background:#B89B55;box-shadow:0 0 8px rgba(201,168,76,.6);animation:cplSlide 1.1s ease-in-out infinite;}' +
       '@keyframes cplSlide{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}' +
-      '@keyframes cplPulse{0%,100%{box-shadow:0 0 0 0 rgba(201,168,76,.35)}50%{box-shadow:0 0 0 8px rgba(201,168,76,0)}}' +
-      '@media (prefers-reduced-motion:reduce){#' + LOADER_ID + ' .cpl-top span,#' + LOADER_ID + ' .cpl-bar span{animation-duration:2.5s}#' + LOADER_ID + ' .cpl-logo{animation:none}}'
+      '@media (max-width:760px){#' + LOADER_ID + ' .cpl-title{font-size:30px;letter-spacing:6px;margin-top:-28px}}' +
+      '@media (prefers-reduced-motion:reduce){#' + LOADER_ID + ' .cpl-bar span{animation-duration:2.5s}}'
     var style = document.createElement('style')
     style.id = LOADER_ID + '-style'
     style.textContent = css
     ;(document.head || document.documentElement).appendChild(style)
+    if (!document.getElementById(LOADER_ID + '-font')) {
+      var f = document.createElement('link')
+      f.id = LOADER_ID + '-font'; f.rel = 'stylesheet'
+      f.href = 'https://fonts.googleapis.com/css2?family=Oswald:wght@200&display=swap'
+      ;(document.head || document.documentElement).appendChild(f)
+    }
   }
 
   function buildLoader () {
+    // The name of the module that was opened from the NEXUS eye (if any)
+    var title = ''
+    try { title = sessionStorage.getItem(LOADER_TITLE_KEY) || ''; sessionStorage.removeItem(LOADER_TITLE_KEY) } catch (e) {}
     var el = document.createElement('div')
     el.id = LOADER_ID
     el.setAttribute('role', 'status')
     el.setAttribute('aria-live', 'polite')
-    el.innerHTML =
-      '<div class="cpl-top"><span></span></div>' +
-      '<div class="cpl-box">' +
-        '<div class="cpl-logo"><img src="/images/cib-logo.png" alt="CIB" onerror="this.style.display=\'none\'"/></div>' +
-        '<div class="cpl-text">Loading…</div>' +
-        '<div class="cpl-bar"><span></span></div>' +
-      '</div>'
+    el.innerHTML = '<div class="cpl-title"></div><div class="cpl-text"></div><div class="cpl-bar"><span></span></div>'
+    el.children[0].textContent = title || 'NEXUS'
+    el.children[1].textContent = title ? 'Opening' : 'Loading'
     // Outside <body> on purpose — see note above.
     document.documentElement.appendChild(el)
     return el

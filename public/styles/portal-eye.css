@@ -155,6 +155,21 @@ body:not(.pe-login) #pe-lform{transform:translate(-50%,-6px)}
 #pe-flash .a{font:400 10.5px "Roboto Mono",monospace;letter-spacing:10px;color:#8C9A6E;animation:peTrack .8s cubic-bezier(.2,.8,.2,1) .35s both}
 #pe-flash .b{font:200 40px Oswald,sans-serif;letter-spacing:12px;text-transform:uppercase;color:#D8D4C8;text-align:center;padding:0 20px;animation:peTrack .8s cubic-bezier(.2,.8,.2,1) .35s both}
 
+/* ── Diving into the pupil → loading screen (same look as the shared page loader) ── */
+#pe-zoom{position:fixed;inset:0;z-index:75;display:none;overflow:hidden;pointer-events:auto}
+#pe-zoom.on{display:block}
+#pe-zc{position:absolute;border-radius:50%;background:radial-gradient(circle,#060B18 0%,#03050C 60%,#020409 100%);transform-origin:50% 50%;will-change:transform}
+#pe-zt{position:absolute;left:0;right:0;top:50%;margin-top:-44px;padding:0 24px;text-align:center;font:200 52px/1.1 Oswald,sans-serif;letter-spacing:10px;text-transform:uppercase;color:#D8D4C8;transform-origin:50% 50%;will-change:transform}
+#pe-zs{position:absolute;left:0;right:0;top:50%;margin-top:30px;text-align:center;font:400 10px "Roboto Mono",monospace;letter-spacing:6px;color:#5E6880;opacity:0;transition:opacity .4s}
+#pe-zs.on{opacity:1}
+#pe-zb{position:absolute;left:50%;top:50%;margin:62px 0 0 -110px;width:220px;height:1px;background:rgba(201,168,76,.15);opacity:0;transition:opacity .3s}
+#pe-zb.on{opacity:1}
+#pe-zb i{position:absolute;left:0;top:0;bottom:0;width:0;background:#B89B55;box-shadow:0 0 8px rgba(201,168,76,.6)}
+#pe-zb.on i{animation:peBar .65s ease-out forwards}
+body.pe-zooming #pe-header{opacity:0!important;pointer-events:none!important;transition:opacity .25s}
+@keyframes peBar{to{width:100%}}
+@media (max-width:760px){#pe-zt{font-size:30px;letter-spacing:6px;margin-top:-28px}}
+
 /* ── Panels (Guidebook, Directory, Weapons …) under the slim header ── */
 body.pe-body .nexus-shell{position:fixed;top:48px;left:0;right:0;bottom:0;visibility:hidden;background:#04070F}
 body.pe-panel .nexus-shell{visibility:visible;animation:peFade .5s ease both}
@@ -191,6 +206,6 @@ body.pe-body #panelBadge{margin-left:auto}
 @keyframes peIris{0%{clip-path:circle(0 at 50% 50%);opacity:1}35%{clip-path:circle(160% at 50% 50%)}85%{opacity:1}100%{clip-path:circle(160% at 50% 50%);opacity:0}}
 @keyframes peTrack{from{opacity:0;letter-spacing:2px}}
 @media (prefers-reduced-motion:reduce){
-  #pe-stage.pe-shake,body.pe-login #pe-hair,body.pe-boot #pe-hair,.pe-node,.pe-pv,#pe-flash.on,#pe-flash .a,#pe-flash .b,.pe-drawer{animation:none!important}
+  #pe-zb.on i,#pe-stage.pe-shake,body.pe-login #pe-hair,body.pe-boot #pe-hair,.pe-node,.pe-pv,#pe-flash.on,#pe-flash .a,#pe-flash .b,.pe-drawer{animation:none!important}
   .pe-node,.pe-lbl,#pe-pupil,#pe-fibers,.pe-dash-only,.pe-login-only,#pe-header{transition:none!important}
 }

@@ -337,35 +337,117 @@
     for (var i = 0; i < MODS.length; i++) if (MODS[i].k === k || MODS[i].panel === k) return MODS[i]
     return null
   }
+  // ── Diving into the pupil ──────────────────────────────────
+  // The pupil grows until it fills the screen, the eye zooms past the edges,
+  // and the module name becomes the loading screen.
+  var Z = { anims: [] }
+  function zoomEls () { return { z: $('pe-zoom'), c: $('pe-zc'), t: $('pe-zt'), sub: $('pe-zs'), bar: $('pe-zb'), root: $('pe-root') } }
+  function clearZoomAnims () { Z.anims.forEach(function (a) { try { a.cancel() } catch (e) {} }); Z.anims = [] }
+  function pupilGeo () {
+    var r = $('pe-pupil').getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight
+    var cx = r.left + r.width / 2, cy = r.top + r.height / 2, d = Math.max(40, r.width)
+    var far = Math.max(Math.hypot(cx, cy), Math.hypot(W - cx, cy), Math.hypot(cx, H - cy), Math.hypot(W - cx, H - cy))
+    return { cx: cx, cy: cy, d: d, big: (far * 2) / d + 0.15, dx: cx - W / 2, dy: cy - H / 2 }
+  }
+  function placeCircle (e, g) {
+    e.c.style.left = (g.cx - g.d / 2) + 'px'; e.c.style.top = (g.cy - g.d / 2) + 'px'
+    e.c.style.width = g.d + 'px'; e.c.style.height = g.d + 'px'
+  }
+  var EASE = 'cubic-bezier(.7,0,.25,1)'
+  function zoomIn (title, then) {
+    var e = zoomEls(), g = pupilGeo(), fast = reduced()
+    clearZoomAnims()
+    placeCircle(e, g)
+    e.t.textContent = title
+    e.sub.classList.remove('on'); e.bar.classList.remove('on')
+    e.z.classList.add('on'); body.classList.add('pe-zooming')
+    if (fast) {
+      Z.anims.push(e.z.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, fill: 'forwards' }))
+      e.c.style.transform = 'scale(' + g.big + ')'
+      e.sub.classList.add('on')
+      setTimeout(then, 250); return
+    }
+    e.c.style.transform = ''
+    var tStart = 'translate(' + g.dx.toFixed(1) + 'px,' + g.dy.toFixed(1) + 'px) scale(0.42)'
+    e.root.style.transformOrigin = g.cx + 'px ' + g.cy + 'px'
+    Z.anims.push(e.c.animate([{ transform: 'scale(1)' }, { transform: 'scale(' + g.big.toFixed(3) + ')' }], { duration: 760, easing: EASE, fill: 'forwards' }))
+    Z.anims.push(e.root.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(3.4)', opacity: 0 }], { duration: 760, easing: EASE, fill: 'forwards' }))
+    Z.anims.push(e.t.animate([{ transform: tStart, opacity: 0.85 }, { transform: 'translate(0,0) scale(1)', opacity: 1 }], { duration: 820, easing: EASE, fill: 'forwards' }))
+    setTimeout(function () { e.sub.classList.add('on'); e.bar.classList.add('on') }, 640)
+    setTimeout(then, 1320)
+  }
+  function zoomEnd () {          // the module is showing → the loading screen fades away
+    var e = zoomEls()
+    var a = e.z.animate([{ opacity: 1 }, { opacity: 0 }], { duration: reduced() ? 150 : 420, easing: 'ease', fill: 'forwards' })
+    a.onfinish = function () { e.z.classList.remove('on'); clearZoomAnims(); a.cancel(); body.classList.remove('pe-zooming') }
+  }
+  function zoomOut (title, before) {  // back from a module: the screen shrinks back into the pupil
+    var e = zoomEls(), fast = reduced()
+    clearZoomAnims()
+    e.t.textContent = title || ''
+    e.sub.classList.remove('on'); e.bar.classList.remove('on')
+    e.z.classList.add('on'); body.classList.add('pe-zooming')
+    e.c.style.transform = 'scale(60)'
+    var fadeIn = e.z.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fast ? 120 : 220, easing: 'ease', fill: 'forwards' })
+    Z.anims.push(fadeIn)
+    setTimeout(function () {
+      before()                                          // the eye is behind the black screen again
+      var g = pupilGeo()
+      placeCircle(e, g)
+      e.c.style.transform = ''
+      if (fast) { zoomEnd(); return }
+      e.root.style.transformOrigin = g.cx + 'px ' + g.cy + 'px'
+      var tEnd = 'translate(' + g.dx.toFixed(1) + 'px,' + g.dy.toFixed(1) + 'px) scale(0.42)'
+      Z.anims.push(e.c.animate([{ transform: 'scale(' + g.big.toFixed(3) + ')' }, { transform: 'scale(1)' }], { duration: 720, easing: EASE, fill: 'forwards' }))
+      var ra = e.root.animate([{ transform: 'scale(3.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 720, easing: EASE, fill: 'forwards' })
+      Z.anims.push(ra)
+      Z.anims.push(e.t.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: tEnd, opacity: 0 }], { duration: 700, easing: EASE, fill: 'forwards' }))
+      ra.onfinish = function () {
+        var f = e.z.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' })
+        f.onfinish = function () { e.z.classList.remove('on'); clearZoomAnims(); f.cancel(); body.classList.remove('pe-zooming') }
+      }
+    }, fast ? 130 : 240)
+  }
+  // Coming back with the browser's Back button after opening another page
+  window.addEventListener('pageshow', function (ev) {
+    if (!ev.persisted) return
+    var e = zoomEls(); clearZoomAnims(); e.z.classList.remove('on'); body.classList.remove('pe-zooming')
+    if (S.phase === 'dash') { drawLid(1); S.sel = -1; look(0, 0); paint() }
+  })
+
   function go (k) {
     var m = find(k)
-    if (!m || S.phase !== 'dash' || S.welcome) return
+    if (!m || S.phase !== 'dash' || S.welcome || body.classList.contains('pe-zooming')) return
     if (m === CASEBOARD && !S.boardOk) return
     beep(480)
-    if (m.panel === 'penal') {               // opens the Executive RP Codex in a new tab
+    if (m.panel === 'penal') {               // opens the Executive RP Codex in a new tab — just a blink
       lidTo([[0, S.lid], [110, 0], [150, 0], [330, 1]])
       if (typeof showPanel === 'function') showPanel('penal')
       return
     }
-    lidTo([[0, S.lid], [170, 0]])
-    setTimeout(function () { flash(m.n, m.href ? 1600 : 1250) }, reduced() ? 0 : 200)
-    if (m.href) {
-      setTimeout(function () { window.location.href = m.href }, reduced() ? 50 : 750)
-      return
-    }
-    setTimeout(function () {
+    S.sel = m.i != null && m !== CASEBOARD ? m.i : -1
+    paint()                                  // the pupil shows the module's name before diving in
+    beep(220, 0.5)
+    zoomIn(m.n, function () {
+      if (m.href) {
+        try { sessionStorage.setItem('cib_loading_title', m.n) } catch (e) {}   // the next page's loading screen keeps the same name
+        window.location.href = m.href
+        return
+      }
       if (typeof showPanelByName === 'function') showPanelByName(m.panel)
       var act = document.querySelector('.nx-panel.panel-active')
-      if (act && act.id !== 'panel-dashboard') { setPhase('panel'); return }
-      lidTo([[0, 0], [420, 1]])               // no access → the eye simply opens again
-    }, reduced() ? 50 : 600)
+      if (act && act.id !== 'panel-dashboard') { setPhase('panel'); zoomEnd(); return }
+      zoomOut(m.n, function () {})          // no access → back out to the eye
+    })
   }
   function backToEye () {
     if (S.phase === 'panel') {
-      if (typeof showPanel === 'function') showPanel('dashboard')
-      setPhase('dash'); drawLid(0); S.sel = -1; look(0, 0); paint()
-      lidTo([[0, 0], [420, 1]])
-      S.lastMove = Date.now()
+      var t = ($('panelTitle') && $('panelTitle').textContent) || ''
+      zoomOut(t, function () {
+        if (typeof showPanel === 'function') showPanel('dashboard')
+        setPhase('dash'); drawLid(1); S.sel = -1; look(0, 0); paint()
+        S.lastMove = Date.now()
+      })
     } else if (S.phase === 'dash') {
       openSearch()
     }
