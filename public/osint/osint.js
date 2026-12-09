@@ -49,6 +49,13 @@
   function canManage () { return !!(S.cfg && S.cfg.canManage) }
   function canChange (p) { return canManage() || (canEdit() && S.cfg.badge && p.created_by === S.cfg.badge) || (canEdit() && !S.cfg.badge) }
   function when (iso) { if (!iso) return ''; var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) }
+  // Show a spinner on a button while it waits; it can't be pressed twice
+  function busy (btn, promise) {
+    if (!btn) return promise
+    btn.classList.add('os-busy'); btn.disabled = true
+    var end = function () { if (btn.isConnected) { btn.classList.remove('os-busy'); btn.disabled = false } }
+    return Promise.resolve(promise).then(function (v) { end(); return v }, function (e) { end(); throw e })
+  }
   var toastT
   function toast (msg, bad) { var t = $('os-toast'); t.textContent = msg; t.classList.toggle('bad', !!bad); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show') }, bad ? 4200 : 2600) }
 
@@ -114,7 +121,7 @@
       S.cats = d.categories || []; S.places = d.places || []; S.gangs = d.gangs || []; S.unpinned = d.unpinned || []
       $('os-locked').classList.add('os-hidden')
       paintChips(); paintAreas(); paintList(); syncPins()
-      if (!S.dataDone) { S.dataDone = true; maybeReveal() }
+      if (!S.dataDone) { S.dataDone = true; maybeReveal(); setTimeout(function () { showGuide(false) }, 900) }
       var want = new URLSearchParams(location.search).get('place')
       if (want && place(want) && !S.sel) openCard(want, true)
     }).catch(function (e) {
@@ -204,7 +211,7 @@
   var F = { T: null, Ti: null }        // 4x4 matrices (column order), stored → shown and back
   var UNDER = 2 * Math.PI / 180        // only if someone rolls below the map's edge…
   var BACK_TO = 6 * Math.PI / 180      // …ease them back just above it. Otherwise the camera stays where people leave it.
-  var WATER = '#1E3540'                // deep sea colour around the city
+  var WATER = '#4A7F9F'                // the map's own bright ocean blue
   var M = { cam: null, start: null, side: TOP_SIDE, scale: 1, moving: false, busy: false, els: {} }
 
   function mapMsg (t, err) { var m = $('os-map-msg'); m.textContent = t || ''; m.classList.toggle('os-err', !!err); m.classList.toggle('os-hidden', !t) }
@@ -295,9 +302,7 @@
               ;(S.cfgReady || Promise.resolve()).catch(function () {}).then(function () { setWater(S.cfg && S.cfg.water); setStartView(false, function () {
                 S.ready = true
                 a.addEventListener('click', onMapClick, { pick: 'slow' })
-                a.addEventListener('camerastart', function () { M.moving = true; loopPins() })
-                a.addEventListener('camerastop', function () { M.moving = false; refreshCam(keepAbove); updatePins() })
-                calibrate(function () { syncPins(); setTimeout(mapDone, 350) })
+                calibrate(function () { syncPins(); loopPins(); setTimeout(mapDone, 350) })
                 var want = new URLSearchParams(location.search).get('place')
                 if (want) setTimeout(function () { flyTo(want) }, 600)
               }) })
@@ -344,20 +349,6 @@
     S.api.setCameraLookAt(eye, M.cam.target, 0.5, function () { setTimeout(function () { M.fixing = false }, 600) })
   }
 
-  // The viewer may report screen points in device pixels: compare with the centre once
-  function calibrate (done) {
-    M.scale = 1
-    if (!M.cam) return done && done()
-    S.api.getWorldToScreenCoordinates(M.cam.target, function (err, r) {
-      var w = $('os-map').clientWidth
-      if (!err && r && r.canvasCoord && w) {
-        var k = r.canvasCoord[0] / (w / 2)
-        if (k > 0.6 && k < 4.5) M.scale = Math.abs(k - 1) < 0.15 ? 1 : k
-      }
-      if (done) done()
-    })
-  }
-
   function pinFace (p) {
     var c = cat(p.category_id), g = p.gang_id ? gang(p.gang_id) : null
     var pic = p.pin_icon || (g && g.logo_url) || ''
@@ -388,40 +379,87 @@
     updatePins()
   }
 
-  function updatePins (then) {
-    if (!S.api || !S.ready || M.busy) return
-    var ids = Object.keys(M.els)
-    if (!ids.length) return then && then()
-    M.busy = true
-    var frame = $('os-map'), W = frame.clientWidth, H = frame.clientHeight
-    var cam = M.cam, fwd = cam ? sub(cam.target, cam.position) : null
-    var left = ids.length
-    ids.forEach(function (id) {
-      var el = M.els[id]
-      S.api.getWorldToScreenCoordinates(el._pos, function (err, r) {
-        if (M.els[id] === el) {
-          var x, y, show = false
-          if (!err && r && r.canvasCoord) {
-            x = r.canvasCoord[0] / M.scale; y = r.canvasCoord[1] / M.scale
-            var front = !fwd || dot(sub(el._pos, cam.position), fwd) > 0
-            show = front && x > -40 && y > -40 && x < W + 40 && y < H + 60
-          }
-          if (show) { el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)'; el.classList.remove('off') } else el.classList.add('off')
-        }
-        if (--left === 0) { M.busy = false; if (then) then() }
-      })
-    })
+  // ── Where each pin goes on screen ─────────────────────────
+  // Worked out here from the camera (one question to the map per frame),
+  // instead of asking the map about every single pin.
+  var P = { fov: 45, fovIsWide: false, right: [1, 0, 0], lastKey: '', still: 0, checked: '' }
+  function cross (a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]] }
+  function norm (a) { var l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
+  function project (p, W, H) {
+    var cam = M.cam; if (!cam) return null
+    var f = norm(sub(cam.target, cam.position))
+    var r = cross(f, [0, 0, 1])
+    if (len(r) < 1e-4) r = P.right; else { r = norm(r); P.right = r }
+    var u = cross(r, f)
+    var d = sub(p, cam.position), z = dot(d, f)
+    if (z <= 1e-6) return null
+    var t = Math.tan(P.fov * Math.PI / 360)
+    var ty = P.fovIsWide ? t * H / W : t, tx = ty * W / H
+    return [W / 2 * (1 + dot(d, r) / (z * tx)), H / 2 * (1 - dot(d, u) / (z * ty))]
   }
 
-  // While the map moves, keep the pins glued to it
+  // Ask the map for its lens width once; compare with the map's own answer if it gives one
+  function calibrate (done) {
+    var a = S.api, left = 2, finished = false
+    function end () { if (!finished) { finished = true; if (done) done() } }
+    function one () { if (--left <= 0) end() }
+    setTimeout(end, 2500)
+    try {
+      if (typeof a.getFov === 'function') a.getFov(function (err, fov) { if (!err && fov > 1 && fov < 170) P.fov = fov; P.checked += 'fov ' + (+P.fov).toFixed(1) + ' · '; one() })
+      else { P.checked += 'no fov (45) · '; one() }
+    } catch (e) { one() }
+    try {
+      if (typeof a.getWorldToScreenCoordinates === 'function' && M.cam) {
+        var probe = add(M.cam.target, mul(norm(cross(norm(sub(M.cam.target, M.cam.position)), [0, 0, 1])), len(sub(M.cam.target, M.cam.position)) * 0.2))
+        a.getWorldToScreenCoordinates(probe, function (err, res) {
+          var W = $('os-map').clientWidth, H = $('os-map').clientHeight, c = res && (res.canvasCoord || res.glCoord)
+          if (!err && c && W) {
+            P.fovIsWide = false; var tall = project(probe, W, H)
+            P.fovIsWide = true; var wide = project(probe, W, H)
+            var dpr = window.devicePixelRatio || 1
+            var best = null
+            ;[1, dpr].forEach(function (k) {
+              var x = c[0] / k
+              ;[[tall, false], [wide, true]].forEach(function (o) { if (o[0]) { var e = Math.abs(o[0][0] - x); if (!best || e < best.e) best = { e: e, wide: o[1] } } })
+            })
+            P.fovIsWide = best ? best.wide : false
+            P.checked += 'map says x=' + Math.round(c[0]) + ' · lens ' + (P.fovIsWide ? 'wide' : 'tall')
+          } else { P.fovIsWide = false; P.checked += 'no map answer' }
+          one()
+        })
+      } else { P.checked += 'no map check'; one() }
+    } catch (e) { P.checked += 'map check failed'; one() }
+  }
+
+  function updatePins () {
+    var ids = Object.keys(M.els)
+    if (!M.cam || !ids.length) { placeBubble(); return }
+    var frame = $('os-map'), W = frame.clientWidth, H = frame.clientHeight, shown = 0
+    ids.forEach(function (id) {
+      var el = M.els[id], s = project(el._pos, W, H)
+      var show = !!s && s[0] > -40 && s[1] > -40 && s[0] < W + 40 && s[1] < H + 60
+      if (show) { el.style.transform = 'translate(' + s[0].toFixed(1) + 'px,' + s[1].toFixed(1) + 'px)'; el.classList.remove('off'); el._xy = s; shown++ } else { el.classList.add('off'); el._xy = null }
+    })
+    M.shownCount = shown
+    placeBubble()
+  }
+
+  // Keep the pins glued to the map: ask the camera ~30 times a second
   function loopPins () {
     if (M.looping) return
     M.looping = true
-    ;(function tick () {
-      refreshCam()
-      updatePins(function () {
-        if (M.moving) requestAnimationFrame(tick)
-        else { M.looping = false; updatePins() }
+    var last = 0
+    ;(function tick (ts) {
+      requestAnimationFrame(tick)
+      if (document.hidden || !S.api || !S.ready || M.asking || (ts && ts - last < 33)) return
+      last = ts || 0
+      M.asking = true
+      S.api.getCameraLookAt(function (err, cam) {
+        M.asking = false
+        if (err || !cam) return
+        var key = cam.position.map(function (v) { return v.toFixed(3) }).join() + '|' + cam.target.map(function (v) { return v.toFixed(3) }).join()
+        if (key !== P.lastKey) { P.lastKey = key; P.still = 0; M.cam = { position: cam.position, target: cam.target }; updatePins() }
+        else if (++P.still === 10) keepAbove()      // stopped moving for a moment
       })
     })()
   }
@@ -436,7 +474,6 @@
     var v = M.cam ? sub(M.cam.position, M.cam.target) : [0, -1, 1]
     var tilt = Math.max(Math.atan2(v[2] * M.side, Math.sqrt(v[0] * v[0] + v[1] * v[1])), 35 * Math.PI / 180)
     S.api.setCameraLookAt(eyeAt(target, from, d, tilt, M.side), target, 1.2)
-    M.moving = true; loopPins(); setTimeout(function () { M.moving = false }, 1400)
   }
 
   function onMapClick (info) {
@@ -465,8 +502,8 @@
     var rgb = hexRgb(c)
     if (S.api && rgb && typeof S.api.setBackground === 'function') { try { S.api.setBackground({ color: rgb }) } catch (e) {} }
   }
-  function saveSetting (body, msg) {
-    return api('POST', 'setting', { body: body }).then(function (d) { Object.keys(d).forEach(function (k) { S.cfg[k] = d[k] }); toast(msg) }).catch(function (e) { toast(e.message, true) })
+  function saveSetting (body, msg, btn) {
+    return busy(btn, api('POST', 'setting', { body: body })).then(function (d) { Object.keys(d).forEach(function (k) { S.cfg[k] = d[k] }); toast(msg) }).catch(function (e) { toast(e.message, true) })
   }
 
   // ── Place card ────────────────────────────────────────────
@@ -504,7 +541,7 @@
     if (canEdit() && canChange(p)) {
       h += '<button type="button" class="os-btn" data-act="edit">Edit</button>' +
         '<button type="button" class="os-btn" data-act="history">History</button>' +
-        '<button type="button" class="os-btn os-btn-red" data-act="delete">Remove</button>'
+        '<button type="button" class="os-btn os-btn-red" data-act="delete">Delete</button>'
     }
     h += '</div>'
     var card = $('os-card'); card.innerHTML = h; card.classList.add('open')
@@ -513,30 +550,45 @@
     try { history.replaceState(null, '', '/osint?place=' + encodeURIComponent(p.id)) } catch (e) {}
     document.body.classList.remove('os-side-open')
   }
-  function markPin () { Object.keys(M.els).forEach(function (id) { M.els[id].classList.toggle('sel', id === S.sel) }) }
+  function markPin () {
+    Object.keys(M.els).forEach(function (id) { M.els[id].classList.toggle('sel', id === S.sel) })
+    var b = $('os-bubble'), p = S.sel ? place(S.sel) : null
+    if (!p) { b.classList.add('os-hidden'); return }
+    var mine = canEdit() && canChange(p)
+    b.innerHTML = '<b>' + esc(p.name) + '</b>' + (mine ? '<button type="button" class="os-btn" data-bub="edit">Edit</button><button type="button" class="os-btn os-btn-red" data-bub="delete">Delete</button>' : '')
+    b.classList.toggle('only-name', !mine)
+    placeBubble()
+  }
+  function placeBubble () {
+    var b = $('os-bubble'); if (!b) return
+    var el = S.sel ? M.els[S.sel] : null
+    if (!el || !el._xy || !S.sel) { b.classList.add('os-hidden'); return }
+    b.classList.remove('os-hidden')
+    b.style.transform = 'translate(' + el._xy[0].toFixed(1) + 'px,' + el._xy[1].toFixed(1) + 'px)'
+  }
   function closeCard () {
     $('os-card').classList.remove('open'); S.sel = null; paintList(); markPin()
     try { history.replaceState(null, '', '/osint') } catch (e) {}
   }
 
-  function showHistory (id) {
+  function showHistory (id, btn) {
     var box = $('os-hist-box'); box.innerHTML = '<div class="os-sec">History</div><div class="os-help">Loading…</div>'
-    api('GET', 'history', { query: '&id=' + encodeURIComponent(id) }).then(function (d) {
+    return busy(btn, api('GET', 'history', { query: '&id=' + encodeURIComponent(id) }).then(function (d) {
       var list = d.history || []
       box.innerHTML = '<div class="os-sec">History</div>' + (list.length ? '<ul class="os-hist">' + list.map(function (h) {
         return '<li><b>' + esc(h.actor_name || h.actor_badge || 'Someone') + '</b> — ' + esc((h.changes || []).join(', ')) +
           '<small>' + esc(new Date(h.updated_at || h.created_at).toLocaleString()) + (h.save_count > 1 ? ' · ' + h.save_count + ' saves' : '') + '</small></li>'
       }).join('') + '</ul>' : '<div class="os-help">No changes recorded yet.</div>')
-    }).catch(function (e) { box.innerHTML = '<div class="os-help">' + esc(e.message) + '</div>' })
+    }).catch(function (e) { box.innerHTML = '<div class="os-help">' + esc(e.message) + '</div>' }))
   }
 
-  function removePlace (id) {
+  function removePlace (id, btn) {
     var p = place(id); if (!p) return
     var extra = p.gang_id ? '\n\nThe gang profile itself is kept — it will show under “Gangs not on the map yet”.' : ''
-    if (!window.confirm('Remove "' + p.name + '" from the map?' + extra)) return
-    api('POST', 'delete', { query: '&id=' + encodeURIComponent(id) }).then(function () {
-      toast('Removed from the map.'); closeCard(); return load()
-    }).catch(function (e) { toast(e.message, true) })
+    if (!window.confirm('Delete "' + p.name + '" from the map?' + extra)) return
+    busy(btn, api('POST', 'delete', { query: '&id=' + encodeURIComponent(id) }).then(function () {
+      toast('Deleted from the map.'); closeCard(); return load()
+    })).catch(function (e) { toast(e.message, true) })
   }
 
   // ── Lightbox ──────────────────────────────────────────────
@@ -582,11 +634,33 @@
     el.innerHTML = '<span>' + (e.pos ? '✓ Pin is on the map' : 'Not on the map yet') + '</span><button type="button" class="os-btn" data-ed="pick">' + (e.pos ? 'Move pin' : 'Place pin') + '</button>'
   }
 
+  function chipBox (id, list, ph) {
+    return '<div class="os-chipbox" data-chipbox="' + id + '">' + (list || []).map(function (x, i) {
+      return '<span class="os-chipi">' + esc(x) + '<button type="button" data-chiprm="' + id + ':' + i + '" aria-label="Remove">×</button></span>'
+    }).join('') + '<input data-chipin="' + id + '" placeholder="' + esc(ph) + '" maxlength="120"/><button type="button" class="os-mini os-chipadd" data-chipadd="' + id + '" aria-label="Add">+</button></div>' +
+      '<div class="os-help">Type a name and press Enter (or +).</div>'
+  }
+  function addChip (id, val) {
+    var e = S.editing; if (!e) return false
+    var v = String(val || '').trim(); if (!v) return false
+    readEditor()
+    e.gang = e.gang || {}
+    var list = e.gang[id] = e.gang[id] || []
+    v.split(/[,\n]/).map(function (x) { return x.trim() }).filter(Boolean).forEach(function (x) { if (list.indexOf(x) < 0) list.push(x) })
+    paintEditor(); var inp = document.querySelector('[data-chipin="' + id + '"]'); if (inp) inp.focus()
+    return true
+  }
   function paintEditor () {
     var e = S.editing, c = cat(e.category_id)
+    var oldBody = document.querySelector('#os-editor .os-p-body'), keepScroll = oldBody ? oldBody.scrollTop : 0
     var h = '<div class="os-p-head"><span class="os-ico" style="--c:' + esc(c.color) + '">' + icon(c.icon) + '</span>' +
       '<div class="os-p-title"><h2>' + (e.id ? 'Edit place' : 'Add a place') + '</h2><div>' + esc(c.name) + '</div></div>' +
       '<button type="button" class="os-x" data-close="editor" aria-label="Close">×</button></div><div class="os-p-body">'
+    // big preview of the pictures at the top
+    var heroPic = (e.photos[0] && e.photos[0].url) || ''
+    h += '<div class="os-hero' + (heroPic ? '' : ' empty') + '">' + (heroPic ? '<img src="' + esc(heroPic) + '" alt=""/>' : '<div>No photos yet — add them below</div>') +
+      '<span class="os-mpin os-hero-pin" style="--c:' + esc(c.color) + '">' + pinFace(e) + '</span></div>' +
+      (e.photos.length > 1 ? '<div class="os-hero-thumbs">' + e.photos.map(function (ph, i) { return '<img src="' + esc(ph.url) + '" alt="" data-hero="' + i + '"' + (i === 0 ? ' class="on"' : '') + '/>' }).join('') + '</div>' : '')
     h += '<div class="os-field"><label>Category</label><select id="ed-cat">' + S.cats.map(function (x) { return '<option value="' + esc(x.id) + '"' + (String(x.id) === String(e.category_id) ? ' selected' : '') + '>' + esc(x.name) + '</option>' }).join('') + '</select></div>'
     if (c.is_gang) {
       var choices = S.gangs.filter(function (g) { return S.unpinned.some(function (u) { return String(u) === String(g.id) }) || String(g.id) === String(e.gang_id) })
@@ -608,8 +682,8 @@
       h += '<div class="os-gang-box"><div class="os-lab" style="color:#D98A80;margin-bottom:8px">Gang profile</div>' +
         '<div class="os-row"><div class="os-field"><label>Threat</label><select id="ed-threat">' + THREATS.map(function (t) { return '<option' + (g.threat === t ? ' selected' : '') + '>' + t + '</option>' }).join('') + '</select></div>' +
         '<div class="os-field"><label>Sector</label><input id="ed-sector" maxlength="80" value="' + esc(g.sector || '') + '"/></div></div>' +
-        '<div class="os-field"><label>Known OG (one per line)</label><textarea id="ed-og" rows="2">' + esc((g.known_og || []).join('\n')) + '</textarea></div>' +
-        '<div class="os-field"><label>Known members (one per line)</label><textarea id="ed-members" rows="3">' + esc((g.known_members || []).join('\n')) + '</textarea></div>' +
+        '<div class="os-field"><span class="os-lab">Known OG</span>' + chipBox('known_og', g.known_og, 'Add a name…') + '</div>' +
+        '<div class="os-field"><span class="os-lab">Known members (' + (g.known_members || []).length + ')</span>' + chipBox('known_members', g.known_members, 'Add a member…') + '</div>' +
         '<div class="os-field"><label>About the gang</label><textarea id="ed-bio" rows="3">' + esc(g.bio || '') + '</textarea></div>' +
         '<div class="os-field"><label>Logo link (https://…)</label><input id="ed-logo" value="' + esc(/^https:/.test(g.logo_url || '') ? g.logo_url : '') + '" placeholder="Optional"/>' +
         (g.logo_url && !/^https:/.test(g.logo_url) ? '<div class="os-help">The current logo is kept.</div>' : '') + '</div></div>'
@@ -633,6 +707,7 @@
       '<button type="button" class="os-btn" data-ed="add-photo" style="flex:none">Add</button></div></div>'
     h += '</div><div class="os-p-foot"><button type="button" class="os-btn os-btn-gold" data-ed="save">' + (e.id ? 'Save changes' : 'Add to map') + '</button><button type="button" class="os-btn" data-close="editor">Cancel</button></div>'
     $('os-editor').innerHTML = h
+    var nb = document.querySelector('#os-editor .os-p-body'); if (nb) nb.scrollTop = keepScroll
     paintPinStatus()
   }
 
@@ -646,8 +721,12 @@
     if ($('ed-threat')) {
       e.gang = e.gang || {}
       e.gang.threat = v('ed-threat'); e.gang.sector = v('ed-sector'); e.gang.bio = v('ed-bio')
-      e.gang.known_og = v('ed-og').split('\n').map(function (t) { return t.trim() }).filter(Boolean)
-      e.gang.known_members = v('ed-members').split('\n').map(function (t) { return t.trim() }).filter(Boolean)
+      // names typed but not yet added with Enter still count
+      ;['known_og', 'known_members'].forEach(function (k) {
+        var inp = document.querySelector('[data-chipin="' + k + '"]'), t = inp ? inp.value.trim() : ''
+        e.gang[k] = e.gang[k] || []
+        if (t && e.gang[k].indexOf(t) < 0) { e.gang[k].push(t); inp.value = '' }
+      })
       var logo = v('ed-logo').trim(); if (logo || /^https:/.test(e.gang.logo_url || '')) e.gang.logo_url = logo
     }
   }
@@ -679,15 +758,16 @@
   }
   function uploadFiles (files) {
     readEditor()
+    var lab = document.getElementById('ed-file'); lab = lab && lab.closest('label')
     var list = Array.from(files || []).slice(0, 12)
     if (!list.length) return
     toast('Uploading ' + list.length + (list.length === 1 ? ' picture…' : ' pictures…'))
-    list.reduce(function (pr, f) {
+    busy(lab, list.reduce(function (pr, f) {
       return pr.then(function () {
         return shrinkImage(f).then(function (data) { return api('POST', 'upload', { body: { data: data } }) })
           .then(function (d) { if (S.editing) S.editing.photos.push({ url: d.url, caption: '' }) })
       })
-    }, Promise.resolve()).then(function () { if (S.editing) { paintEditor(); toast('Pictures added. Remember to save.') } })
+    }, Promise.resolve())).then(function () { if (S.editing) { paintEditor(); toast('Pictures added. Remember to save.') } })
       .catch(function (e) { if (S.editing) paintEditor(); toast(e.message, true) })
   }
 
@@ -696,17 +776,16 @@
     var e = S.editing
     if (!e.name.trim()) { toast('The place needs a name.', true); return }
     if (!e.pos) { toast('Place the pin on the map first.', true); return }
-    var btn = document.querySelector('[data-ed="save"]'); if (btn) { btn.disabled = true; btn.textContent = 'Saving…' }
+    var btn = document.querySelector('[data-ed="save"]')
     var body = { id: e.id, category_id: e.category_id, name: e.name.trim(), area: e.area, description: e.description, details: e.details.filter(function (d) { return d.k.trim() && d.v.trim() }),
       tags: e.tags, photos: e.photos, pos: e.pos, eye: e.eye, pin_icon: e.pin_icon || null, visibility: e.visibility, verified_at: e.verified_at || null, gang_id: e.gang_id || null, gang: cat(e.category_id).is_gang ? e.gang : undefined }
-    api('POST', 'save', { body: body }).then(function (d) {
+    busy(btn, api('POST', 'save', { body: body })).then(function (d) {
       var id = d.place.id
       S.editing = null; $('os-editor').classList.remove('open')
       toast(e.id ? 'Saved.' : 'Added to the map.')
       return load().then(function () { openCard(id, true) })
     }).catch(function (er) {
       toast(er.message, true)
-      if (btn) { btn.disabled = false; btn.textContent = e.id ? 'Save changes' : 'Add to map' }
     })
   }
 
@@ -740,7 +819,7 @@
     var c = catEdit
     var body = { id: c.id, name: $('cat-name').value, icon: c.icon || 'pin', color: $('cat-color').value, sort: $('cat-sort').value,
       template: $('cat-tpl').value.split(',').map(function (t) { return t.trim() }).filter(Boolean), is_gang: $('cat-gang').checked, restricted: $('cat-restr').checked }
-    api('POST', 'category', { body: body }).then(function () { toast('Category saved.'); catEdit = null; return load() }).then(paintCats).catch(function (e) { toast(e.message, true) })
+    busy(document.querySelector('[data-csave]'), api('POST', 'category', { body: body }).then(function () { toast('Category saved.'); catEdit = null; return load() })).then(paintCats).catch(function (e) { toast(e.message, true) })
   }
 
   // ── Public / login switch (Super Admin) ───────────────────
@@ -763,17 +842,36 @@
     })
     $('os-add').addEventListener('click', function () { openEditor(null) })
     $('os-cats-btn').addEventListener('click', openCats)
+    try { if (localStorage.getItem('os_side_hidden') === '1') document.body.classList.add('os-side-hidden') } catch (e) {}
+    $('os-side-toggle').addEventListener('click', function () {
+      var h = document.body.classList.toggle('os-side-hidden')
+      try { localStorage.setItem('os_side_hidden', h ? '1' : '0') } catch (e) {}
+      this.setAttribute('aria-label', h ? 'Show the list' : 'Hide the list'); this.title = h ? 'Show the list' : 'Hide the list'
+    })
+    var cover = $('os-guide-cover')
+    cover.addEventListener('mousemove', function (ev) {
+      var r = cover.getBoundingClientRect()
+      $('os-guide').style.transform = 'translate(' + (ev.clientX - r.left + 18) + 'px,' + (ev.clientY - r.top + 18) + 'px)'
+    })
+    cover.addEventListener('mousedown', hideGuide)
+    cover.addEventListener('wheel', hideGuide, { passive: true })
+    cover.addEventListener('touchstart', hideGuide, { passive: true })
+    $('os-help-btn').addEventListener('click', function () { showGuide(true) })
     $('os-list-btn').addEventListener('click', function () { document.body.classList.toggle('os-side-open') })
     $('os-pick-cancel').addEventListener('click', stopPick)
+    $('os-bubble').addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-bub]'), p = place(S.sel); if (!b || !p) return
+      if (b.getAttribute('data-bub') === 'edit') openEditor(p); else removePlace(p.id, b)
+    })
     $('os-pins').addEventListener('click', function (ev) { var b = ev.target.closest('[data-pin]'); if (b && !S.picking) openCard(b.getAttribute('data-pin'), false) })
-    var rz; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { if (S.ready) calibrate(updatePins) }, 200) })
+    window.addEventListener('resize', function () { updatePins() })
     $('os-set-btn').addEventListener('click', function (ev) { ev.stopPropagation(); $('os-settings').classList.toggle('os-hidden') })
     document.addEventListener('click', function (ev) { var pop = $('os-settings'); if (!pop.classList.contains('os-hidden') && !pop.contains(ev.target) && !ev.target.closest('#os-set-btn')) pop.classList.add('os-hidden') })
     $('os-view-save').addEventListener('click', function () {
       if (!S.ready) return toast('The map is still loading.', true)
       S.api.getCameraLookAt(function (err, cam) {
         if (err || !cam) return toast('Could not read the view.', true)
-        saveSetting({ view: { position: cam.position, target: cam.target, frame: VIEW_FRAME } }, 'Starting view saved. Everyone now opens the map like this.').then(function () { setStartView(false) })
+        saveSetting({ view: { position: cam.position, target: cam.target, frame: VIEW_FRAME } }, 'Starting view saved. Everyone now opens the map like this.', $('os-view-save')).then(function () { setStartView(false) })
       })
     })
     $('os-view-flip').addEventListener('click', function () {
@@ -785,10 +883,12 @@
       toast('Showing the other side. Click “Save this view” to keep it.')
     })
     $('os-view-reset').addEventListener('click', function () {
-      saveSetting({ view: null }, 'Starting view reset.').then(function () { M.cam && (M.cam.target = M.start ? M.start.target : M.cam.target); setStartView(true) })
+      saveSetting({ view: null }, 'Starting view reset.', $('os-view-reset')).then(function () { M.cam && (M.cam.target = M.start ? M.start.target : M.cam.target); setStartView(true) })
     })
     $('os-water').addEventListener('input', function () { setWater(this.value) })
-    $('os-water-save').addEventListener('click', function () { saveSetting({ water: $('os-water').value }, 'Water colour saved.') })
+    $('os-water-save').addEventListener('click', function () { saveSetting({ water: $('os-water').value }, 'Water colour saved.', $('os-water-save')) })
+    $('os-water-reset').addEventListener('click', function () { saveSetting({ water: null }, 'Water colour back to the map’s ocean blue.', $('os-water-reset')).then(function () { $('os-water').value = WATER; setWater(WATER) }) })
+    $('os-set-btn').addEventListener('click', function () { $('os-diag').textContent = 'Pins: ' + Object.keys(M.els).length + ' made, ' + (M.shownCount || 0) + ' on screen · ' + (P.checked || 'map not ready') + (M.cam ? ' · cam ' + M.cam.position.map(function (v) { return Math.round(v) }).join(',') + ' → ' + M.cam.target.map(function (v) { return Math.round(v) }).join(',') : '') })
 
     $('os-card').addEventListener('click', function (ev) {
       if (ev.target.closest('[data-close="card"]')) return closeCard()
@@ -797,8 +897,8 @@
       var act = a.getAttribute('data-act'), p = place(S.sel); if (!p) return
       if (act === 'fly') flyTo(p.id)
       else if (act === 'edit') openEditor(p)
-      else if (act === 'history') showHistory(p.id)
-      else if (act === 'delete') removePlace(p.id)
+      else if (act === 'history') showHistory(p.id, a)
+      else if (act === 'delete') removePlace(p.id, a)
       else if (act === 'share') {
         var url = location.origin + '/osint?place=' + encodeURIComponent(p.id)
         if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { toast('Link copied.') }, function () { toast(url) })
@@ -811,19 +911,30 @@
       var e = S.editing; if (!e) return
       if (ev.target.closest('[data-close="editor"]')) return closeEditor()
       var vis = ev.target.closest('#ed-vis [data-v]'); if (vis) { readEditor(); e.visibility = vis.getAttribute('data-v'); return paintEditor() }
+      var cr = ev.target.closest('[data-chiprm]')
+      if (cr) { readEditor(); var pr = cr.getAttribute('data-chiprm').split(':'); (e.gang[pr[0]] || []).splice(+pr[1], 1); return paintEditor() }
+      var ca = ev.target.closest('[data-chipadd]')
+      if (ca) { var k0 = ca.getAttribute('data-chipadd'), ip = document.querySelector('[data-chipin="' + k0 + '"]'); var val = ip ? ip.value : ''; if (ip) ip.value = ''; return addChip(k0, val) }
+      var ht = ev.target.closest('[data-hero]')
+      if (ht) { var hp = document.querySelector('.os-hero img'); if (hp) hp.src = ht.src; document.querySelectorAll('[data-hero]').forEach(function (x) { x.classList.toggle('on', x === ht) }); return }
       var drm = ev.target.closest('[data-drm]'); if (drm) { readEditor(); e.details.splice(+drm.getAttribute('data-drm'), 1); return paintEditor() }
       var prm = ev.target.closest('[data-prm]'); if (prm) { readEditor(); e.photos.splice(+prm.getAttribute('data-prm'), 1); return paintEditor() }
       var b = ev.target.closest('[data-ed]'); if (!b) return
       var k = b.getAttribute('data-ed')
       if (k === 'pick') { readEditor(); startPick() }
       else if (k === 'pin-clear') { readEditor(); e.pin_icon = ''; paintEditor() }
-      else if (k === 'add-detail') { readEditor(); e.details.push({ k: '', v: '' }); paintEditor() }
+      else if (k === 'add-detail') { readEditor(); e.details.push({ k: '', v: '' }); paintEditor(); var nk = document.querySelector('[data-dk="' + (e.details.length - 1) + '"]'); if (nk) { nk.focus(); nk.scrollIntoView({ block: 'nearest' }) } }
       else if (k === 'add-photo') {
         readEditor()
         var u = $('ed-photo-url').value.trim()
         if (!/^https:\/\/\S+$/i.test(u)) return toast('Paste a full picture link starting with https://', true)
         e.photos.push({ url: u, caption: '' }); paintEditor()
       } else if (k === 'save') save()
+    })
+    ed.addEventListener('keydown', function (ev) {
+      var ip = ev.target.closest('[data-chipin]')
+      if (ip && (ev.key === 'Enter' || ev.key === ',')) { ev.preventDefault(); var k = ip.getAttribute('data-chipin'), v = ip.value; ip.value = ''; addChip(k, v) }
+      else if (ip && ev.key === 'Backspace' && !ip.value) { var k2 = ip.getAttribute('data-chipin'); readEditor(); var l = S.editing.gang[k2] || []; if (l.length) { l.pop(); paintEditor(); var ni = document.querySelector('[data-chipin="' + k2 + '"]'); if (ni) ni.focus() } }
     })
     ed.addEventListener('change', function (ev) {
       var e = S.editing; if (!e) return
@@ -848,7 +959,7 @@
       } else if (ev.target.id === 'ed-file') uploadFiles(ev.target.files)
       else if (ev.target.id === 'ed-pinfile' && ev.target.files[0]) {
         readEditor(); toast('Uploading pin picture…')
-        shrinkImage(ev.target.files[0], 160, true).then(function (data) { return api('POST', 'upload', { body: { data: data } }) })
+        busy(ev.target.closest('label'), shrinkImage(ev.target.files[0], 160, true).then(function (data) { return api('POST', 'upload', { body: { data: data } }) }))
           .then(function (d) { if (S.editing) { S.editing.pin_icon = d.url; paintEditor(); toast('Pin picture added. Remember to save.') } })
           .catch(function (er) { toast(er.message, true) })
       }
@@ -866,14 +977,15 @@
       if (cd && !cd.disabled) {
         var c = cat(cd.getAttribute('data-cdel'))
         if (!window.confirm('Delete the category "' + c.name + '"?')) return
-        api('POST', 'category-delete', { query: '&id=' + encodeURIComponent(c.id) }).then(function () { toast('Category deleted.'); return load() }).then(paintCats).catch(function (e) { toast(e.message, true) })
+        busy(cd, api('POST', 'category-delete', { query: '&id=' + encodeURIComponent(c.id) }).then(function () { toast('Category deleted.'); return load() })).then(paintCats).catch(function (e) { toast(e.message, true) })
       }
     })
 
     $('os-public-box').addEventListener('change', function () {
       var box = this, want = box.checked
       paintPublic()
-      api('POST', 'setting', { body: { public: want } }).then(function (d) {
+      var lab = $('os-public'); lab.classList.add('os-busy'); box.disabled = true
+      api('POST', 'setting', { body: { public: want } }).finally(function () { lab.classList.remove('os-busy'); box.disabled = false }).then(function (d) {
         toast(d.public ? 'The city map is now open to everyone.' : 'The city map now needs a staff login.')
       }).catch(function (e) { box.checked = !want; paintPublic(); toast(e.message, true) })
     })
@@ -890,12 +1002,26 @@
         return
       }
       if (ev.key === 'Escape') {
-        if (S.picking) stopPick()
+        if (!$('os-guide-cover').classList.contains('os-hidden')) hideGuide()
+        else if (S.picking) stopPick()
         else if (!$('os-cats').classList.contains('os-hidden')) $('os-cats').classList.add('os-hidden')
         else if (S.editing) closeEditor()
         else if (S.sel) closeCard()
       }
     })
+  }
+
+  // ── Guide that follows the cursor (first visit, or the ? button) ──
+  function showGuide (force) {
+    try { if (!force && localStorage.getItem('os_guide_seen') === '1') return } catch (e) {}
+    var cover = $('os-guide-cover'), tip = $('os-guide')
+    cover.classList.remove('os-hidden')
+    var r = $('os-map-wrap').getBoundingClientRect()
+    tip.style.transform = 'translate(' + (r.width / 2 - 130) + 'px,' + (r.height / 2 - 60) + 'px)'
+  }
+  function hideGuide () {
+    $('os-guide-cover').classList.add('os-hidden')
+    try { localStorage.setItem('os_guide_seen', '1') } catch (e) {}
   }
 
   // test hook

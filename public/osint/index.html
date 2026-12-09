@@ -37,6 +37,9 @@
       <span id="os-public-text">Open to public</span>
       <input type="checkbox" id="os-public-box"/><i></i>
     </label>
+    <button class="os-ib" id="os-help-btn" type="button" aria-label="How to use the map" title="How to use the map">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg>
+    </button>
     <button class="os-ib os-only-mobile" id="os-list-btn" type="button" aria-label="Show list" title="Show list">
       <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
     </button>
@@ -50,6 +53,17 @@
   <iframe id="os-map" title="Map GTA5" frameborder="0" allowfullscreen mozallowfullscreen="true" webkitallowfullscreen="true"
     allow="autoplay; fullscreen; xr-spatial-tracking" xr-spatial-tracking execution-while-out-of-viewport execution-while-not-rendered web-share></iframe>
   <div id="os-pins" aria-label="Places on the map"></div>
+  <div id="os-bubble" class="os-bubble os-hidden"></div>
+  <div id="os-guide-cover" class="os-hidden" aria-hidden="true">
+    <div id="os-guide" class="os-guide">
+      <div class="os-guide-t">How to use the map</div>
+      <div><b>Left-click + drag</b> turn and tilt</div>
+      <div><b>Right-click + drag</b> move around</div>
+      <div><b>Scroll</b> zoom in and out</div>
+      <div><b>Click a pin</b> see the place</div>
+      <small>Click anywhere to start</small>
+    </div>
+  </div>
   <div id="os-map-msg" class="os-map-msg os-hidden"></div>
   <p class="os-credit">
     <a href="https://sketchfab.com/3d-models/map-gta5-61cc46fc244245dfa288d17643712949?utm_medium=embed&utm_campaign=share-popup&utm_content=61cc46fc244245dfa288d17643712949" target="_blank" rel="nofollow noopener">Map GTA5</a>
@@ -64,6 +78,7 @@
 
 <!-- ══ Left: search, filters, list ══ -->
 <aside id="os-side">
+  <button type="button" id="os-side-toggle" aria-label="Hide the list" title="Hide the list"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button>
   <div class="os-search">
     <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>
     <input id="os-q" type="search" placeholder="Search places, areas, tags…" autocomplete="off"/>
@@ -92,7 +107,10 @@
   <p class="os-help" style="margin:0 0 8px">Move the map to how everyone should see it when the page opens, then save. The camera then stays wherever each person moves it.</p>
   <div class="os-row" style="gap:6px"><button type="button" class="os-btn os-btn-gold" id="os-view-save">Save this view</button><button type="button" class="os-btn" id="os-view-flip" title="Look at the map from the other side">Flip side</button><button type="button" class="os-btn" id="os-view-reset">Reset</button></div>
   <div class="os-sec">Water colour (around the map)</div>
-  <div class="os-row" style="gap:6px;align-items:center"><input type="color" id="os-water" style="height:34px;padding:2px;border:1px solid var(--line);border-radius:7px;background:#060B17;flex:none;width:60px"/><button type="button" class="os-btn" id="os-water-save">Save colour</button></div>
+  <div class="os-row" style="gap:6px;align-items:center"><input type="color" id="os-water" style="height:34px;padding:2px;border:1px solid var(--line);border-radius:7px;background:#060B17;flex:none;width:60px"/><button type="button" class="os-btn" id="os-water-save">Save colour</button><button type="button" class="os-btn" id="os-water-reset">Reset</button></div>
+  <div class="os-sec">Pin check</div>
+  <div class="os-help" id="os-diag" style="font-family:'Roboto Mono',monospace;font-size:10px;word-break:break-word">—</div>
+  <div class="os-help">If pins look wrong, send a screenshot of this line.</div>
 </div>
 
 <!-- ══ Categories (Manage) ══ -->

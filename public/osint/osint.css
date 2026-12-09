@@ -192,7 +192,7 @@ body:not(.os-loading) #os-loader{opacity:0;visibility:hidden;pointer-events:none
 /* map fades in only when it is ready */
 #os-map{opacity:0;transition:opacity .6s ease}
 body.os-map-ready #os-map{opacity:1}
-#os-map-wrap{background:var(--water,#1E3540)}
+#os-map-wrap{background:var(--water,#4A7F9F)}
 
 /* ── Our own pins on top of the map ── */
 #os-pins{position:absolute;inset:0;pointer-events:none;overflow:hidden}
@@ -206,10 +206,60 @@ body.os-picking #os-pins .os-mpin{pointer-events:none}
 .os-mpin.restricted{border-style:dashed}
 .os-mpin:hover,.os-mpin.sel{width:38px;height:38px;margin:-46px 0 0 -19px;z-index:2;box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 30%,transparent),0 4px 14px rgba(0,0,0,.6)}
 .os-mpin span{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);padding:3px 8px;border-radius:5px;background:#0B1122;border:1px solid rgba(201,168,76,.25);color:#E6E3DA;font:400 11px Roboto,sans-serif;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s}
-.os-mpin:hover span,.os-mpin.sel span{opacity:1}
+.os-mpin:hover span{opacity:1}.os-mpin.sel span{opacity:0!important}
 .os-mpin.off{display:none}
 
 /* ── Map settings pop-up ── */
 .os-pop{position:fixed;top:54px;right:14px;z-index:40;width:300px;padding:14px;border:1px solid rgba(201,168,76,.25);border-radius:10px;background:#050913;box-shadow:0 10px 40px rgba(0,0,0,.6)}
 .os-pin-pic{display:flex;align-items:center;gap:8px}
 .os-pin-pic .os-mpin{position:relative;margin:0 4px 0 0;pointer-events:none}
+
+/* ── Spinner on buttons that wait ── */
+.os-busy{position:relative;color:transparent!important;pointer-events:none}
+.os-busy::after{content:"";position:absolute;left:50%;top:50%;width:13px;height:13px;margin:-7px 0 0 -7px;border:2px solid rgba(232,201,122,.35);border-top-color:var(--gold2);border-radius:50%;animation:osSpin .7s linear infinite}
+.os-public.os-busy{color:var(--dim)!important}
+.os-public.os-busy::after{left:auto;right:-18px}
+@keyframes osSpin{to{transform:rotate(360deg)}}
+
+/* ── Bubble over the selected pin ── */
+.os-bubble{position:absolute;left:0;top:0;z-index:3;display:flex;align-items:center;gap:6px;margin:-96px 0 0 0;padding:6px 6px 6px 12px;border:1px solid rgba(201,168,76,.35);border-radius:9px;background:rgba(5,9,19,.95);box-shadow:0 6px 24px rgba(0,0,0,.5);white-space:nowrap;translate:-50% 0;pointer-events:auto}
+.os-bubble b{font:500 12px Roboto,sans-serif;color:#F2EFE6;margin-right:4px}
+.os-bubble .os-btn{padding:5px 9px;font-size:10px}
+.os-bubble.only-name{padding:6px 12px;margin-top:-80px}
+.os-bubble::after{content:"";position:absolute;left:50%;bottom:-6px;width:10px;height:10px;margin-left:-5px;background:rgba(5,9,19,.95);border-right:1px solid rgba(201,168,76,.35);border-bottom:1px solid rgba(201,168,76,.35);transform:rotate(45deg)}
+body.os-picking .os-bubble{display:none}
+
+/* ── Big picture preview at the top of the form ── */
+.os-hero{position:relative;aspect-ratio:16/9;margin:0 0 6px;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#060B17}
+.os-hero img{width:100%;height:100%;object-fit:cover;display:block}
+.os-hero.empty{display:flex;align-items:center;justify-content:center;color:var(--dim2);font-size:12px;aspect-ratio:16/6}
+.os-hero .os-hero-pin{position:absolute;left:10px;bottom:10px;top:auto;margin:0;width:46px;height:46px;pointer-events:none}
+.os-hero .os-hero-pin svg{width:20px;height:20px}
+.os-hero-thumbs{display:flex;gap:5px;margin:0 0 12px;overflow-x:auto}
+.os-hero-thumbs img{width:58px;height:42px;object-fit:cover;border-radius:5px;border:1px solid var(--line);cursor:pointer;opacity:.7}
+.os-hero-thumbs img.on{opacity:1;border-color:var(--gold)}
+
+/* ── Name tags (Known OG / members) ── */
+.os-chipbox{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:6px;border:1px solid var(--line);border-radius:7px;background:#060B17}
+.os-chipbox:focus-within{border-color:rgba(201,168,76,.45)}
+.os-chipi{display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 9px;border-radius:12px;background:rgba(201,168,76,.1);border:1px solid rgba(201,168,76,.25);font-size:12px;color:#E6E3DA}
+.os-chipi button{width:18px;height:18px;border:0;border-radius:50%;background:transparent;color:var(--dim);cursor:pointer;line-height:1;padding:0}
+.os-chipi button:hover{color:#F0A89F;background:rgba(181,68,58,.2)}
+.os-chipbox input{flex:1;min-width:110px;border:0;background:transparent;outline:none;padding:4px}
+.os-chipadd{height:26px;width:26px;color:var(--gold2)}
+
+/* ── Hide / show the left bar ── */
+#os-side{transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+#os-side-toggle{position:absolute;top:50%;right:-15px;width:15px;height:46px;margin-top:-23px;padding:0;border:1px solid var(--line);border-left:0;border-radius:0 7px 7px 0;background:var(--panel);color:var(--dim);cursor:pointer;display:flex;align-items:center;justify-content:center}
+#os-side-toggle:hover{color:var(--gold2)}
+#os-side-toggle svg{width:13px;height:13px;transition:transform .3s}
+body.os-side-hidden #os-side{transform:translateX(calc(-100% - 12px))}
+body.os-side-hidden #os-side-toggle svg{transform:rotate(180deg)}
+@media (max-width:760px){#os-side-toggle{display:none}}
+
+/* ── Cursor guide ── */
+#os-guide-cover{position:absolute;inset:0;z-index:4;cursor:none;background:rgba(2,4,9,.18)}
+.os-guide{position:absolute;left:0;top:0;width:260px;padding:12px 14px;border:1px solid rgba(201,168,76,.4);border-radius:10px;background:rgba(5,9,19,.94);box-shadow:0 10px 30px rgba(0,0,0,.5);color:#C8CDD8;font-size:12px;line-height:1.9;pointer-events:none}
+.os-guide b{display:inline-block;min-width:118px;color:var(--gold2);font-weight:500}
+.os-guide-t{font:500 9.5px "Roboto Mono",monospace;letter-spacing:2px;color:var(--brass);text-transform:uppercase;margin-bottom:4px}
+.os-guide small{display:block;margin-top:4px;color:var(--dim2);font-size:10.5px}
