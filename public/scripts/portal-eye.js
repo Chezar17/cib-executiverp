@@ -56,7 +56,7 @@
 
   var S = {
     phase: 'login', lid: 0, list: [], sel: -1, sector: -1, q: '', px: 0, py: 0,
-    lastMove: Date.now(), idleAt: Date.now(), sound: true, boardOk: false, tries: 0,
+    lastMove: Date.now(), idleAt: Date.now(), sound: (function () { try { return localStorage.getItem('pe_sound') !== 'off' } catch (e) { return true } })(), boardOk: false, tries: 0,
     resetToken: null, resetBadge: null
   }
   var lraf = 0, ac = null
@@ -264,6 +264,7 @@
     })
     document.querySelectorAll('.pe-sec').forEach(function (d) { d.classList.toggle('act', d.id === 'pe-sec-' + activeG) })
     if (S.phase === 'dash' && !S.welcome) showPupil(sel ? 'module' : 'board', sel)
+    look(S.px, S.py)
   }
   function showPupil (which, m) {
     ;['pe-pv-welcome', 'pe-pv-module', 'pe-pv-board', 'pe-pv-idle'].forEach(function (id) { $(id).classList.remove('on') })
@@ -280,7 +281,9 @@
   }
   function look (px, py) {
     S.px = px; S.py = py
-    $('pe-pupil').style.transform = 'translate(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px)'
+    var dil = S.sel >= 0 && S.phase === 'dash' ? 1.06 : 1        // the pupil widens a little when it focuses on a module
+    $('pe-pupil').style.transform = 'translate(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px) scale(' + dil + ')'
+    $('pe-glint').style.transform = 'translate(' + (-px * 1.3).toFixed(1) + 'px,' + (-py * 1.3).toFixed(1) + 'px)'
     $('pe-fibers').style.transform = 'translate(' + (px * 0.4).toFixed(1) + 'px,' + (py * 0.4).toFixed(1) + 'px)'
   }
 
@@ -723,9 +726,62 @@
     setText('pe-lclock', pad(n.getHours()) + ':' + pad(n.getMinutes()) + ':' + pad(n.getSeconds()))
   }
 
+  // ── Sound on/off (remembered on this computer) ─────────────
+  function paintMute () {
+    var b = $('pe-mute'); if (!b) return
+    b.classList.toggle('off', !S.sound)
+    b.setAttribute('aria-pressed', S.sound ? 'false' : 'true')
+    b.setAttribute('data-tip', S.sound ? 'Sound on' : 'Sound off'); b.setAttribute('aria-label', S.sound ? 'Sound on — click to mute' : 'Sound off — click to turn on')
+    $('pe-mute-on').style.display = S.sound ? '' : 'none'; $('pe-mute-off').style.display = S.sound ? 'none' : ''
+  }
+  function toggleSound () {
+    S.sound = !S.sound
+    try { localStorage.setItem('pe_sound', S.sound ? 'on' : 'off') } catch (e) {}
+    if (!S.sound && speechOk()) { try { speechSynthesis.cancel() } catch (e) {} }
+    paintMute(); if (S.sound) beep(1200)
+  }
+
+  // ── "What needs you" line under the greeting (from the Case Board numbers) ──
+  function paintNeeds () {
+    var el = $('pe-needs'); if (!el) return
+    if (!S.boardOk || S.phase !== 'dash') { el.classList.add('pe-hidden'); return }
+    function n (id) { var v = parseInt(($(id) || {}).textContent, 10); return isNaN(v) ? 0 : v }
+    var o = n('cbfOverdue'), b = n('cbfBlocked'), u = n('cbfUnread'), parts = []
+    if (o) parts.push('<span><i class="pe-dot" style="background:#C8763A"></i>' + o + ' overdue</span>')
+    if (b) parts.push('<span><i class="pe-dot" style="background:#B5443A"></i>' + b + ' blocked</span>')
+    if (u) parts.push('<span><i class="pe-dot" style="background:#C9A84C"></i>' + u + (u === 1 ? ' new update' : ' new updates') + '</span>')
+    if (!parts.length) { el.classList.add('pe-hidden'); return }
+    var html = parts.join('')
+    if (el.innerHTML !== html) el.innerHTML = html
+    el.classList.remove('pe-hidden')
+  }
+
+  // ── Day / night city picture ───────────────────────────────
+  // Daytime (07:00–17:59) uses images/nexus-bg-day.jpg if that file exists; otherwise the night picture stays.
+  function pickBackground () {
+    var h = new Date().getHours(), bg = $('pe-bg'); if (!bg) return
+    if (h >= 7 && h < 18) {
+      var img = new Image()
+      img.onload = function () { bg.style.backgroundImage = 'url(images/nexus-bg-day.jpg)' }
+      img.src = 'images/nexus-bg-day.jpg'
+    } else bg.style.backgroundImage = ''
+  }
+
   // ── Start ──────────────────────────────────────────────────
   function init () {
     fit(); drawLid(0); setLidColour(false)
+    paintMute(); pickBackground()
+    setInterval(pickBackground, 10 * 60 * 1000)
+    setInterval(paintNeeds, 1500)
+    $('pe-mute').addEventListener('click', toggleSound)
+    $('pe-needs').addEventListener('click', function () { go('caseboard') })
+    // Caps Lock warning on the password field
+    ;['keydown', 'keyup'].forEach(function (ev) {
+      $('pe-in-pass').addEventListener(ev, function (e) {
+        if (e.getModifierState) $('pe-caps').classList.toggle('pe-hidden', !e.getModifierState('CapsLock'))
+      })
+    })
+    $('pe-in-pass').addEventListener('blur', function () { $('pe-caps').classList.add('pe-hidden') })
     window.addEventListener('resize', fit)
     document.addEventListener('mousemove', onMouseMove, { passive: true })
     ;['keydown', 'click', 'scroll'].forEach(function (ev) { document.addEventListener(ev, function () { S.idleAt = Date.now() }, { passive: true }) })
@@ -803,6 +859,16 @@
     } else {
       setPhase('login')
       fillDevice(); fetchGeo()
+      // Logged out by the 2-hour idle timer → say so (and tidy the address)
+      try {
+        var qs = new URLSearchParams(window.location.search)
+        if (qs.get('out') === 'idle') {
+          var ok = $('pe-ok'); ok.textContent = 'You were logged out after 2 hours without activity.'; ok.classList.remove('pe-hidden')
+          qs.delete('out')
+          var rest = qs.toString()
+          history.replaceState(null, '', window.location.pathname + (rest ? '?' + rest : '') + window.location.hash)
+        }
+      } catch (e) {}
       setTimeout(function () { var n = $('pe-in-name'); if (n && window.innerWidth > 760) n.focus() }, 600)
     }
   }
@@ -813,7 +879,7 @@
     logout: logout,
     ready: ready,
     openDelay: function () { return OPEN_MS + 600 },
-    toggleSound: function () { S.sound = !S.sound; return S.sound }
+    toggleSound: function () { toggleSound(); return S.sound }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init)

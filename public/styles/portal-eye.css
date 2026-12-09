@@ -47,6 +47,8 @@ body.pe-red #pe-lids{filter:drop-shadow(0 0 14px rgba(192,87,75,.5))}
 body.pe-login #pe-hair{animation:peBreathe 4s ease-in-out infinite}
 body.pe-boot #pe-hair{animation:peBreathe 1.4s ease-in-out infinite}
 #pe-clip{position:absolute;inset:0}
+#pe-fibers::before{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(from 1deg,rgba(232,201,122,.26) 0 .9deg,rgba(232,201,122,0) .9deg 4.2deg);-webkit-mask:radial-gradient(circle,transparent 124px,#000 131px,rgba(0,0,0,.55) 172px,transparent 214px);mask:radial-gradient(circle,transparent 124px,#000 131px,rgba(0,0,0,.55) 172px,transparent 214px)}
+#pe-fibers::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,transparent 0 236px,rgba(70,118,220,.20) 246px,rgba(36,70,150,.40) 252px,rgba(10,24,64,0) 258px)}
 #pe-fibers{position:absolute;left:342px;top:92px;width:516px;height:516px;border-radius:50%;transition:transform .6s cubic-bezier(.2,.8,.2,1);background:radial-gradient(circle,transparent 0 124px,rgba(201,168,76,.32) 131px,rgba(201,168,76,.10) 165px,rgba(201,168,76,0) 205px),repeating-conic-gradient(from 0deg,rgba(201,168,76,.09) 0 .6deg,rgba(201,168,76,0) .6deg 3.4deg),radial-gradient(circle,#13254F 0%,#0F1F44 40%,#0B1836 66%,#08122A 86%,rgba(4,8,20,0) 100%)}
 
 /* Modules on the iris */
@@ -72,10 +74,11 @@ body.pe-boot #pe-hair{animation:peBreathe 1.4s ease-in-out infinite}
 body:not(.pe-dash) #pe-ring{opacity:0;pointer-events:none}
 
 /* Pupil */
-#pe-pupil{position:absolute;left:472px;top:222px;width:256px;height:256px;border-radius:50%;border:0;transition:transform .6s cubic-bezier(.2,.8,.2,1),box-shadow .4s;background:radial-gradient(ellipse 40px 26px at 34% 26%,rgba(255,255,255,.07),rgba(255,255,255,0)),radial-gradient(circle,#010207 0 86%,rgba(1,2,7,.6) 95%,rgba(1,2,7,0) 100%);color:#E6E3DA;display:flex;align-items:center;justify-content:center;padding:36px;text-align:center;cursor:default;font:inherit}
+#pe-pupil{position:absolute;left:472px;top:222px;width:256px;height:256px;border-radius:50%;border:0;transition:transform .6s cubic-bezier(.2,.8,.2,1),box-shadow .4s;background:radial-gradient(circle,#010207 0 86%,rgba(1,2,7,.6) 95%,rgba(1,2,7,0) 100%);color:#E6E3DA;display:flex;align-items:center;justify-content:center;padding:36px;text-align:center;cursor:default;font:inherit}
 body.pe-dash #pe-pupil{cursor:pointer}
 body.pe-dash #pe-pupil.board{box-shadow:0 0 0 1px rgba(201,168,76,.22)}
-.pe-pv{display:none;flex-direction:column;align-items:center;gap:8px;animation:peFade .5s ease both}
+#pe-glint{position:absolute;left:58px;top:44px;width:80px;height:52px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(255,255,255,.07),rgba(255,255,255,0) 70%);pointer-events:none;transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+.pe-pv{display:none;position:relative;flex-direction:column;align-items:center;gap:8px;animation:peFade .5s ease both}
 .pe-pv.on{display:flex}
 .pe-pv-k{font:400 10px "Roboto Mono",monospace;letter-spacing:3px;color:#B89B55}
 .pe-pv-ok{font:400 10px "Roboto Mono",monospace;letter-spacing:4px;color:#8C9A6E}
@@ -91,13 +94,16 @@ body.pe-dash #pe-pupil.board{box-shadow:0 0 0 1px rgba(201,168,76,.22)}
 .pe-dash-only{opacity:0;pointer-events:none;transition:opacity .7s ease,transform .7s cubic-bezier(.2,.8,.2,1);transform:translateY(10px)}
 body.pe-dash .pe-dash-only{opacity:1;pointer-events:auto;transform:none}
 body.pe-closing .pe-dash-only{opacity:0;transform:translateY(-6px);transition-delay:0s!important}
-#pe-greet{position:absolute;left:0;right:0;top:calc(82px * var(--pe-s));z-index:3;text-align:center;transition-delay:.3s}
+#pe-greet{position:absolute;left:0;right:0;top:calc(76px * var(--pe-s));z-index:3;text-align:center;transition-delay:.3s}
 #pe-greet h1{margin:0;font:300 26px Oswald,sans-serif;letter-spacing:1.5px;color:#D8D4C8}
 #pe-greet h1 b{font-weight:300;color:#C9A84C}
-#pe-bottom{position:absolute;left:0;right:0;top:calc(756px * var(--pe-s));z-index:3;display:flex;flex-direction:column;align-items:center;transition-delay:.7s}
-.pe-laurel{display:flex;align-items:center;opacity:.82}
-.pe-laurel-svg{width:calc(300px * var(--pe-s));height:calc(112px * var(--pe-s))}
-.pe-search{position:absolute;left:calc(50% + 190px * var(--pe-s));top:calc(56px * var(--pe-s));height:36px;display:flex;align-items:center}
+#pe-needs{display:inline-flex;align-items:center;gap:14px;margin-top:6px;padding:3px 10px;border:0;border-radius:12px;background:transparent;color:#7D879C;font:400 12.5px Roboto,sans-serif;cursor:pointer;transition:color .2s,background .2s}
+#pe-needs:hover{color:#E6E3DA;background:rgba(201,168,76,.06)}
+#pe-needs span{display:inline-flex;align-items:center;gap:6px}
+#pe-needs.pe-hidden{display:none!important}
+#pe-laurel{transition-delay:.6s;pointer-events:none!important}
+#pe-bottom{position:absolute;left:0;right:0;top:calc(var(--pe-off,0px) + 846px * var(--pe-s));z-index:3;display:flex;flex-direction:column;align-items:center;transition-delay:.7s}
+.pe-search{position:relative;height:36px;display:flex;align-items:center}
 .pe-sbtn{width:36px;height:36px;border:1px solid rgba(201,168,76,.15);border-radius:18px;background:transparent;color:#6F7890;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .pe-sbtn:hover{color:#E8C97A}
 .pe-q{height:36px;width:240px;border-radius:18px;border:1px solid rgba(201,168,76,.18);background:rgba(2,4,9,.6);color:#F0EDE4;font:400 13px Roboto,sans-serif;outline:none;padding:0 14px 0 36px}
@@ -131,6 +137,8 @@ body:not(.pe-login) #pe-lform{transform:translate(-50%,-6px)}
 .pe-peek:hover{color:#C9A84C}
 .pe-go{height:44px;width:100%;border:1px solid rgba(201,168,76,.45);border-radius:22px;background:transparent;color:#C9A84C;font:400 12px Oswald,sans-serif;letter-spacing:4px;text-transform:uppercase;cursor:pointer;transition:background .25s,color .25s}
 .pe-go:hover{background:rgba(201,168,76,.10);color:#E8C97A}.pe-go:disabled{opacity:.5;cursor:default}
+#pe-mute.off{color:#4F5870}
+.pe-caps{margin-top:-14px;font:400 9.5px "Roboto Mono",monospace;letter-spacing:2px;color:#C8763A;text-transform:uppercase}
 .pe-attempts{margin-top:-12px;text-align:right;font:400 9.5px "Roboto Mono",monospace;letter-spacing:2px;color:#4F5870;text-transform:uppercase}
 .pe-err{margin-top:-8px;text-align:center;font:400 12px/1.5 Roboto,sans-serif;color:#C0574B}
 .pe-ok{margin-top:-8px;text-align:center;font:400 12px/1.5 Roboto,sans-serif;color:#8C9A6E}

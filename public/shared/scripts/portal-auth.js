@@ -229,12 +229,13 @@
     return p
   }
 
-  function redirectToLogin (href, keepPlace) {
+  function redirectToLogin (href, keepPlace, reason) {
     sessionStorage.clear()
     clearPersistedSession()
     var dest = href && String(href).length ? href : LOGIN_HREF
     var place = keepPlace ? currentPlace() : ''
     if (place) dest += (dest.indexOf('?') === -1 ? '?' : '&') + 'next=' + encodeURIComponent(place)
+    if (reason) dest += (dest.indexOf('?') === -1 ? '?' : '&') + 'out=' + encodeURIComponent(reason)
     window.location.assign(dest)
   }
 
@@ -307,7 +308,7 @@
     const ms = idleMs || IDLE_MS
     function reset () {
       clearTimeout(_idleTimer)
-      _idleTimer = setTimeout(function () { PortalAuth.logout(loginHref, true) }, ms)
+      _idleTimer = setTimeout(function () { PortalAuth.logout(loginHref, true, 'idle') }, ms)
       keepAlive()
     }
     ;['mousemove', 'keydown', 'click', 'scroll'].forEach(function (ev) {
@@ -415,7 +416,7 @@
   // ── Logout ──────────────────────────────────────────────────
 
   /** keepPlace = true → after logging in again, come back to this page (used by the idle timeout). */
-  async function logout (loginHref, keepPlace) {
+  async function logout (loginHref, keepPlace, reason) {
     const token = getToken()
     try {
       await fetch('/api/logout', {
@@ -423,7 +424,7 @@
         headers: { 'x-session-token': token }
       })
     } catch (_) { }
-    redirectToLogin(loginHref, keepPlace === true)
+    redirectToLogin(loginHref, keepPlace === true, reason)
   }
 
   // ── Public API ─────────────────────────────────────────────
