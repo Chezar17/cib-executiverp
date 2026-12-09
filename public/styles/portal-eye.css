@@ -167,6 +167,11 @@ body:not(.pe-login) #pe-lform{transform:translate(-50%,-6px)}
 #pe-zb i{position:absolute;left:0;top:0;bottom:0;width:0;background:#B89B55;box-shadow:0 0 8px rgba(201,168,76,.6)}
 #pe-zb.on i{animation:peBar .65s ease-out forwards}
 body.pe-zooming #pe-header{opacity:0!important;pointer-events:none!important;transition:opacity .25s}
+/* keep the zoom smooth: drop the costly glow / watermark while it runs, let the graphics card move the layers */
+body.pe-zooming #pe-root{will-change:transform,opacity}
+body.pe-zooming #pe-lids,body.pe-zooming #pe-fibers{filter:none!important;box-shadow:none}
+body.pe-zooming .pe-seal{visibility:hidden}
+body.pe-zooming #pe-hair{animation:none}
 @keyframes peBar{to{width:100%}}
 @media (max-width:760px){#pe-zt{font-size:30px;letter-spacing:6px;margin-top:-28px}}
 

@@ -33,7 +33,7 @@
   const LOGIN_HREF   = '/Page_Login.html'
   const IDLE_MS      = 2 * 60 * 60 * 1000  // 2 h of no activity → logout (server session also slides to 2 h)
   const PING_MS      = 5 * 60 * 1000       // while active, refresh the server session at most every 5 min
-  const GATE_DELAY   = 900
+  const GATE_DELAY   = 0      // was 900 ms of waiting before the login check even started — the loading screen now shows only as long as the check takes
 
   // ── Keep the login when a new tab is opened ──────────────────
   // sessionStorage is per tab, so the session is also mirrored to localStorage

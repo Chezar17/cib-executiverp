@@ -381,8 +381,10 @@
     var a = e.z.animate([{ opacity: 1 }, { opacity: 0 }], { duration: reduced() ? 150 : 420, easing: 'ease', fill: 'forwards' })
     a.onfinish = function () { e.z.classList.remove('on'); clearZoomAnims(); a.cancel(); body.classList.remove('pe-zooming') }
   }
+  function afterZoom () { Z.running = false; var f = Z.after; Z.after = null; if (f) f() }
   function zoomOut (title, before) {  // back from a module: the screen shrinks back into the pupil
     var e = zoomEls(), fast = reduced()
+    Z.running = true
     clearZoomAnims()
     e.t.textContent = title || ''
     e.sub.classList.remove('on'); e.bar.classList.remove('on')
@@ -395,7 +397,7 @@
       var g = pupilGeo()
       placeCircle(e, g)
       e.c.style.transform = ''
-      if (fast) { zoomEnd(); return }
+      if (fast) { zoomEnd(); afterZoom(); return }
       e.root.style.transformOrigin = g.cx + 'px ' + g.cy + 'px'
       var tEnd = 'translate(' + g.dx.toFixed(1) + 'px,' + g.dy.toFixed(1) + 'px) scale(0.42)'
       Z.anims.push(e.c.animate([{ transform: 'scale(' + g.big.toFixed(3) + ')' }, { transform: 'scale(1)' }], { duration: 720, easing: EASE, fill: 'forwards' }))
@@ -404,7 +406,7 @@
       Z.anims.push(e.t.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: tEnd, opacity: 0 }], { duration: 700, easing: EASE, fill: 'forwards' }))
       ra.onfinish = function () {
         var f = e.z.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' })
-        f.onfinish = function () { e.z.classList.remove('on'); clearZoomAnims(); f.cancel(); body.classList.remove('pe-zooming') }
+        f.onfinish = function () { e.z.classList.remove('on'); clearZoomAnims(); f.cancel(); body.classList.remove('pe-zooming'); afterZoom() }
       }
     }, already ? 30 : (fast ? 130 : 240))
   }
@@ -665,13 +667,14 @@
       var line = greetingWord() + ', ' + who + '.'
       setTimeout(function () { speakWelcome(line) }, reduced() ? 0 : 450)
     }
-    if (S.returning) {                    // back from a module page: the eye is already open, zoom out of the page
-      var back = S.returning; S.returning = null
-      zoomOut(back, function () {
+    if (S.returning) {                    // back from a module page: the eye already zoomed out — now the server
+      S.returning = null                  // has confirmed the login, so the modules and the top bar can appear
+      var show = function () {
         S.welcome = false
-        buildRing(); setPhase('dash'); drawLid(1); S.sel = -1; look(0, 0); paint()
+        buildRing(); setPhase('dash'); drawLid(1); S.sel = -1; paint()
         S.lastMove = Date.now(); S.idleAt = Date.now()
-      })
+      }
+      if (Z.running) Z.after = show; else show()
       return
     }
     setPhase('opening')
@@ -773,12 +776,20 @@
       try { back = JSON.parse(sessionStorage.getItem('pe_back') || 'null'); sessionStorage.removeItem('pe_back') } catch (e) {}
       if (back && back.t && Date.now() - (back.at || 0) < IDLE_MS) {
         S.returning = back.t
+        Z.running = true                 // ready() waits for the zoom-out to finish
         var e = zoomEls()
         e.t.textContent = back.t; e.c.style.left = '0px'; e.c.style.top = '0px'; e.c.style.width = '40px'; e.c.style.height = '40px'
         e.c.style.transform = 'scale(200)'; e.sub.classList.remove('on'); e.bar.classList.remove('on')
         e.z.classList.add('on'); body.classList.add('pe-zooming')
+        // Zoom out straight away (no waiting for the server): only the empty eye is shown;
+        // the modules are added once the server has confirmed the login (see ready()).
+        requestAnimationFrame(function () {
+          zoomOut(back.t, function () { setPhase('opening'); drawLid(1); look(0, 0); showPupil('idle') })
+        })
+        if (typeof window.nxBoot === 'function') window.nxBoot()
+      } else {
+        startBoot()
       }
-      startBoot()
     } else {
       setPhase('login')
       fillDevice(); fetchGeo()
