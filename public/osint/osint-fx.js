@@ -305,6 +305,8 @@
   }, 1000)
 
   document.addEventListener('DOMContentLoaded', function () {
+    // a different satellite number every time the page opens (01–99)
+    var sat = $('hud-sat'); if (sat) sat.textContent = String(1 + Math.floor(Math.random() * 99)).padStart(2, '0')
     paintMute()
     var m = $('os-mute'); if (m) m.addEventListener('click', function (ev) { ev.stopPropagation(); FX.toggleSound() })
     var p = $('os-sound-prompt'); if (p) p.addEventListener('click', function () { unlock() })

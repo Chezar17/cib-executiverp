@@ -816,7 +816,9 @@
       '<span class="os-mpin" style="--c:' + esc(pc.color) + '">' + pinFace(e) + '</span>' +
       '<label class="os-btn" style="flex:none">Upload<input type="file" id="ed-pinfile" accept="image/png,image/jpeg,image/webp" hidden/></label>' +
       (e.pin_icon ? '<button type="button" class="os-btn" data-ed="pin-clear">Remove</button>' : '') +
-      '</div><div class="os-help">A small logo shown as the pin on the map. Without one, ' + (pc.is_gang ? 'the gang logo or ' : '') + 'the category icon is used.</div></div>'
+      '</div><div class="os-row" style="gap:6px;margin-top:6px"><input id="ed-pin-url" placeholder="…or paste a picture link (https://)" style="padding:7px 8px;border:1px solid var(--line);border-radius:6px;background:#060B17;outline:none"/>' +
+      '<button type="button" class="os-btn" data-ed="pin-link" style="flex:none">Use link</button></div>' +
+      '<div class="os-help">A small logo shown as the pin on the map. Without one, ' + (pc.is_gang ? 'the gang logo or ' : '') + 'the category icon is used.</div></div>'
     h += '<div class="os-field"><span class="os-lab">Photos</span><div class="os-ph-edit">' + e.photos.map(function (ph, i) {
       return '<div><img src="' + esc(ph.url) + '" alt=""/><button type="button" data-prm="' + i + '" aria-label="Remove photo">×</button></div>'
     }).join('') + '</div>' +
@@ -1085,6 +1087,15 @@
       var k = b.getAttribute('data-ed')
       if (k === 'pick') { readEditor(); startPick() }
       else if (k === 'pin-clear') { readEditor(); e.pin_icon = ''; paintEditor() }
+      else if (k === 'pin-link') {
+        readEditor()
+        var pu = ($('ed-pin-url').value || '').trim()
+        if (!/^https:\/\/\S+$/i.test(pu)) return toast('Paste a full picture link starting with https://', true)
+        var test = new Image()
+        test.onload = function () { if (S.editing) { S.editing.pin_icon = pu; paintEditor(); toast('Pin picture added. Remember to save.') } }
+        test.onerror = function () { toast('That link doesn’t open as a picture. Check it and try again.', true) }
+        test.src = pu
+      }
       else if (k === 'add-detail') { readEditor(); e.details.push({ k: '', v: '' }); paintEditor(); var nk = document.querySelector('[data-dk="' + (e.details.length - 1) + '"]'); if (nk) { nk.focus(); nk.scrollIntoView({ block: 'nearest' }) } }
       else if (k === 'add-photo') {
         readEditor()

@@ -13,7 +13,9 @@ svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-l
 #os-header{position:fixed;top:0;left:0;right:0;height:48px;z-index:30;display:flex;align-items:center;justify-content:space-between;padding:0 16px 0 18px;border-bottom:1px solid rgba(201,168,76,.12);background:rgba(2,4,9,.78);backdrop-filter:blur(8px)}
 .os-h-left,.os-h-right{display:flex;align-items:center;gap:12px}
 .os-home img{width:24px;height:24px;object-fit:contain;opacity:.9;display:block}
-.os-brand{font:400 14px Oswald,sans-serif;letter-spacing:5px;color:var(--brass)}
+.os-brand{font:400 12.5px Oswald,sans-serif;letter-spacing:3px;color:var(--brass);text-transform:uppercase;white-space:nowrap}
+@media (max-width:1280px){.os-count{display:none}}
+@media (max-width:1100px){.os-brand{letter-spacing:1.5px;font-size:11px}}
 .os-tag{padding:2px 7px;border:1px solid rgba(201,168,76,.3);border-radius:3px;font:500 9px "Roboto Mono",monospace;letter-spacing:2px;color:var(--brass);text-transform:uppercase}
 .os-count{font:400 10px "Roboto Mono",monospace;letter-spacing:1.5px;color:var(--dim2);text-transform:uppercase}
 .os-link{font:400 11px "Roboto Mono",monospace;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);text-decoration:none;padding:7px 10px;border-radius:6px;transition:color .2s,background .2s}
