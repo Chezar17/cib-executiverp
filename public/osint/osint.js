@@ -314,7 +314,11 @@
           a.start()
           a.addEventListener('viewerready', function () {
             turnMap(function () { a.getCameraLookAt(function (err, cam) {
-              if (!err && cam) M.cam = { position: cam.position, target: F.T ? apply(F.T, cam.target) : cam.target }
+              if (!err && cam) {
+                M.cam = { position: cam.position, target: F.T ? apply(F.T, cam.target) : cam.target }
+                M.home = M.cam.target.slice()                                   // middle of the whole map model
+                M.d0 = len(sub(cam.position, cam.target)) || 100                // Sketchfab frames the whole map at this distance
+              }
               ;(S.cfgReady || Promise.resolve()).catch(function () {}).then(function () { setWater(S.cfg && S.cfg.water); setStartView(false, function () {
                 S.ready = true
                 a.addEventListener('click', onMapClick, { pick: 'slow' })
@@ -462,14 +466,16 @@
   function updatePins () {
     var ids = Object.keys(M.els)
     var frame = $('os-map'), W = frame.clientWidth, H = frame.clientHeight, shown = 0
+    var offY = frame.offsetTop || 0          // the map frame sits a little higher than the page area (its title bar is tucked under the header)
     if (M.draft && M.cam) {
-      var ds = project(M.draft._pos, W, H)
+      var ds = project(M.draft._pos, W, H); if (ds) ds = [ds[0], ds[1] + offY]
       if (ds) { M.draft.style.transform = 'translate(' + ds[0].toFixed(1) + 'px,' + ds[1].toFixed(1) + 'px)'; M.draft.classList.remove('off') } else M.draft.classList.add('off')
     }
     if (!M.cam || !ids.length) { placeBubble(); return }
     ids.forEach(function (id) {
       var el = M.els[id], s = project(el._pos, W, H)
-      var show = !!s && s[0] > -40 && s[1] > -40 && s[0] < W + 40 && s[1] < H + 60
+      if (s) s = [s[0], s[1] + offY]
+      var show = !!s && s[0] > -40 && s[1] > -40 && s[0] < W + 40 && s[1] < H + offY + 60
       if (show) { el.style.transform = 'translate(' + s[0].toFixed(1) + 'px,' + s[1].toFixed(1) + 'px)'; el.classList.remove('off'); el._xy = s; shown++ } else { el.classList.add('off'); el._xy = null }
     })
     M.shownCount = shown
@@ -529,7 +535,8 @@
     if (!M.cam) return
     var tg = M.cam.target, pos = M.cam.position, d = len(sub(pos, tg))
     var startD = M.start ? len(sub(M.start.position, M.start.target)) : d
-    var sky = smooth(startD * 0.55, startD * 1.0, d)
+    var D0 = M.d0 || startD
+    var sky = smooth(D0 * 0.42, D0 * 0.85, d)
     var w = { city: 0, forest: 0, sea: 0 }, hit = false
     zonesShown().forEach(function (z) {
       var dx = tg[0] - z.c[0], dy = tg[1] - z.c[1], dd = Math.sqrt(dx * dx + dy * dy)
@@ -537,10 +544,21 @@
       if (k > 0) { hit = true; w[z.type] = Math.max(w[z.type], k) }
     })
     if (!hit) {
-      // no zone marked here: busy with places → city, otherwise hills and countryside
-      var R = startD * 0.14, n = 0
+      // No zone marked here: a rough built-in layout of San Andreas, measured from
+      // the middle of the map (north = up on the opening view):
+      //   Los Santos fills the south, Sandy Shores and Paleto Bay are small towns,
+      //   the rest of the island is hills and countryside, and around it is sea.
+      var C = M.home || tg, Rm = D0 * 0.36
+      var u = (tg[0] - C[0]) / Rm, vv = (tg[1] - C[1]) / Rm
+      var island = (u / 0.62) * (u / 0.62) + (vv / 1.05) * (vv / 1.05)
+      var inLS = smooth(0.18, 0.02, Math.max(u - 0.38, -0.5 - u, vv + 0.25, -1.0 - vv))       // Los Santos box
+      var inTown = Math.max(smooth(0.08, 0.0, Math.hypot(u - 0.18, vv - 0.18) - 0.12), smooth(0.08, 0.0, Math.hypot(u + 0.02, vv - 0.86) - 0.08))
+      var sea = smooth(0.85, 1.15, island)
+      // places on the map also count: several places close together feel like town
+      var R = D0 * 0.05, n = 0
       S.places.forEach(function (p) { if (!p.pos) return; var c = toShown(p.pos), dx = tg[0] - c[0], dy = tg[1] - c[1]; if (dx * dx + dy * dy < R * R) n++ })
-      w.city = Math.min(1, n / 2); w.forest = 1 - w.city
+      var city = Math.max(inLS, inTown * 0.7, Math.min(1, n / 3)) * (1 - sea)
+      w.city = city; w.sea = sea; w.forest = Math.max(0, 1 - city - sea)
     }
     var tot = w.city + w.forest + w.sea || 1, ground = 1 - sky * 0.75
     var mix = { sky: sky, city: w.city / tot * ground, forest: w.forest / tot * ground, sea: w.sea / tot * ground }
