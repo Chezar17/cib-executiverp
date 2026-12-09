@@ -289,8 +289,18 @@
     return (b && b.classList.contains('ob-active')) || (c && c.classList.contains('ob-active'))
   }
 
+  var bgRaf = 0
+  function moveBg (e) {                  // the city drifts a little with the mouse (depth)
+    if (bgRaf || reduced()) return
+    bgRaf = requestAnimationFrame(function () {
+      bgRaf = 0
+      var nx = e.clientX / window.innerWidth - 0.5, ny = e.clientY / window.innerHeight - 0.5
+      var bg = $('pe-bg'); if (bg) bg.style.transform = 'translate(' + (-nx * 26).toFixed(1) + 'px,' + (-ny * 16).toFixed(1) + 'px)'
+    })
+  }
   function onMouseMove (e) {
     S.idleAt = Date.now()
+    moveBg(e)
     if (S.phase !== 'dash') return
     S.lastMove = Date.now()
     var r = $('pe-stage').getBoundingClientRect(); if (!r.width) return

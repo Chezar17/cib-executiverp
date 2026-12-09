@@ -20,6 +20,8 @@ body.pe-closing #pe-header{opacity:0;transform:translateY(-12px);transition-dela
 #pe-header .pe-ib:hover,#pe-header .pe-ib:focus-visible{color:#E8C97A;background:rgba(201,168,76,.07);outline:none}
 #pe-header .pe-ib.has-new{color:#C9A84C}
 #pe-header .pe-ib svg{width:17px;height:17px}
+#pe-header .nx-help-btn{margin:0;width:34px;padding:0;gap:0;border:0;font-size:0;letter-spacing:0;text-align:center}
+#pe-header .nx-help-btn svg{opacity:1}
 #pe-header .pe-ib::after{content:attr(data-tip);position:absolute;top:40px;right:50%;transform:translateX(50%);padding:5px 9px;border-radius:5px;background:#0B1122;border:1px solid rgba(201,168,76,.18);color:#C8CDD8;font:400 11px Roboto,sans-serif;letter-spacing:0;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s;z-index:20}
 #pe-header .pe-ib:hover::after,#pe-header .pe-ib:focus-visible::after{opacity:1}
 #pe-header .nx-notif-badge{top:2px;right:2px;background:#9A4A42;border-color:#020409}
@@ -30,6 +32,9 @@ body.pe-closing #pe-header{opacity:0;transform:translateY(-12px);transition-dela
 /* ── Root: the full screen behind the eye ── */
 #pe-root{position:fixed;inset:0;z-index:40;overflow:hidden;color:#E6E3DA;font-family:Roboto,sans-serif;background:radial-gradient(ellipse at 50% 46%,#08101F 0%,#04070F 50%,#020409 100%)}
 body.pe-panel #pe-root{display:none}
+/* City at night behind the eye — dark, quiet, moves a little with the mouse */
+#pe-bg{position:absolute;inset:-32px;background:url(../images/nexus-bg.jpg) center/cover no-repeat;opacity:.6;transition:transform 1.4s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+#pe-bg::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 44% 50% at 50% 50%,rgba(2,4,9,.94) 0%,rgba(2,4,9,.68) 55%,rgba(2,4,9,.22) 82%,rgba(2,4,9,.12) 100%),linear-gradient(180deg,rgba(2,4,9,.8) 0%,rgba(2,4,9,0) 24%,rgba(2,4,9,0) 72%,rgba(2,4,9,.9) 100%),rgba(8,16,40,.22)}
 #pe-canvas{position:absolute;left:50%;top:var(--pe-off,0px);width:1200px;height:900px;transform-origin:top center;transform:translateX(-50%) scale(var(--pe-s))}
 #pe-stage{position:absolute;left:0;top:112px;width:1200px;height:700px}
 #pe-stage.pe-shake{animation:peShake .45s ease}
@@ -89,9 +94,10 @@ body.pe-closing .pe-dash-only{opacity:0;transform:translateY(-6px);transition-de
 #pe-greet{position:absolute;left:0;right:0;top:calc(82px * var(--pe-s));z-index:3;text-align:center;transition-delay:.3s}
 #pe-greet h1{margin:0;font:300 26px Oswald,sans-serif;letter-spacing:1.5px;color:#D8D4C8}
 #pe-greet h1 b{font-weight:300;color:#C9A84C}
-#pe-bottom{position:absolute;left:0;right:0;top:calc(788px * var(--pe-s));z-index:3;display:flex;flex-direction:column;align-items:center;gap:20px;transition-delay:.7s}
-.pe-laurel{display:flex;align-items:center;gap:6px;opacity:.65}
-.pe-search{position:relative;height:36px;display:flex;align-items:center}
+#pe-bottom{position:absolute;left:0;right:0;top:calc(756px * var(--pe-s));z-index:3;display:flex;flex-direction:column;align-items:center;transition-delay:.7s}
+.pe-laurel{display:flex;align-items:center;opacity:.82}
+.pe-laurel-svg{width:calc(300px * var(--pe-s));height:calc(112px * var(--pe-s))}
+.pe-search{position:absolute;left:calc(50% + 190px * var(--pe-s));top:calc(56px * var(--pe-s));height:36px;display:flex;align-items:center}
 .pe-sbtn{width:36px;height:36px;border:1px solid rgba(201,168,76,.15);border-radius:18px;background:transparent;color:#6F7890;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .pe-sbtn:hover{color:#E8C97A}
 .pe-q{height:36px;width:240px;border-radius:18px;border:1px solid rgba(201,168,76,.18);background:rgba(2,4,9,.6);color:#F0EDE4;font:400 13px Roboto,sans-serif;outline:none;padding:0 14px 0 36px}
@@ -171,6 +177,7 @@ body.pe-zooming #pe-header{opacity:0!important;pointer-events:none!important;tra
 body.pe-zooming #pe-root{will-change:transform,opacity}
 body.pe-zooming #pe-lids,body.pe-zooming #pe-fibers{filter:none!important;box-shadow:none}
 body.pe-zooming .pe-seal{visibility:hidden}
+body.pe-zooming #pe-bg{transition:none}
 body.pe-zooming #pe-hair{animation:none}
 @keyframes peBar{to{width:100%}}
 @media (max-width:760px){#pe-zt{font-size:30px;letter-spacing:6px;margin-top:-28px}}
@@ -212,5 +219,5 @@ body.pe-body #panelBadge{margin-left:auto}
 @keyframes peTrack{from{opacity:0;letter-spacing:2px}}
 @media (prefers-reduced-motion:reduce){
   #pe-zb.on i,#pe-stage.pe-shake,body.pe-login #pe-hair,body.pe-boot #pe-hair,.pe-node,.pe-pv,#pe-flash.on,#pe-flash .a,#pe-flash .b,.pe-drawer{animation:none!important}
-  .pe-node,.pe-lbl,#pe-pupil,#pe-fibers,.pe-dash-only,.pe-login-only,#pe-header{transition:none!important}
+  #pe-bg,.pe-node,.pe-lbl,#pe-pupil,#pe-fibers,.pe-dash-only,.pe-login-only,#pe-header{transition:none!important}
 }
