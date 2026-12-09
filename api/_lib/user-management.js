@@ -8,6 +8,7 @@
 //    GET  /api/login?action=um-activity&before=<id> → activity history (50 per page)
 //    POST /api/login?action=um-create               → register a new user
 //    POST /api/login?action=um-update               → edit a user  { id, changes }
+//         (turning must_change_password on also resets the password to 12345678)
 //    POST /api/login?action=um-set-active           → deactivate / reactivate { id, active }
 //    GET  /api/login?action=um-rules                → access rules (Access Control tab)
 //    POST /api/login?action=um-rules-save           → save rules { rules }
@@ -49,6 +50,10 @@ const EDITABLE = {
 const ACCESS_FIELDS = ['classification', 'is_giu', 'is_mi', 'must_change_password']
 
 const BADGE_RE = /^[a-z0-9._@+-]{3,100}$/
+
+/** When a super admin turns "Must change password" on, the password is reset to this,
+ *  so the user can log in with it and is then asked to choose a new one. */
+const RESET_PASSWORD = '12345678'
 
 function sha256(text) {
   return crypto.createHash('sha256').update(text, 'utf8').digest('hex')
@@ -256,7 +261,12 @@ async function updateUser(supabase, actor, body, res) {
 
   if (!Object.keys(patch).length) return res.status(200).json({ user: current, unchanged: true })
 
-  const { data, error } = await supabase.from('users').update(patch).eq('id', id).select(PUBLIC_COLS).single()
+  // "Must change password" switched on → temporary password 12345678 (stored the same way the login page sends it)
+  const passwordReset = patch.must_change_password === true
+  const write = passwordReset ? { ...patch, password: sha256(RESET_PASSWORD) } : patch
+  if (passwordReset) diff.password = { from: '(hidden)', to: 'reset to the temporary password' }
+
+  const { data, error } = await supabase.from('users').update(write).eq('id', id).select(PUBLIC_COLS).single()
   if (error) {
     console.error('um-update error:', error)
     return res.status(500).json({ error: 'Could not save the changes.' })
@@ -265,8 +275,8 @@ async function updateUser(supabase, actor, body, res) {
   const loggedOut = ACCESS_FIELDS.some((f) => f in patch) && current.badge !== actor.badge
   if (loggedOut) await endSessions(supabase, current.badge)
 
-  await writeLog(supabase, actor, 'update_user', current, { changes: diff, logged_out: loggedOut })
-  return res.status(200).json({ user: data, loggedOut })
+  await writeLog(supabase, actor, 'update_user', current, { changes: diff, logged_out: loggedOut, password_reset: passwordReset })
+  return res.status(200).json({ user: data, loggedOut, passwordReset, tempPassword: passwordReset ? RESET_PASSWORD : undefined })
 }
 
 // ── DEACTIVATE / REACTIVATE ──────────────────────────────────

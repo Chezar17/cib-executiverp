@@ -552,7 +552,25 @@
     const field = btn.parentElement.dataset.field
     buildYesNo(field, btn.dataset.v === 'yes', null)
     if (field === 'is_giu') syncCallsign()
+    if (field === 'must_change_password') syncResetHint()
     syncAccessNote()
+  }
+
+  // Turning "Must change password" on for an existing user resets their password to 12345678
+  function syncResetHint () {
+    const box = document.querySelector('.um-yesno[data-field="must_change_password"]')
+    if (!box) return
+    let n = box.parentElement.querySelector('.um-reset-hint')
+    const m = state.modal
+    const show = m && m.mode !== 'create' && m.user && m.user.must_change_password !== true && state.yesno.must_change_password === true
+    if (!show) { if (n) n.remove(); return }
+    if (!n) {
+      n = document.createElement('div')
+      n.className = 'um-reset-hint'
+      n.style.cssText = 'margin-top:6px;padding:7px 9px;border:1px solid rgba(201,168,76,.35);border-radius:6px;background:rgba(201,168,76,.08);font-size:12px;color:#E8C97A;line-height:1.45'
+      box.after(n)
+    }
+    n.textContent = '🔑 When you save, their password becomes 12345678 and they are logged out. They log in with 12345678 and must then choose a new password.'
   }
 
   function syncCallsign () {
@@ -626,6 +644,7 @@
     $('fAccessNote').hidden = true
     document.querySelectorAll('#umUserForm .invalid').forEach((el) => el.classList.remove('invalid'))
     setFormError('')
+    syncResetHint()
     openModal('umUserModal')
     setTimeout(() => $('fBadge').focus(), 50)
   }
@@ -650,6 +669,7 @@
     syncAccessNote()
     document.querySelectorAll('#umUserForm .invalid').forEach((el) => el.classList.remove('invalid'))
     setFormError('')
+    syncResetHint()
     openModal('umUserModal')
     setTimeout(() => $('fName').focus(), 50)
   }
@@ -733,7 +753,8 @@
             const i = state.users.findIndex((x) => x.id === u.id)
             if (i !== -1) state.users[i] = data.user
           }
-          toast(data.loggedOut ? 'Saved. ' + u.name + ' has been logged out.' : 'Changes saved.')
+          if (data.passwordReset) toast('Saved. ' + u.name + '’s password is now ' + (data.tempPassword || '12345678') + '. They must change it when they log in.')
+          else toast(data.loggedOut ? 'Saved. ' + u.name + ' has been logged out.' : 'Changes saved.')
         }
         state.act.loaded = false
         fillSuggestions()
