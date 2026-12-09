@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>OSINT · City Map — CIB</title>
+<link rel="icon" type="image/png" href="/images/cib-logo.png"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&family=Roboto:wght@300;400;500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/osint/osint.css"/>
+</head>
+<body class="os-body">
+
+<!-- ══ Slim header (same look as the NEXUS eye dashboard) ══ -->
+<header id="os-header">
+  <div class="os-h-left">
+    <a class="os-home" href="/portal.html" id="os-home" title="Back to NEXUS"><img src="/images/cib-logo.png" alt="CIB"/></a>
+    <span class="os-brand">OSINT</span>
+    <span class="os-tag">City Map</span>
+    <span class="os-count" id="os-count"></span>
+  </div>
+  <div class="os-h-right">
+    <label class="os-public os-hidden" id="os-public" title="Only you (Super Admin) see this switch">
+      <span id="os-public-text">Open to public</span>
+      <input type="checkbox" id="os-public-box"/><i></i>
+    </label>
+    <button class="os-ib os-only-mobile" id="os-list-btn" type="button" aria-label="Show list" title="Show list">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+    </button>
+    <a class="os-link" id="os-login" href="/portal.html?next=/osint">Staff login</a>
+    <a class="os-link os-hidden" id="os-back" href="/portal.html">Back to NEXUS</a>
+  </div>
+</header>
+
+<!-- ══ The 3D map ══ -->
+<main id="os-map-wrap">
+  <iframe id="os-map" title="Map GTA5" frameborder="0" allowfullscreen mozallowfullscreen="true" webkitallowfullscreen="true"
+    allow="autoplay; fullscreen; xr-spatial-tracking" xr-spatial-tracking execution-while-out-of-viewport execution-while-not-rendered web-share></iframe>
+  <div id="os-map-msg" class="os-map-msg">Loading the city map…</div>
+  <p class="os-credit">
+    <a href="https://sketchfab.com/3d-models/map-gta5-61cc46fc244245dfa288d17643712949?utm_medium=embed&utm_campaign=share-popup&utm_content=61cc46fc244245dfa288d17643712949" target="_blank" rel="nofollow noopener">Map GTA5</a>
+    by <a href="https://sketchfab.com/byboragamer?utm_medium=embed&utm_campaign=share-popup&utm_content=61cc46fc244245dfa288d17643712949" target="_blank" rel="nofollow noopener">byboragamer</a>
+    on <a href="https://sketchfab.com?utm_medium=embed&utm_campaign=share-popup&utm_content=61cc46fc244245dfa288d17643712949" target="_blank" rel="nofollow noopener">Sketchfab</a>
+  </p>
+  <div id="os-pick" class="os-pick os-hidden">
+    <span id="os-pick-text">Click the map where this place is</span>
+    <button type="button" id="os-pick-cancel">Cancel</button>
+  </div>
+</main>
+
+<!-- ══ Left: search, filters, list ══ -->
+<aside id="os-side">
+  <div class="os-search">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>
+    <input id="os-q" type="search" placeholder="Search places, areas, tags…" autocomplete="off"/>
+  </div>
+  <div class="os-chips" id="os-chips"></div>
+  <div class="os-filters">
+    <select id="os-area"><option value="">All areas</option></select>
+    <select id="os-vis" class="os-hidden"><option value="">Everyone &amp; restricted</option><option value="public">Public only</option><option value="restricted">Restricted only</option></select>
+  </div>
+  <div class="os-actions os-hidden" id="os-edit-actions">
+    <button type="button" class="os-btn os-btn-gold" id="os-add">+ Add place</button>
+    <button type="button" class="os-btn os-hidden" id="os-cats-btn" title="Add or change categories">Categories</button>
+  </div>
+  <div class="os-list" id="os-list"></div>
+</aside>
+
+<!-- ══ Right: place card ══ -->
+<section id="os-card" class="os-panel" aria-live="polite"></section>
+
+<!-- ══ Right: add / edit form ══ -->
+<section id="os-editor" class="os-panel"></section>
+
+<!-- ══ Categories (Manage) ══ -->
+<div id="os-cats" class="os-modal os-hidden"><div class="os-modal-box" id="os-cats-box"></div></div>
+
+<!-- ══ Photo viewer ══ -->
+<div id="os-lightbox" class="os-lightbox os-hidden"><img id="os-lb-img" alt=""/><div id="os-lb-cap"></div><button type="button" id="os-lb-prev" aria-label="Previous">‹</button><button type="button" id="os-lb-next" aria-label="Next">›</button><button type="button" id="os-lb-close" aria-label="Close">×</button></div>
+
+<!-- ══ Login needed (when the Super Admin switched public viewing off) ══ -->
+<div id="os-locked" class="os-locked os-hidden">
+  <div class="os-locked-box">
+    <img src="/images/cib-logo.png" alt=""/>
+    <div class="os-locked-title">City map</div>
+    <p id="os-locked-text">Please log in to see the city map.</p>
+    <a class="os-btn os-btn-gold" href="/portal.html?next=/osint">Log in</a>
+  </div>
+</div>
+
+<div id="os-toast" class="os-toast"></div>
+
+<script src="https://static.sketchfab.com/api/sketchfab-viewer-1.12.1.js" onerror="window.__osNoViewer=true"></script>
+<script src="/osint/osint.js"></script>
+</body>
+</html>

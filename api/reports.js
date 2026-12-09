@@ -10,6 +10,7 @@
 //  GET  /api/reports?people=cib         → CIB detectives (Lead Investigator list)
 //  *    /api/reports?autopsy=…          → Medicolegal Archive · Autopsy Reports (api/_lib/autopsy.js)
 //  *    /api/reports?lab=…              → Medicolegal Archive · Lab Analysis Reports (api/_lib/lab.js)
+//  *    /api/reports?osint=…            → OSINT city map (api/_lib/osint.js)
 // ============================================================
 import { randomBytes } from 'crypto'
 import { allowMethods } from './_lib/http.js'
@@ -22,6 +23,7 @@ import { handleReportImageProxy } from './_lib/image-proxy-handler.js'
 import { handleCaseBoard } from './_lib/case-board.js'
 import { handleAutopsy, autopsiesForCase } from './_lib/autopsy.js'
 import { handleLab, labsLinkedTo } from './_lib/lab.js'
+import { handleOsint } from './_lib/osint.js'
 
 // ── Report v2 helpers (shared with api/reports/[id].js) ──────
 export const SUSPECT_STATUSES = ['NOT_IDENTIFIED', 'GOVT_EMPLOYEE', 'NON_GOVT']
@@ -129,6 +131,8 @@ export default async function handler(req, res) {
     if (req.query?.autopsy != null) return handleAutopsy(req, res)
     // Medicolegal Archive · Lab Analysis Reports — see api/_lib/lab.js
     if (req.query?.lab != null) return handleLab(req, res)
+    // OSINT city map — see api/_lib/osint.js (public read when switched on)
+    if (req.query?.osint != null) return handleOsint(req, res)
     // Court report link — the only part of this API that needs no login
     if (req.query?.public != null) return handlePublicReport(req, res)
 

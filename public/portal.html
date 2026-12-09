@@ -320,7 +320,7 @@
         <div class="lp-divider"></div>
         <div class="lp-desc">Comprehensive gang intelligence database maintained by the Gang Recon Division. Covers all active and monitored criminal organizations operating across San Andreas — including territorial boundaries, leadership hierarchies, threat level assessments, known associates, and historical activity records. Primary tool for tracking organized criminal networks statewide.</div>
         <div class="lp-tags"><span class="lp-tag lp-tag-ts">Top Secret</span><span class="lp-tag lp-tag-o">GRD Database</span><span class="lp-tag lp-tag-i">Statewide</span></div>
-        <a class="lp-open-btn" href="gangintel/gang.html" style="background:var(--orange);">Open Intel Database <span class="lp-open-btn-arrow">›</span></a>
+        <a class="lp-open-btn" href="/osint" style="background:var(--orange);">Open Intel Database <span class="lp-open-btn-arrow">›</span></a>
       </div>
       <div class="lp-info-strip">
         <div class="lp-info-cell"><div class="lp-info-cell-label">Division</div><div class="lp-info-cell-value">Gang Recon Division</div></div>
@@ -1653,11 +1653,11 @@ document.addEventListener('DOMContentLoaded', () => {
       },
       // ── Step 12 · Gang Intelligence ──────────────────────────
       {
-        label:  'Gang Intelligence',
-        target: '#pe-root [onclick*="gang"]',
+        label:  'OSINT · City Map',
+        target: '#pe-root [data-k="osint"]',
         pos:    'right',
         audio:  'ob_step_12_gang.mp3',
-        text:   `Gang Intelligence adalah basis data intelijen geng komprehensif yang dikelola oleh Gang Recon Division.\n\nMencakup profil geng aktif, pemetaan wilayah territorial, penilaian ancaman, jaringan komunikasi internal geng, dan riwayat operasi penindakan yang telah dilakukan oleh CIB.`,
+        text:   `OSINT · City Map adalah peta 3D kota yang menampilkan lokasi tempat-tempat penting — restoran, pom bensin, toko, hingga lokasi geng.\n\nKlik pin di peta untuk melihat detail dan foto. Personel CIB dapat menambah, mengubah, dan menghapus lokasi. Data geng dari Gang Intel yang lama tetap tersimpan di sini.`,
       },
       // ── Step 13 · Informant Registry ─────────────────────────
       {

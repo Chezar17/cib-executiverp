@@ -329,6 +329,7 @@
     gang: 'Gang Intel', informant: 'Informant Registry', hvc: 'High Value Criminals',
     budget: 'Budget Ledger', announcements: 'Public Announcements', reports: 'Investigation Reports',
     caseboard: 'Case Board', autopsy: 'Medicolegal · Autopsy Reports', lab: 'Medicolegal · Lab Analysis Reports',
+    osint: 'OSINT · City Map', osint_restricted: 'OSINT · Restricted places (who can see them)',
   }
   function sectionLabel (key) {
     const d = state.ac.data
