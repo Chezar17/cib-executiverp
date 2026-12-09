@@ -98,7 +98,7 @@
       setWater(cfg.water)
       if (cfg.superAdmin) {
         $('os-set-btn').classList.remove('os-hidden')
-        $('os-water').value = cfg.water || getComputedStyle(document.body).getPropertyValue('--water').trim() || '#2C5468'
+        $('os-water').value = cfg.water || WATER
         $('os-public').classList.remove('os-hidden')
         $('os-public-box').checked = !!cfg.public
         paintPublic()
@@ -195,8 +195,13 @@
   // Sketchfab's own numbered pins are not used: our pins are drawn on top of
   // the map and follow it (each frame we ask the viewer where each place is
   // on screen). The view starts from above and can't be tilted under the map.
-  var MIN_TILT = 12 * Math.PI / 180    // lowest angle above the map people can tilt to
-  var M = { cam: null, start: null, side: 1, scale: 1, moving: false, busy: false, els: {} }
+  // This map model's top (the satellite picture) faces "down" in its own space,
+  // so the camera has to sit on that side to see it.
+  var TOP_SIDE = -1
+  var UNDER = 2 * Math.PI / 180        // only if someone rolls below the map's edge…
+  var BACK_TO = 6 * Math.PI / 180      // …ease them back just above it. Otherwise the camera stays where people leave it.
+  var WATER = '#1E3540'                // deep sea colour around the city
+  var M = { cam: null, start: null, side: TOP_SIDE, scale: 1, moving: false, busy: false, els: {} }
 
   function mapMsg (t, err) { var m = $('os-map-msg'); m.textContent = t || ''; m.classList.toggle('os-err', !!err); m.classList.toggle('os-hidden', !t) }
 
@@ -225,7 +230,7 @@
     var frame = $('os-map')
     setTimeout(function () { if (!M.done) { mapMsg('The 3D map is taking long to load. You can use the list meanwhile.', true); setTimeout(function () { mapMsg('') }, 7000); mapDone() } }, 20000)
     if (window.__osNoViewer || typeof window.Sketchfab !== 'function') {
-      frame.src = 'https://sketchfab.com/models/' + MODEL_UID + '/embed?ui_infos=0&ui_watermark=0&transparent=1'
+      frame.src = 'https://sketchfab.com/models/' + MODEL_UID + '/embed?ui_infos=0&ui_watermark=0'
       mapMsg('The interactive map could not load, so pins can’t be shown on it right now. You can still use the list on the left.', true)
       setTimeout(function () { mapMsg('') }, 9000)
       mapDone(); return
@@ -239,7 +244,7 @@
           a.addEventListener('viewerready', function () {
             a.getCameraLookAt(function (err, cam) {
               if (!err && cam) M.cam = { position: cam.position, target: cam.target }
-              ;(S.cfgReady || Promise.resolve()).catch(function () {}).then(function () { setStartView(false, function () {
+              ;(S.cfgReady || Promise.resolve()).catch(function () {}).then(function () { setWater(S.cfg && S.cfg.water); setStartView(false, function () {
                 S.ready = true
                 a.addEventListener('click', onMapClick, { pick: 'slow' })
                 a.addEventListener('camerastart', function () { M.moving = true; loopPins() })
@@ -252,7 +257,7 @@
           })
         },
         error: function () { mapMsg('The city map could not load. Please refresh the page.', true); mapDone() },
-        autostart: 1, preload: 1, camera: 0, transparent: 1, ui_infos: 0, ui_watermark_link: 1, ui_inspector: 0, ui_settings: 0, ui_vr: 0, ui_ar: 0,
+        autostart: 1, preload: 1, camera: 0, ui_infos: 0, ui_watermark_link: 1, ui_inspector: 0, ui_settings: 0, ui_vr: 0, ui_ar: 0,
         ui_help: 0, ui_annotations: 0, ui_hint: 0, ui_loading: 0, ui_start: 0, annotations_visible: 0, scrollwheel: 1
       })
     } catch (e) { mapMsg('The city map could not load. Please refresh the page.', true); mapDone() }
@@ -269,7 +274,7 @@
     if (v && v.position && v.target) M.start = { position: v.position, target: v.target }
     else if (M.cam) {
       var d = len(sub(M.cam.position, M.cam.target)) || 100
-      M.start = { position: eyeAt(M.cam.target, add(M.cam.target, [0, -1, 0]), d, 62 * Math.PI / 180, 1), target: M.cam.target }
+      M.start = { position: eyeAt(M.cam.target, add(M.cam.target, [0, -1, 0]), d, 70 * Math.PI / 180, TOP_SIDE), target: M.cam.target }
     }
     if (!M.start) { if (done) done(); return }
     M.side = (M.start.position[2] - M.start.target[2]) >= 0 ? 1 : -1
@@ -285,9 +290,9 @@
     var v = sub(M.cam.position, M.cam.target), d = len(v)
     var h = Math.sqrt(v[0] * v[0] + v[1] * v[1])
     var tilt = Math.atan2(v[2] * M.side, h)
-    if (tilt >= MIN_TILT) return
+    if (tilt >= UNDER) return
     M.fixing = true
-    var eye = eyeAt(M.cam.target, M.cam.position, d, MIN_TILT + 0.02, M.side)
+    var eye = eyeAt(M.cam.target, M.cam.position, d, BACK_TO, M.side)
     S.api.setCameraLookAt(eye, M.cam.target, 0.5, function () { setTimeout(function () { M.fixing = false }, 600) })
   }
 
@@ -403,7 +408,13 @@
   function stopPick () { S.picking = false; document.body.classList.remove('os-picking'); $('os-pick').classList.add('os-hidden'); if (S.editing) $('os-editor').classList.add('open') }
 
   // ── Map settings (Super Admin) ────────────────────────────
-  function setWater (c) { if (c) document.body.style.setProperty('--water', c) }
+  function hexRgb (c) { var m = /^#?([0-9a-f]{6})$/i.exec(c || ''); if (!m) return null; var n = parseInt(m[1], 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255, 1] }
+  function setWater (c) {
+    c = c || WATER
+    document.body.style.setProperty('--water', c)
+    var rgb = hexRgb(c)
+    if (S.api && rgb && typeof S.api.setBackground === 'function') { try { S.api.setBackground({ color: rgb }) } catch (e) {} }
+  }
   function saveSetting (body, msg) {
     return api('POST', 'setting', { body: body }).then(function (d) { Object.keys(d).forEach(function (k) { S.cfg[k] = d[k] }); toast(msg) }).catch(function (e) { toast(e.message, true) })
   }
@@ -724,7 +735,7 @@
       toast('Showing the other side. Click “Save this view” to keep it.')
     })
     $('os-view-reset').addEventListener('click', function () {
-      saveSetting({ view: null }, 'Starting view reset.').then(function () { setStartView(true) })
+      saveSetting({ view: null }, 'Starting view reset.').then(function () { M.cam && (M.cam.target = M.start ? M.start.target : M.cam.target); setStartView(true) })
     })
     $('os-water').addEventListener('input', function () { setWater(this.value) })
     $('os-water-save').addEventListener('click', function () { saveSetting({ water: $('os-water').value }, 'Water colour saved.') })
