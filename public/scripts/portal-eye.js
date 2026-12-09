@@ -27,7 +27,8 @@
     announcements: 'M4 10v4l10 5V5z M14 9a3 3 0 0 1 0 6 M7 15.5V19',
     reports: 'M6 3h9l4 4v14H6z M9 12h7 M9 16h7 M9 8h3',
     medicolegal: 'M10 3h4 M11 3v6l-6 10h14l-6-10V3 M8 15h8',
-    users: 'M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M3 21c0-4 3-6 7-6 M18 14v7 M14.5 17.5h7'
+    users: 'M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M3 21c0-4 3-6 7-6 M18 14v7 M14.5 17.5h7',
+    caseboard: 'M9 3h6v3H9z M8 4.5H5V21h14V4.5h-3 M8.5 11h7 M8.5 15h5'
   }
   var GROUPS = ['Documents', 'Intelligence', 'Internal', 'Medicolegal', 'Administration']
   var MODS = [
@@ -47,7 +48,8 @@
     { k: 'medicolegal', g: 3, n: 'Medicolegal Archive', d: 'Autopsy reports and lab analysis', href: '/medicolegal', sec: 'medicolegal', words: 'autopsy lab dna fingerprint' },
     { k: 'users', g: 4, n: 'User Management', d: 'Personnel and access', href: '/usermgmt/users.html', admin: true }
   ]
-  var CASEBOARD = { k: 'caseboard', n: 'Case Board', href: 'caseboard/caseboard.html', sec: 'caseboard' }
+  var CASEBOARD = { k: 'caseboard', g: 3, n: 'Case Board', d: 'Your cases, deadlines and updates', href: 'caseboard/caseboard.html', sec: 'caseboard' }
+  var GROUP_NAMES = GROUPS.slice()
 
   var CX = 600, CY = 350, R = 212
   var IDLE_MS = 2 * 60 * 60 * 1000
@@ -188,7 +190,14 @@
   function buildRing () {
     var nodes = $('pe-nodes'), labels = $('pe-labels'), arcs = $('pe-arcs'), list = $('pe-list')
     nodes.innerHTML = ''; labels.innerHTML = ''; arcs.innerHTML = ''; list.innerHTML = ''
-    S.list = MODS.filter(canSee)
+    GROUP_NAMES = GROUPS.slice()
+    S.list = MODS.filter(function (m) { return canSee(m) && m !== S.home })
+    if (S.home && S.home.k === 'medicolegal' && canSee(CASEBOARD)) {     // Medicolegal users: Case Board goes on the wheel
+      var at = S.list.length
+      for (var q = 0; q < S.list.length; q++) if (S.list[q].g > 3) { at = q; break }
+      S.list.splice(at, 0, CASEBOARD)
+      GROUP_NAMES[3] = 'Cases'
+    }
     var groups = GROUPS.map(function (_, gi) { return S.list.filter(function (m) { return m.g === gi }) }).filter(function (g) { return g.length })
     if (!groups.length) return
     var slots = 0; groups.forEach(function (g) { slots += g.length + 1 })
@@ -232,7 +241,7 @@
       arcs.appendChild(path)
       var d = document.createElement('button')
       d.type = 'button'; d.className = 'pe-sec'; d.id = 'pe-sec-' + gi
-      d.setAttribute('data-tip', GROUPS[gi].toUpperCase()); d.setAttribute('aria-label', GROUPS[gi])
+      d.setAttribute('data-tip', GROUP_NAMES[gi].toUpperCase()); d.setAttribute('aria-label', GROUP_NAMES[gi])
       d.style.left = gm[0].toFixed(1) + 'px'; d.style.top = gm[1].toFixed(1) + 'px'
       d.innerHTML = '<i></i>'
       d.addEventListener('click', function () { S.lastMove = Date.now(); S.sector = S.sector === gi ? -1 : gi; paint() })
@@ -245,7 +254,7 @@
   function matches (m) {
     if (S.sector >= 0 && m.g !== S.sector) return false
     var q = S.q.trim().toLowerCase()
-    return !q || (m.n + ' ' + m.d + ' ' + (m.words || '') + ' ' + GROUPS[m.g]).toLowerCase().indexOf(q) >= 0
+    return !q || (m.n + ' ' + (m.d || '') + ' ' + (m.words || '') + ' ' + GROUP_NAMES[m.g]).toLowerCase().indexOf(q) >= 0
   }
   function visible () { return S.list.filter(matches) }
 
@@ -268,11 +277,12 @@
   }
   function showPupil (which, m) {
     ;['pe-pv-welcome', 'pe-pv-module', 'pe-pv-board', 'pe-pv-idle'].forEach(function (id) { $(id).classList.remove('on') })
-    if (which === 'board' && !S.boardOk) which = 'idle'
-    if (which === 'module' && m) { $('pe-pm-name').textContent = m.n; $('pe-pm-desc').textContent = m.d }
+    if (which === 'board' && !S.home) which = 'idle'      // 'board' = the user's home module in the pupil
+    if (which === 'module' && m) { $('pe-pm-name').textContent = m.n; $('pe-pm-desc').textContent = m.d || '' }
+    if (which === 'board') $('pe-home-name').textContent = S.home.n
     $('pe-pv-' + which).classList.add('on')
     $('pe-pupil').classList.toggle('board', which === 'board')
-    $('pe-pupil').setAttribute('aria-label', which === 'module' && m ? 'Open ' + m.n : (which === 'board' ? 'Open Case Board' : 'NEXUS'))
+    $('pe-pupil').setAttribute('aria-label', which === 'module' && m ? 'Open ' + m.n : (which === 'board' ? 'Open ' + S.home.n : 'NEXUS'))
   }
   function select (i, quiet) {
     if (i === S.sel) return
@@ -434,13 +444,14 @@
     var m = find(k)
     if (!m || S.phase !== 'dash' || S.welcome || body.classList.contains('pe-zooming')) return
     if (m === CASEBOARD && !S.boardOk) return
+    if (m !== CASEBOARD && !canSee(m)) return
     beep(480)
     if (m.panel === 'penal') {               // opens the Executive RP Codex in a new tab — just a blink
       lidTo([[0, S.lid], [110, 0], [150, 0], [330, 1]])
       if (typeof showPanel === 'function') showPanel('penal')
       return
     }
-    S.sel = m.i != null && m !== CASEBOARD ? m.i : -1
+    S.sel = S.list.indexOf(m) >= 0 ? m.i : -1
     paint()                                  // the pupil shows the module's name before diving in
     beep(220, 0.5)
     zoomIn(m.n, function () {
@@ -670,8 +681,12 @@
   }
 
   var OPEN_MS = 2600
-  function ready (session) {
+  function ready (session, verify) {
     S.boardOk = canSee(CASEBOARD)
+    // What the pupil shows when nobody points at a module:
+    // MI (Medicolegal) users → Medicolegal Archive · can open the Case Board → Case Board · otherwise → NEXUS
+    var medico = MODS.filter(function (m) { return m.k === 'medicolegal' })[0]
+    S.home = (verify && verify.is_mi === true && canSee(medico)) ? medico : (S.boardOk ? CASEBOARD : null)
     $('pe-greet-word').textContent = greetingWord()
     var who = [(session && session.rank) || '', (session && session.name) || ''].join(' ').trim() || 'Detective'
     $('pe-pw-who').textContent = who
@@ -811,8 +826,8 @@
     // Dashboard
     $('pe-pupil').addEventListener('click', function () {
       if (S.phase !== 'dash') return
-      var m = S.sel >= 0 ? S.list[S.sel] : null
-      go(m ? m.k : 'caseboard')
+      var m = S.sel >= 0 ? S.list[S.sel] : (S.home || null)
+      if (m) go(m.k)
     })
     $('pe-search-btn').addEventListener('click', openSearch)
     $('pe-q').addEventListener('input', function () {
