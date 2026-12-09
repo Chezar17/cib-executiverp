@@ -58,7 +58,7 @@ export const SECTIONS = [
     contribute: 'Write autopsy reports; edit / delete reports they wrote', manage: 'Edit / delete any autopsy report' },
   { key: 'lab',           label: 'Medicolegal · Lab Analysis Reports', kind: 'data',
     contribute: 'Write lab analysis reports; edit / delete reports they wrote', manage: 'Edit / delete any lab analysis report' },
-  { key: 'osint',         label: 'OSINT · City Map',       kind: 'data',
+  { key: 'osint',         label: 'OSINT · State of San Andreas map', kind: 'data',
     contribute: 'Add places to the map; edit / delete places they added', manage: 'Edit / delete any place; manage categories' },
   { key: 'osint_restricted', label: 'OSINT · Restricted places (who can see them)', kind: 'doc' },
 ]
@@ -117,7 +117,7 @@ export function defaultRules() {
       for (const s of SECTION_KEYS) set(s, 0)
       set('autopsy', 3)
       set('lab', 3)
-      set('osint', 1)            // everyone may look at the city map
+      set('osint', 1)            // everyone may look at the State of San Andreas map
       continue
     }
     const cib = side === 'cib'
@@ -139,7 +139,7 @@ export function defaultRules() {
     // cases; what they may open inside it is limited in api/_lib/case-board.js
     const patrolCases = !cib && (cls === 'confidential' || cls === 'classified')
     set('caseboard',     high ? 3 : (portal || patrolCases) ? 2 : 0)
-    // OSINT city map: CIB add / edit everything and see restricted places; everyone else views
+    // OSINT State of San Andreas map: CIB add / edit everything and see restricted places; everyone else views
     set('osint',            cib ? 3 : 1)
     set('osint_restricted', cib ? 1 : 0)
   }

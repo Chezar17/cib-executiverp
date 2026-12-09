@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════
-   OSINT · City Map — same muted navy + brass as the NEXUS eye
+   OSINT · State of San Andreas map — same muted navy + brass as the NEXUS eye
    ═══════════════════════════════════════════════════════════ */
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
@@ -179,16 +179,15 @@ svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-l
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
-/* ── One loading screen ── */
-#os-loader{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 46%,#08101F 0%,#04070F 55%,#020409 100%);transition:opacity .6s ease,visibility .6s}
+/* ── Loading screen: same as every NEXUS page (shared/scripts/portal-auth.js) ── */
+#os-loader{position:fixed;inset:0;z-index:90;background:radial-gradient(circle at 50% 50%,#060B18 0%,#03050C 45%,#020409 100%);transition:opacity .45s ease,visibility 0s linear .45s}
 body:not(.os-loading) #os-loader{opacity:0;visibility:hidden;pointer-events:none}
-.os-ld-box{text-align:center}
-.os-ld-box img{width:54px;opacity:.85}
-.os-ld-title{margin:14px 0 16px;font:400 15px Oswald,sans-serif;letter-spacing:6px;color:var(--brass);text-transform:uppercase}
-.os-ld-bar{position:relative;width:180px;height:2px;margin:0 auto;background:rgba(201,168,76,.12);overflow:hidden;border-radius:2px}
-.os-ld-bar i{position:absolute;top:0;left:-40%;width:40%;height:100%;background:linear-gradient(90deg,transparent,var(--gold2),transparent);animation:osLd 1.3s ease-in-out infinite}
-@keyframes osLd{to{left:100%}}
-.os-ld-sub{margin-top:14px;font:400 10px "Roboto Mono",monospace;letter-spacing:2.5px;color:var(--dim2);text-transform:uppercase}
+#os-loader .cpl-title{position:absolute;left:0;right:0;top:50%;margin-top:-44px;padding:0 24px;text-align:center;font:200 52px/1.1 Oswald,sans-serif;letter-spacing:10px;text-transform:uppercase;color:#D8D4C8}
+#os-loader .cpl-text{position:absolute;left:0;right:0;top:50%;margin-top:30px;text-align:center;font:400 10px "Roboto Mono",monospace;letter-spacing:6px;color:#5E6880;text-transform:uppercase}
+#os-loader .cpl-bar{position:absolute;left:50%;top:50%;margin:62px 0 0 -110px;width:220px;height:1px;background:rgba(201,168,76,.15);overflow:hidden}
+#os-loader .cpl-bar span{position:absolute;top:0;left:0;height:100%;width:40%;background:#B89B55;box-shadow:0 0 8px rgba(201,168,76,.6);animation:cplSlide 1.1s ease-in-out infinite}
+@keyframes cplSlide{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+@media (max-width:760px){#os-loader .cpl-title{font-size:30px;letter-spacing:6px;margin-top:-28px}}
 /* map fades in only when it is ready */
 #os-map{opacity:0;transition:opacity .6s ease}
 body.os-map-ready #os-map{opacity:1}
@@ -196,7 +195,6 @@ body.os-map-ready #os-map{opacity:1}
 
 /* ── Our own pins on top of the map ── */
 #os-pins{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-body.os-picking #os-pins{opacity:.35}
 body.os-picking #os-pins .os-mpin{pointer-events:none}
 .os-mpin{position:absolute;left:0;top:0;width:30px;height:30px;margin:-38px 0 0 -15px;padding:0;border:2px solid var(--c,#C9A84C);border-radius:50%;background:#0B1122;color:var(--c,#C9A84C);display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;box-shadow:0 3px 10px rgba(0,0,0,.55);will-change:transform;transition:width .15s,height .15s,margin .15s,box-shadow .15s}
 .os-mpin::after{content:"";position:absolute;left:50%;bottom:-8px;width:2px;height:7px;margin-left:-1px;background:var(--c,#C9A84C);border-radius:1px}
@@ -263,3 +261,46 @@ body.os-side-hidden #os-side-toggle svg{transform:rotate(180deg)}
 .os-guide b{display:inline-block;min-width:118px;color:var(--gold2);font-weight:500}
 .os-guide-t{font:500 9.5px "Roboto Mono",monospace;letter-spacing:2px;color:var(--brass);text-transform:uppercase;margin-bottom:4px}
 .os-guide small{display:block;margin-top:4px;color:var(--dim2);font-size:10.5px}
+
+/* ── Executive RP brand ── */
+.os-erp{display:flex;align-items:center;gap:8px}
+.os-erp img{width:28px;height:28px;object-fit:contain;filter:drop-shadow(0 0 6px rgba(80,200,240,.25))}
+.os-erp span{font:500 13px Oswald,sans-serif;letter-spacing:3px;color:#E6E3DA;text-transform:uppercase;white-space:nowrap}
+.os-hsep{width:1px;height:20px;background:rgba(201,168,76,.18)}
+@media (max-width:760px){.os-erp span,.os-hsep,.os-brand{display:none}}
+
+/* ── Search + one Filter button ── */
+.os-searchrow{display:flex;gap:6px}
+.os-searchrow .os-search{flex:1;min-width:0}
+.os-filter-btn{position:relative;display:flex;align-items:center;gap:6px;padding:0 11px;border:1px solid var(--line);border-radius:8px;background:transparent;color:#C8CDD8;cursor:pointer;font:500 10.5px "Roboto Mono",monospace;letter-spacing:1px;text-transform:uppercase}
+.os-filter-btn svg{width:14px;height:14px}
+.os-filter-btn:hover,.os-filter-btn[aria-expanded="true"]{border-color:rgba(201,168,76,.45);color:var(--gold2)}
+.os-filter-btn b{min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--gold);color:#05070D;font:600 10px Roboto,sans-serif;display:flex;align-items:center;justify-content:center;letter-spacing:0}
+.os-filter-panel{display:flex;flex-direction:column;gap:7px;padding:10px;border:1px solid rgba(201,168,76,.22);border-radius:9px;background:rgba(2,4,9,.6);animation:osDrop .18s ease}
+.os-filter-panel select{width:100%;padding:8px 9px;border:1px solid var(--line);border-radius:7px;background:#060B17;outline:none}
+.os-fp-head{display:flex;justify-content:space-between;align-items:center;font:500 9.5px "Roboto Mono",monospace;letter-spacing:1.5px;color:var(--dim);text-transform:uppercase;margin-top:2px}
+@keyframes osDrop{from{opacity:0;transform:translateY(-6px)}}
+.os-active{display:flex;flex-wrap:wrap;gap:5px}
+.os-active:empty{display:none}
+.os-af{display:inline-flex;align-items:center;gap:5px;padding:3px 4px 3px 8px;border-radius:12px;border:1px solid color-mix(in srgb,var(--c,#C9A84C) 50%,transparent);background:color-mix(in srgb,var(--c,#C9A84C) 12%,transparent);font-size:11px;color:#E6E3DA}
+.os-af button{width:17px;height:17px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--dim);cursor:pointer;line-height:1}
+.os-af button:hover{color:#F0A89F}
+
+/* ── Placing a pin: impossible to miss ── */
+#os-pick-frame{position:absolute;inset:0;pointer-events:none;border:2px solid transparent;transition:border-color .2s,box-shadow .2s}
+body.os-picking #os-pick-frame{border-color:rgba(232,201,122,.85);box-shadow:inset 0 0 0 1px rgba(232,201,122,.3),inset 0 0 60px rgba(201,168,76,.28);animation:osFrame 1.6s ease-in-out infinite}
+@keyframes osFrame{50%{box-shadow:inset 0 0 0 1px rgba(232,201,122,.15),inset 0 0 26px rgba(201,168,76,.12)}}
+.os-pick{font-size:12px;padding:10px 10px 10px 14px}
+.os-pick svg{width:18px;height:18px;color:var(--gold2);animation:osBob 1s ease-in-out infinite}
+.os-pick b{color:#F2EFE6;font-weight:500}
+@keyframes osBob{50%{transform:translateY(-3px)}}
+body.os-picking #os-pins .os-mpin:not(.os-draft){opacity:.3}
+body.os-picking #os-pins{opacity:1}
+
+/* ── Unsaved (preview) pin ── */
+.os-mpin.os-draft{border-color:#E8C97A;color:#E8C97A;z-index:3;pointer-events:none;animation:osDraft 1.4s ease-in-out infinite}
+.os-mpin.os-draft::after{background:#E8C97A}
+.os-mpin.os-draft span{opacity:1;background:rgba(201,168,76,.18);border-color:rgba(232,201,122,.5);color:#F2EFE6}
+@keyframes osDraft{50%{box-shadow:0 0 0 7px rgba(232,201,122,.18),0 3px 10px rgba(0,0,0,.55)}}
+.os-mpin.os-drop{animation:osPinDrop .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes osPinDrop{from{margin-top:-80px;opacity:0}}

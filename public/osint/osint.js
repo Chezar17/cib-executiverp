@@ -1,5 +1,5 @@
 // ============================================================
-//  OSINT · City Map  (/osint)
+//  OSINT · State of San Andreas map  (/osint)
 //  Anyone can look (when the Super Admin has it set to Public).
 //  CIB (OSINT access "Contribute" or "Manage") can add, edit and remove places.
 //  Pins live on the Sketchfab 3D model through its official Viewer API.
@@ -93,7 +93,7 @@
 
   // ── Start ─────────────────────────────────────────────────
   function start () {
-    try { var lt = sessionStorage.getItem('cib_loading_title'); if (lt) { $('os-ld-title').textContent = lt; sessionStorage.removeItem('cib_loading_title') } } catch (e) {}
+    try { var lt = sessionStorage.getItem('cib_loading_title'); if (lt) { $('os-ld-title').textContent = lt; $('os-ld-sub').textContent = 'Opening'; sessionStorage.removeItem('cib_loading_title') } } catch (e) {}
     S.token = readToken()
     S.cfgReady = api('GET', 'config').then(function (cfg) {
       S.cfg = cfg; cfg.badge = badge()
@@ -102,6 +102,7 @@
       $('os-edit-actions').classList.toggle('os-hidden', !cfg.canEdit)
       $('os-cats-btn').classList.toggle('os-hidden', !cfg.canManage)
       $('os-vis').classList.toggle('os-hidden', !cfg.seesRestricted)
+      $('os-vis-head').classList.toggle('os-hidden', !cfg.seesRestricted)
       setWater(cfg.water)
       if (cfg.superAdmin) {
         $('os-set-btn').classList.remove('os-hidden')
@@ -111,7 +112,7 @@
         paintPublic()
       }
       return load()
-    }).catch(function (e) { lock(e.message || 'The city map is not available right now.') })
+    }).catch(function (e) { lock(e.message || 'The State of San Andreas map is not available right now.') })
     startMap()
     bind()
   }
@@ -120,12 +121,12 @@
     return api('GET', 'list').then(function (d) {
       S.cats = d.categories || []; S.places = d.places || []; S.gangs = d.gangs || []; S.unpinned = d.unpinned || []
       $('os-locked').classList.add('os-hidden')
-      paintChips(); paintAreas(); paintList(); syncPins()
+      paintChips(); paintAreas(); paintActive(); paintList(); syncPins()
       if (!S.dataDone) { S.dataDone = true; maybeReveal(); setTimeout(function () { showGuide(false) }, 900) }
       var want = new URLSearchParams(location.search).get('place')
       if (want && place(want) && !S.sel) openCard(want, true)
     }).catch(function (e) {
-      if (e.code === 'LOGIN_REQUIRED') return lock('The city map is open to staff only right now. Please log in to see it.')
+      if (e.code === 'LOGIN_REQUIRED') return lock('The State of San Andreas map is open to staff only right now. Please log in to see it.')
       lock(e.message)
     })
   }
@@ -157,6 +158,16 @@
         '<span class="os-ico" style="--c:' + esc(c.color) + ';width:18px;height:18px;border-radius:5px">' + icon(c.icon) + '</span>' +
         esc(c.name) + ' <small>' + (counts[c.id] || 0) + '</small></button>'
     }).join('')
+  }
+  function filterCount () { var f = S.filters; return f.cats.size + (f.area ? 1 : 0) + (f.vis ? 1 : 0) }
+  function paintActive () {
+    var f = S.filters, h = ''
+    f.cats.forEach(function (id) { var c = cat(id); h += '<span class="os-af" style="--c:' + esc(c.color) + '">' + esc(c.name) + '<button type="button" data-afc="' + esc(id) + '" aria-label="Remove filter">×</button></span>' })
+    if (f.area) h += '<span class="os-af">' + esc(f.area) + '<button type="button" data-afa aria-label="Remove filter">×</button></span>'
+    if (f.vis) h += '<span class="os-af">' + (f.vis === 'public' ? 'Public only' : 'Restricted only') + '<button type="button" data-afv aria-label="Remove filter">×</button></span>'
+    $('os-active').innerHTML = h
+    var n = filterCount(), b = $('os-filter-n')
+    b.textContent = n; b.classList.toggle('os-hidden', !n)
   }
   function paintAreas () {
     var areas = Array.from(new Set(S.places.map(function (p) { return p.area }).filter(Boolean))).sort()
@@ -196,7 +207,7 @@
     $('os-list').innerHTML = html
   }
 
-  function refresh () { paintChips(); paintList(); syncPins() }
+  function refresh () { paintChips(); paintActive(); paintList(); syncPins() }
 
   // ── Map (Sketchfab Viewer API) ────────────────────────────
   // Sketchfab's own numbered pins are not used: our pins are drawn on top of
@@ -309,11 +320,11 @@
             }) })
           })
         },
-        error: function () { mapMsg('The city map could not load. Please refresh the page.', true); mapDone() },
+        error: function () { mapMsg('The State of San Andreas map could not load. Please refresh the page.', true); mapDone() },
         autostart: 1, preload: 1, camera: 0, ui_infos: 0, ui_watermark_link: 1, ui_inspector: 0, ui_settings: 0, ui_vr: 0, ui_ar: 0,
         ui_help: 0, ui_annotations: 0, ui_hint: 0, ui_loading: 0, ui_start: 0, annotations_visible: 0, scrollwheel: 1
       })
-    } catch (e) { mapMsg('The city map could not load. Please refresh the page.', true); mapDone() }
+    } catch (e) { mapMsg('The State of San Andreas map could not load. Please refresh the page.', true); mapDone() }
   }
 
   function refreshCam (then) {
@@ -339,6 +350,7 @@
 
   // If someone tilts under the map (or too flat), ease the view back above it
   function keepAbove () {
+    if (CS && CS.b) M.cam = { position: CS.b.position, target: CS.b.target }
     if (!M.cam || M.fixing) return
     var v = sub(M.cam.position, M.cam.target), d = len(v)
     var h = Math.sqrt(v[0] * v[0] + v[1] * v[1])
@@ -431,10 +443,25 @@
     } catch (e) { P.checked += 'map check failed'; one() }
   }
 
+  function paintDraft (drop) {
+    var e = S.editing, el = M.draft
+    if (!e || !e.pos) { if (el) { el.remove(); M.draft = null } return }
+    if (!el) { el = M.draft = document.createElement('div'); el.className = 'os-mpin os-draft off'; $('os-pins').appendChild(el) }
+    var c = cat(e.category_id)
+    el.style.setProperty('--c', c.color)
+    el.innerHTML = pinFace(e) + '<span>' + esc(e.name || 'New place') + ' · not saved</span>'
+    el._pos = toShown(e.pos)
+    if (drop) { el.classList.remove('os-drop'); void el.offsetWidth; el.classList.add('os-drop') }
+    updatePins()
+  }
   function updatePins () {
     var ids = Object.keys(M.els)
-    if (!M.cam || !ids.length) { placeBubble(); return }
     var frame = $('os-map'), W = frame.clientWidth, H = frame.clientHeight, shown = 0
+    if (M.draft && M.cam) {
+      var ds = project(M.draft._pos, W, H)
+      if (ds) { M.draft.style.transform = 'translate(' + ds[0].toFixed(1) + 'px,' + ds[1].toFixed(1) + 'px)'; M.draft.classList.remove('off') } else M.draft.classList.add('off')
+    }
+    if (!M.cam || !ids.length) { placeBubble(); return }
     ids.forEach(function (id) {
       var el = M.els[id], s = project(el._pos, W, H)
       var show = !!s && s[0] > -40 && s[1] > -40 && s[0] < W + 40 && s[1] < H + 60
@@ -444,23 +471,46 @@
     placeBubble()
   }
 
-  // Keep the pins glued to the map: ask the camera ~30 times a second
+  // Keep the pins glued to the map.
+  // The map lives in Sketchfab's own frame, so every "where is the camera?"
+  // answer takes a moment to come back. We ask every frame without waiting
+  // (up to 3 questions in the air), keep only the newest answer, and between
+  // answers continue the camera's movement so pins glide instead of jumping.
+  var CS = { inflight: 0, seq: 0, applied: 0, a: null, b: null, still: 0, key: '' }
+  function lerpCam (now) {
+    var A = CS.a, B = CS.b
+    if (!B) return null
+    if (!A || B.t <= A.t || CS.still > 1) return { position: B.position, target: B.target }
+    var k = Math.min(now - B.t, 90) / (B.t - A.t)          // carry on for at most 90 ms
+    if (k <= 0) return { position: B.position, target: B.target }
+    return { position: add(B.position, mul(sub(B.position, A.position), k)), target: add(B.target, mul(sub(B.target, A.target), k)) }
+  }
   function loopPins () {
     if (M.looping) return
     M.looping = true
-    var last = 0
-    ;(function tick (ts) {
+    ;(function tick () {
       requestAnimationFrame(tick)
-      if (document.hidden || !S.api || !S.ready || M.asking || (ts && ts - last < 33)) return
-      last = ts || 0
-      M.asking = true
-      S.api.getCameraLookAt(function (err, cam) {
-        M.asking = false
-        if (err || !cam) return
-        var key = cam.position.map(function (v) { return v.toFixed(3) }).join() + '|' + cam.target.map(function (v) { return v.toFixed(3) }).join()
-        if (key !== P.lastKey) { P.lastKey = key; P.still = 0; M.cam = { position: cam.position, target: cam.target }; updatePins() }
-        else if (++P.still === 10) keepAbove()      // stopped moving for a moment
-      })
+      if (document.hidden || !S.api || !S.ready) return
+      var now = performance.now()
+      if (CS.inflight >= 3 && now - (CS.lastReply || now) > 1000) CS.inflight = 0   // never get stuck
+      if (CS.inflight < 3) {
+        var id = ++CS.seq, sent = now
+        CS.inflight++
+        S.api.getCameraLookAt(function (err, cam) {
+          CS.inflight = Math.max(0, CS.inflight - 1); CS.lastReply = performance.now()
+          if (err || !cam || id < CS.applied) return
+          CS.applied = id
+          var key = cam.position.map(function (v) { return v.toFixed(3) }).join() + '|' + cam.target.map(function (v) { return v.toFixed(3) }).join()
+          if (key === CS.key) { if (++CS.still === 20) keepAbove() ; return }
+          CS.key = key; CS.still = 0
+          CS.a = CS.b; CS.b = { t: sent, position: cam.position, target: cam.target }
+        })
+      }
+      var c = lerpCam(now)
+      if (c) {
+        var k2 = c.position.join() + c.target.join()
+        if (k2 !== M.lastDrawn) { M.lastDrawn = k2; M.cam = c; updatePins() }
+      }
     })()
   }
 
@@ -484,11 +534,14 @@
     var se = M.cam ? toStored(M.cam.position) : null
     var eye = se ? { x: se[0], y: se[1], z: se[2] } : null
     stopPick()
-    if (S.editing) { S.editing.pos = pos; S.editing.eye = eye; paintPinStatus() }
-    toast('Pin placed. You can click “Move pin” again if it is not right.')
+    if (S.editing) { S.editing.pos = pos; S.editing.eye = eye; paintPinStatus(); paintDraft(true) }
+    toast('Pin placed. Click “Move pin” if it isn’t right.')
   }
   function startPick () {
     if (!S.api || !S.ready) { toast('The map is still loading. Try again in a moment.', true); return }
+    readEditor()
+    var nm = S.editing && S.editing.name ? S.editing.name : ''
+    $('os-pick-text').innerHTML = nm ? 'Click the exact spot for <b>' + esc(nm) + '</b>' : 'Click the exact spot on the map'
     S.picking = true; document.body.classList.add('os-picking'); $('os-pick').classList.remove('os-hidden')
     $('os-editor').classList.remove('open')
   }
@@ -624,7 +677,7 @@
   }
   function closeEditor (quiet) {
     if (!S.editing) return
-    S.editing = null; stopPick(); $('os-editor').classList.remove('open')
+    S.editing = null; stopPick(); $('os-editor').classList.remove('open'); paintDraft()
     if (!quiet) paintList()
   }
 
@@ -708,6 +761,7 @@
     h += '</div><div class="os-p-foot"><button type="button" class="os-btn os-btn-gold" data-ed="save">' + (e.id ? 'Save changes' : 'Add to map') + '</button><button type="button" class="os-btn" data-close="editor">Cancel</button></div>'
     $('os-editor').innerHTML = h
     var nb = document.querySelector('#os-editor .os-p-body'); if (nb) nb.scrollTop = keepScroll
+    paintDraft(false)
     paintPinStatus()
   }
 
@@ -779,13 +833,29 @@
     var btn = document.querySelector('[data-ed="save"]')
     var body = { id: e.id, category_id: e.category_id, name: e.name.trim(), area: e.area, description: e.description, details: e.details.filter(function (d) { return d.k.trim() && d.v.trim() }),
       tags: e.tags, photos: e.photos, pos: e.pos, eye: e.eye, pin_icon: e.pin_icon || null, visibility: e.visibility, verified_at: e.verified_at || null, gang_id: e.gang_id || null, gang: cat(e.category_id).is_gang ? e.gang : undefined }
-    busy(btn, api('POST', 'save', { body: body })).then(function (d) {
-      var id = d.place.id
-      S.editing = null; $('os-editor').classList.remove('open')
+    var id
+    busy(btn, api('POST', 'save', { body: body })
+      .then(function (d) { id = d.place.id; return load() })
+      .then(function () { return waitForPin(id) })
+    ).then(function () {
+      S.editing = null; $('os-editor').classList.remove('open'); paintDraft()
+      openCard(id, true)
+      var el = M.els[String(id)]; if (el) { el.classList.remove('os-drop'); void el.offsetWidth; el.classList.add('os-drop') }
       toast(e.id ? 'Saved.' : 'Added to the map.')
-      return load().then(function () { openCard(id, true) })
     }).catch(function (er) {
       toast(er.message, true)
+    })
+  }
+
+  // resolves once the place's pin exists on the map (or after 2.5 s at most)
+  function waitForPin (id) {
+    return new Promise(function (ok) {
+      var t0 = Date.now()
+      ;(function check () {
+        var el = M.els[String(id)]
+        if ((el && (el._xy || !S.ready)) || !S.api || Date.now() - t0 > 2500) return ok()
+        setTimeout(check, 60)
+      })()
     })
   }
 
@@ -828,6 +898,20 @@
   // ── Events ────────────────────────────────────────────────
   function bind () {
     $('os-q').addEventListener('input', function () { S.filters.q = this.value.trim().toLowerCase(); paintList(); clearTimeout(S.qT); S.qT = setTimeout(syncPins, 350) })
+    $('os-filter-btn').addEventListener('click', function () {
+      var open = $('os-filter-panel').classList.toggle('os-hidden') === false
+      this.setAttribute('aria-expanded', open ? 'true' : 'false')
+    })
+    $('os-filter-clear').addEventListener('click', function () {
+      S.filters.cats.clear(); S.filters.area = ''; S.filters.vis = ''; $('os-area').value = ''; $('os-vis').value = ''; refresh()
+    })
+    $('os-active').addEventListener('click', function (ev) {
+      var b = ev.target.closest('button'); if (!b) return
+      if (b.hasAttribute('data-afc')) S.filters.cats.delete(b.getAttribute('data-afc'))
+      else if (b.hasAttribute('data-afa')) { S.filters.area = ''; $('os-area').value = '' }
+      else if (b.hasAttribute('data-afv')) { S.filters.vis = ''; $('os-vis').value = '' }
+      refresh()
+    })
     $('os-area').addEventListener('change', function () { S.filters.area = this.value; refresh() })
     $('os-vis').addEventListener('change', function () { S.filters.vis = this.value; refresh() })
     $('os-chips').addEventListener('click', function (ev) {
@@ -986,7 +1070,7 @@
       paintPublic()
       var lab = $('os-public'); lab.classList.add('os-busy'); box.disabled = true
       api('POST', 'setting', { body: { public: want } }).finally(function () { lab.classList.remove('os-busy'); box.disabled = false }).then(function (d) {
-        toast(d.public ? 'The city map is now open to everyone.' : 'The city map now needs a staff login.')
+        toast(d.public ? 'The State of San Andreas map is now open to everyone.' : 'The State of San Andreas map now needs a staff login.')
       }).catch(function (e) { box.checked = !want; paintPublic(); toast(e.message, true) })
     })
 

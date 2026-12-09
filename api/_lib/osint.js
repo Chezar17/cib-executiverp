@@ -1,5 +1,5 @@
 // ============================================================
-//  NEXUS — OSINT city map (places, gang locations, photos)
+//  NEXUS — OSINT State of San Andreas map (places, gang locations, photos)
 //  Served through api/reports.js (no new serverless function —
 //  Vercel Hobby plan is capped at 12).
 //
@@ -15,7 +15,7 @@
 //    POST setting           → { public?, view?, water? }                 [Super Admin]
 //
 //  Access (User Management → Access Control):
-//    "OSINT · City Map"            View = see the map · Contribute/Manage = add & edit
+//    "OSINT · State of San Andreas map" View = see the map · Contribute/Manage = add & edit
 //    "OSINT · Restricted places"   View = also see places marked "restricted"
 //  Defaults: CIB = Manage + sees restricted · everyone else = View only.
 //  Public visitors (no login) only see places marked "public", and only
@@ -206,8 +206,8 @@ export async function handleOsint (req, res, deps = {}) {
     }
 
     if (req.method === 'GET' && action === 'list') {
-      if (!session && !pub) return res.status(401).json({ error: 'Please log in to see the city map.', code: 'LOGIN_REQUIRED' })
-      if (session && level < 1 && !pub) return res.status(403).json({ error: 'You do not have access to the city map.' })
+      if (!session && !pub) return res.status(401).json({ error: 'Please log in to see the State of San Andreas map.', code: 'LOGIN_REQUIRED' })
+      if (session && level < 1 && !pub) return res.status(403).json({ error: 'You do not have access to the State of San Andreas map.' })
       const restricted = seesRestricted(session)
       const { data: cats, error: e1 } = await supabase.from(T_CAT).select('*').order('sort', { ascending: true })
       if (e1) throw e1
@@ -356,7 +356,7 @@ export async function handleOsint (req, res, deps = {}) {
   } catch (err) {
     if (err instanceof OsintError || err instanceof InputError) return res.status(400).json({ error: err.message })
     const missing = /relation .*osint|osint_\w+.*does not exist|site_settings/i.test(String(err && err.message))
-    if (missing) return res.status(503).json({ error: 'The city map is not set up yet. Run docs/sql/osint.sql in Supabase.' })
-    return jsonApiError(res, 500, 'Something went wrong on the city map.', { supabase: err, context: 'osint ' + action })
+    if (missing) return res.status(503).json({ error: 'The State of San Andreas map is not set up yet. Run docs/sql/osint.sql in Supabase.' })
+    return jsonApiError(res, 500, 'Something went wrong on the State of San Andreas map.', { supabase: err, context: 'osint ' + action })
   }
 }
