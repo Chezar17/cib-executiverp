@@ -195,9 +195,13 @@
   // Sketchfab's own numbered pins are not used: our pins are drawn on top of
   // the map and follow it (each frame we ask the viewer where each place is
   // on screen). The view starts from above and can't be tilted under the map.
-  // This map model's top (the satellite picture) faces "down" in its own space,
-  // so the camera has to sit on that side to see it.
-  var TOP_SIDE = -1
+  // This map model was made upside down (its satellite side faces "down").
+  // When it loads we turn it over so its top faces the viewer's own top: then
+  // Sketchfab's normal drag controls work the right way round.
+  // Pins are still SAVED in the map's original position; F converts both ways.
+  var TOP_SIDE = 1
+  var VIEW_FRAME = 'turned-v1'         // saved starting views from before the turn are ignored
+  var F = { T: null, Ti: null }        // 4x4 matrices (column order), stored → shown and back
   var UNDER = 2 * Math.PI / 180        // only if someone rolls below the map's edge…
   var BACK_TO = 6 * Math.PI / 180      // …ease them back just above it. Otherwise the camera stays where people leave it.
   var WATER = '#1E3540'                // deep sea colour around the city
@@ -216,6 +220,50 @@
     var v = sub(from, target), h = Math.sqrt(v[0] * v[0] + v[1] * v[1])
     var dx = h > 1e-6 ? v[0] / h : 0, dy = h > 1e-6 ? v[1] / h : -1
     return [target[0] + dx * dist * Math.cos(tilt), target[1] + dy * dist * Math.cos(tilt), target[2] + side * dist * Math.sin(tilt)]
+  }
+
+  function apply (Mx, p) { return [Mx[0] * p[0] + Mx[4] * p[1] + Mx[8] * p[2] + Mx[12], Mx[1] * p[0] + Mx[5] * p[1] + Mx[9] * p[2] + Mx[13], Mx[2] * p[0] + Mx[6] * p[1] + Mx[10] * p[2] + Mx[14]] }
+  function mmul (A, B) { var C = new Array(16); for (var c = 0; c < 4; c++) for (var r = 0; r < 4; r++) { var t = 0; for (var k = 0; k < 4; k++) t += A[k * 4 + r] * B[c * 4 + k]; C[c * 4 + r] = t } return C }
+  function minv (m) { // inverse of a position/rotation/scale matrix
+    var a = m[0], b = m[4], c = m[8], d = m[1], e = m[5], f = m[9], g = m[2], h = m[6], i = m[10]
+    var A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g, det = a * A + b * B + c * C
+    if (!det) return null
+    var r = [A, (c * h - b * i), (b * f - c * e), B, (a * i - c * g), -(a * f - c * d), C, -(a * h - b * g), (a * e - b * d)].map(function (x) { return x / det })
+    // r is row order [r00 r01 r02 r10 …]
+    var out = [r[0], r[3], r[6], 0, r[1], r[4], r[7], 0, r[2], r[5], r[8], 0, 0, 0, 0, 1]
+    var t = apply(out, [m[12], m[13], m[14]])
+    out[12] = -t[0]; out[13] = -t[1]; out[14] = -t[2]
+    return out
+  }
+  function toShown (p) { var a = Array.isArray(p) ? p : [p.x, p.y, p.z]; return F.T ? apply(F.T, a) : a }
+  function toStored (a) { return F.Ti ? apply(F.Ti, a) : a }
+
+  // Turn the model over (180° around its left-right line)
+  function turnMap (done) {
+    var a = S.api, finished = false
+    function end () { if (!finished) { finished = true; done() } }
+    setTimeout(end, 4000)
+    if (typeof a.getSceneGraph !== 'function' || typeof a.getMatrix !== 'function' || typeof a.setMatrix !== 'function') return end()
+    a.getSceneGraph(function (err, root) {
+      if (err || !root) return end()
+      // the first movable node holds the whole model
+      var q = [root], node = null
+      while (q.length && !node) { var n = q.shift(); if (n.type === 'MatrixTransform') node = n; else (n.children || []).forEach(function (c) { q.push(c) }) }
+      if (!node) return end()
+      a.getMatrix(node.instanceID, function (e1, before) {
+        if (e1 || !before || !before.local) return end()
+        var L = before.local.slice()
+        var R = [1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1]
+        a.setMatrix(node.instanceID, mmul(R, L), function () {
+          a.getMatrix(node.instanceID, function (e2, after) {
+            var Wb = before.world || L, Wa = (!e2 && after && after.world) ? after.world : mmul(R, Wb)
+            var inv = minv(Wb)
+            if (inv) { F.T = mmul(Wa, inv); F.Ti = minv(F.T) }
+            end()
+          })
+        })
+      })
+    })
   }
 
   function mapDone () { if (!M.done) { M.done = true; maybeReveal() } }
@@ -242,8 +290,8 @@
           S.api = a
           a.start()
           a.addEventListener('viewerready', function () {
-            a.getCameraLookAt(function (err, cam) {
-              if (!err && cam) M.cam = { position: cam.position, target: cam.target }
+            turnMap(function () { a.getCameraLookAt(function (err, cam) {
+              if (!err && cam) M.cam = { position: cam.position, target: F.T ? apply(F.T, cam.target) : cam.target }
               ;(S.cfgReady || Promise.resolve()).catch(function () {}).then(function () { setWater(S.cfg && S.cfg.water); setStartView(false, function () {
                 S.ready = true
                 a.addEventListener('click', onMapClick, { pick: 'slow' })
@@ -253,7 +301,7 @@
                 var want = new URLSearchParams(location.search).get('place')
                 if (want) setTimeout(function () { flyTo(want) }, 600)
               }) })
-            })
+            }) })
           })
         },
         error: function () { mapMsg('The city map could not load. Please refresh the page.', true); mapDone() },
@@ -271,7 +319,7 @@
   // The view everyone starts from: the Super Admin's saved view, or from above
   function setStartView (animate, done) {
     var v = S.cfg && S.cfg.view
-    if (v && v.position && v.target) M.start = { position: v.position, target: v.target }
+    if (v && v.position && v.target && v.frame === VIEW_FRAME) M.start = { position: v.position, target: v.target }
     else if (M.cam) {
       var d = len(sub(M.cam.position, M.cam.target)) || 100
       M.start = { position: eyeAt(M.cam.target, add(M.cam.target, [0, -1, 0]), d, 70 * Math.PI / 180, TOP_SIDE), target: M.cam.target }
@@ -331,7 +379,7 @@
       el.classList.toggle('sel', S.sel === id)
       el.innerHTML = pinFace(p) + '<span>' + esc(p.name) + '</span>'
       el.setAttribute('aria-label', p.name)
-      el._pos = [p.pos.x, p.pos.y, p.pos.z]
+      el._pos = toShown(p.pos)
       keep[id] = 1
     })
     Object.keys(M.els).forEach(function (id) { if (!keep[id]) { M.els[id].remove(); delete M.els[id] } })
@@ -381,7 +429,7 @@
   function flyTo (id) {
     var p = place(id)
     if (!S.api || !S.ready || !p || !p.pos) return
-    var target = [p.pos.x, p.pos.y, p.pos.z]
+    var target = toShown(p.pos)
     var from = M.cam ? add(target, sub(M.cam.position, M.cam.target)) : add(target, [0, -1, 1])
     var startD = M.start ? len(sub(M.start.position, M.start.target)) : 100
     var d = Math.max(startD * 0.22, 1)
@@ -394,8 +442,10 @@
   function onMapClick (info) {
     if (!S.picking || !info || !info.position3D) return
     var p = info.position3D
-    var pos = { x: +p[0], y: +p[1], z: +p[2] }
-    var eye = M.cam ? { x: +M.cam.position[0], y: +M.cam.position[1], z: +M.cam.position[2] } : null
+    var sp = toStored([+p[0], +p[1], +p[2]])
+    var pos = { x: sp[0], y: sp[1], z: sp[2] }
+    var se = M.cam ? toStored(M.cam.position) : null
+    var eye = se ? { x: se[0], y: se[1], z: se[2] } : null
     stopPick()
     if (S.editing) { S.editing.pos = pos; S.editing.eye = eye; paintPinStatus() }
     toast('Pin placed. You can click “Move pin” again if it is not right.')
@@ -723,7 +773,7 @@
       if (!S.ready) return toast('The map is still loading.', true)
       S.api.getCameraLookAt(function (err, cam) {
         if (err || !cam) return toast('Could not read the view.', true)
-        saveSetting({ view: { position: cam.position, target: cam.target } }, 'Starting view saved. Everyone now opens the map like this.').then(function () { setStartView(false) })
+        saveSetting({ view: { position: cam.position, target: cam.target, frame: VIEW_FRAME } }, 'Starting view saved. Everyone now opens the map like this.').then(function () { setStartView(false) })
       })
     })
     $('os-view-flip').addEventListener('click', function () {

@@ -76,7 +76,9 @@ function cleanView (v) {
   if (v === null) return null
   if (!v || typeof v !== 'object') fail('Invalid map view.')
   const arr = (a) => { if (!Array.isArray(a) || a.length !== 3) fail('Invalid map view.'); return a.map(num) }
-  return { position: arr(v.position), target: arr(v.target) }
+  const out = { position: arr(v.position), target: arr(v.target) }
+  if (typeof v.frame === 'string') out.frame = line(v.frame, 20)
+  return out
 }
 
 // ── Cleaning what the page sends ──────────────────────────────
