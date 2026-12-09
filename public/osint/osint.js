@@ -104,6 +104,7 @@
       $('os-vis').classList.toggle('os-hidden', !cfg.seesRestricted)
       $('os-vis-head').classList.toggle('os-hidden', !cfg.seesRestricted)
       setWater(cfg.water)
+      paintZones()
       if (cfg.superAdmin) {
         $('os-set-btn').classList.remove('os-hidden')
         $('os-water').value = cfg.water || WATER
@@ -122,7 +123,7 @@
       S.cats = d.categories || []; S.places = d.places || []; S.gangs = d.gangs || []; S.unpinned = d.unpinned || []
       $('os-locked').classList.add('os-hidden')
       paintChips(); paintAreas(); paintActive(); paintList(); syncPins()
-      if (!S.dataDone) { S.dataDone = true; maybeReveal(); setTimeout(function () { showGuide(false) }, 900) }
+      if (!S.dataDone) { S.dataDone = true; maybeReveal() }
       var want = new URLSearchParams(location.search).get('place')
       if (want && place(want) && !S.sel) openCard(want, true)
     }).catch(function (e) {
@@ -286,9 +287,13 @@
 
   function mapDone () { if (!M.done) { M.done = true; maybeReveal() } }
   function maybeReveal () {
-    if (M.done && S.dataDone) {
+    if (M.done && S.dataDone && !M.revealed) {
+      M.revealed = true
       document.body.classList.add('os-map-ready')
-      setTimeout(function () { document.body.classList.remove('os-loading') }, 150)
+      var FX = window.OsintFX
+      if (FX && document.getElementById('os-idus')) FX.intro(function () { document.body.classList.remove('os-loading') }, function () { setTimeout(function () { showGuide(false) }, 300) })
+      else setTimeout(function () { document.body.classList.remove('os-loading') }, 150)
+      startSoundTick()
     }
   }
 
@@ -514,6 +519,43 @@
     })()
   }
 
+  // ── What the camera is looking at → sound mix + satellite readouts ──
+  function smooth (a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+  function zonesShown () {
+    var z = (S.cfg && S.cfg.zones) || []
+    return z.map(function (q) { var c = toShown([q.x, q.y, q.z]); return { type: q.type, c: c, r: q.r } })
+  }
+  function soundTick () {
+    if (!M.cam) return
+    var tg = M.cam.target, pos = M.cam.position, d = len(sub(pos, tg))
+    var startD = M.start ? len(sub(M.start.position, M.start.target)) : d
+    var sky = smooth(startD * 0.55, startD * 1.0, d)
+    var w = { city: 0, forest: 0, sea: 0 }, hit = false
+    zonesShown().forEach(function (z) {
+      var dx = tg[0] - z.c[0], dy = tg[1] - z.c[1], dd = Math.sqrt(dx * dx + dy * dy)
+      var k = 1 - smooth(z.r * 0.6, z.r, dd)
+      if (k > 0) { hit = true; w[z.type] = Math.max(w[z.type], k) }
+    })
+    if (!hit) {
+      // no zone marked here: busy with places → city, otherwise hills and countryside
+      var R = startD * 0.14, n = 0
+      S.places.forEach(function (p) { if (!p.pos) return; var c = toShown(p.pos), dx = tg[0] - c[0], dy = tg[1] - c[1]; if (dx * dx + dy * dy < R * R) n++ })
+      w.city = Math.min(1, n / 2); w.forest = 1 - w.city
+    }
+    var tot = w.city + w.forest + w.sea || 1, ground = 1 - sky * 0.75
+    var mix = { sky: sky, city: w.city / tot * ground, forest: w.forest / tot * ground, sea: w.sea / tot * ground }
+    var zone = sky > 0.6 ? 'Sky' : (mix.city >= mix.forest && mix.city >= mix.sea ? 'City' : mix.sea > mix.forest ? 'Sea' : 'Hills / forest')
+    var FX = window.OsintFX
+    if (FX) {
+      FX.mix(mix)
+      var v = sub(tg, pos), heading = Math.atan2(v[0], v[1]) * 180 / Math.PI
+      var scale = 2000 / (startD || 1)                    // rough units so numbers read like a game map
+      FX.hud({ x: tg[0] * scale, y: tg[1] * scale, alt: Math.max(0, (pos[2] - tg[2]) * M.side) * scale * 0.5, heading: heading, zone: zone })
+    }
+    M.zone = zone
+  }
+  function startSoundTick () { if (!M.soundT) M.soundT = setInterval(soundTick, 300) }
+
   function flyTo (id) {
     var p = place(id)
     if (!S.api || !S.ready || !p || !p.pos) return
@@ -554,6 +596,11 @@
     document.body.style.setProperty('--water', c)
     var rgb = hexRgb(c)
     if (S.api && rgb && typeof S.api.setBackground === 'function') { try { S.api.setBackground({ color: rgb }) } catch (e) {} }
+  }
+  function paintZones () {
+    var list = $('os-zone-list'); if (!list) return
+    var z = (S.cfg && S.cfg.zones) || [], names = { city: 'City', forest: 'Hills / forest', sea: 'Sea' }
+    list.innerHTML = z.length ? z.map(function (q, i) { return '<div><span>' + (names[q.type] || q.type) + ' zone ' + (i + 1) + '</span><button type="button" data-zrm="' + i + '" aria-label="Remove zone">×</button></div>' }).join('') : '<div style="justify-content:center;color:var(--dim2)">No zones yet: the sound guesses from the places on the map</div>'
   }
   function saveSetting (body, msg, btn) {
     return busy(btn, api('POST', 'setting', { body: body })).then(function (d) { Object.keys(d).forEach(function (k) { S.cfg[k] = d[k] }); toast(msg) }).catch(function (e) { toast(e.message, true) })
@@ -968,6 +1015,19 @@
     })
     $('os-view-reset').addEventListener('click', function () {
       saveSetting({ view: null }, 'Starting view reset.', $('os-view-reset')).then(function () { M.cam && (M.cam.target = M.start ? M.start.target : M.cam.target); setStartView(true) })
+    })
+    var hb = $('os-hud-box'); hb.checked = !window.OsintFX || window.OsintFX.hudOn
+    hb.addEventListener('change', function () { if (window.OsintFX) window.OsintFX.setHud(this.checked) })
+    $('os-zone-add').addEventListener('click', function () {
+      if (!S.ready || !M.cam) return toast('The map is still loading.', true)
+      var c = toStored(M.cam.target), r = len(sub(M.cam.position, M.cam.target)) * 0.35
+      var z = ((S.cfg && S.cfg.zones) || []).concat([{ type: $('os-zone-type').value, x: c[0], y: c[1], z: c[2], r: r }])
+      saveSetting({ zones: z }, 'Sound zone added.', this).then(paintZones)
+    })
+    $('os-zone-list').addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-zrm]'); if (!b) return
+      var z = ((S.cfg && S.cfg.zones) || []).slice(); z.splice(+b.getAttribute('data-zrm'), 1)
+      saveSetting({ zones: z }, 'Sound zone removed.', b).then(paintZones)
     })
     $('os-water').addEventListener('input', function () { setWater(this.value) })
     $('os-water-save').addEventListener('click', function () { saveSetting({ water: $('os-water').value }, 'Water colour saved.', $('os-water-save')) })

@@ -19,11 +19,24 @@
   <div class="cpl-bar"><span></span></div>
 </div>
 
+<!-- ══ Intro: the IDUS mark glitches in ══ -->
+<div id="os-idus" class="os-hidden" aria-live="polite">
+  <div class="os-idus-in">
+    <img class="os-idus-logo" src="/images/idus-logo.png" alt=""/>
+    <div class="os-idus-name" data-t="I.D.U.S.">I.D.U.S.</div>
+    <div class="os-idus-sub">Intelligent Direction Unification System</div>
+    <div class="os-idus-line"><i></i></div>
+    <div class="os-idus-online"><b>Online</b> — State of San Andreas</div>
+  </div>
+  <small class="os-idus-skip">Click to skip</small>
+</div>
+<button type="button" id="os-sound-prompt" class="os-hidden">
+  <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z M16 9a4 4 0 0 1 0 6 M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg> Click to turn on sound
+</button>
+
 <!-- ══ Slim header (same look as the NEXUS eye dashboard) ══ -->
 <header id="os-header">
   <div class="os-h-left">
-    <span class="os-erp"><img src="/images/executive-rp-logo.png" alt=""/><span>Executive RP</span></span>
-    <span class="os-hsep"></span>
     <a class="os-home" href="/portal.html" id="os-home" title="Back to NEXUS"><img src="/images/cib-logo.png" alt="CIB"/></a>
     <span class="os-brand">OSINT</span>
     <span class="os-tag">State of San Andreas</span>
@@ -37,6 +50,10 @@
       <span id="os-public-text">Open to public</span>
       <input type="checkbox" id="os-public-box"/><i></i>
     </label>
+    <button class="os-ib" id="os-mute" type="button" aria-label="Sound on" title="Sound on">
+      <svg class="on" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z M16 9a4 4 0 0 1 0 6 M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+      <svg class="no" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z M16 9l5 6 M21 9l-5 6"/></svg>
+    </button>
     <button class="os-ib" id="os-help-btn" type="button" aria-label="How to use the map" title="How to use the map">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg>
     </button>
@@ -52,6 +69,19 @@
 <main id="os-map-wrap">
   <iframe id="os-map" title="Map GTA5" frameborder="0" allowfullscreen mozallowfullscreen="true" webkitallowfullscreen="true"
     allow="autoplay; fullscreen; xr-spatial-tracking" xr-spatial-tracking execution-while-out-of-viewport execution-while-not-rendered web-share></iframe>
+  <!-- live satellite-feed look (clicks pass through to the map) -->
+  <div id="os-hud" aria-hidden="true">
+    <div class="os-hud-scan"></div><div class="os-hud-grain"></div><div class="os-hud-vig"></div><div class="os-hud-grid"></div>
+    <i class="os-hud-c tl"></i><i class="os-hud-c tr"></i><i class="os-hud-c bl"></i><i class="os-hud-c br"></i>
+    <div class="os-hud-cross"></div>
+    <div class="os-hud-tl"><b>IDUS</b> · SAT-LINK 07 <span class="os-hud-live">● LIVE</span><br/><span id="hud-time">—</span></div>
+    <div class="os-hud-bl">
+      <div><span>GRID</span><b id="hud-grid">—</b></div>
+      <div><span>ALT</span><b id="hud-alt">—</b></div>
+      <div><span>HDG</span><b id="hud-hdg">—</b></div>
+      <div><span>ZONE</span><b id="hud-zone">—</b></div>
+    </div>
+  </div>
   <div id="os-pins" aria-label="Places on the map"></div>
   <div id="os-bubble" class="os-bubble os-hidden"></div>
   <div id="os-guide-cover" class="os-hidden" aria-hidden="true">
@@ -65,6 +95,7 @@
     </div>
   </div>
   <div id="os-map-msg" class="os-map-msg os-hidden"></div>
+  <div class="os-erp" title="Executive RP"><img src="/images/executive-rp-logo.png" alt=""/><span>Executive RP</span></div>
   <p class="os-credit">
     <a href="https://sketchfab.com/3d-models/map-gta5-61cc46fc244245dfa288d17643712949?utm_medium=embed&utm_campaign=share-popup&utm_content=61cc46fc244245dfa288d17643712949" target="_blank" rel="nofollow noopener">Map GTA5</a>
     by <a href="https://sketchfab.com/byboragamer?utm_medium=embed&utm_campaign=share-popup&utm_content=61cc46fc244245dfa288d17643712949" target="_blank" rel="nofollow noopener">byboragamer</a>
@@ -120,6 +151,12 @@
   <div class="os-row" style="gap:6px"><button type="button" class="os-btn os-btn-gold" id="os-view-save">Save this view</button><button type="button" class="os-btn" id="os-view-flip" title="Look at the map from the other side">Flip side</button><button type="button" class="os-btn" id="os-view-reset">Reset</button></div>
   <div class="os-sec">Water colour (around the map)</div>
   <div class="os-row" style="gap:6px;align-items:center"><input type="color" id="os-water" style="height:34px;padding:2px;border:1px solid var(--line);border-radius:7px;background:#060B17;flex:none;width:60px"/><button type="button" class="os-btn" id="os-water-save">Save colour</button><button type="button" class="os-btn" id="os-water-reset">Reset</button></div>
+  <div class="os-sec">Satellite look</div>
+  <label class="os-check"><input type="checkbox" id="os-hud-box"/> Show the satellite screen over the map (only on this computer)</label>
+  <div class="os-sec">Sound zones</div>
+  <p class="os-help" style="margin:0 0 6px">Move the map over an area, pick what it is, then add it. The sound changes when people look there.</p>
+  <div class="os-row" style="gap:6px"><select id="os-zone-type" style="padding:7px;border:1px solid var(--line);border-radius:7px;background:#060B17"><option value="city">City</option><option value="forest">Hills / forest</option><option value="sea">Sea</option></select><button type="button" class="os-btn" id="os-zone-add">Add zone here</button></div>
+  <div id="os-zone-list" class="os-zone-list"></div>
   <div class="os-sec">Pin check</div>
   <div class="os-help" id="os-diag" style="font-family:'Roboto Mono',monospace;font-size:10px;word-break:break-word">—</div>
   <div class="os-help">If pins look wrong, send a screenshot of this line.</div>
@@ -144,6 +181,7 @@
 <div id="os-toast" class="os-toast"></div>
 
 <script src="https://static.sketchfab.com/api/sketchfab-viewer-1.12.1.js" onerror="window.__osNoViewer=true"></script>
+<script src="/osint/osint-fx.js"></script>
 <script src="/osint/osint.js"></script>
 </body>
 </html>

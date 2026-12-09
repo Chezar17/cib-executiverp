@@ -12,7 +12,7 @@
 //    POST category          → add / change a category                    [Manage]
 //    POST category-delete&id=                                            [Manage]
 //    POST upload            → upload one photo, returns its link         [Contribute]
-//    POST setting           → { public?, view?, water? }                 [Super Admin]
+//    POST setting           → { public?, view?, water?, zones? }         [Super Admin]
 //
 //  Access (User Management → Access Control):
 //    "OSINT · State of San Andreas map" View = see the map · Contribute/Manage = add & edit
@@ -71,6 +71,14 @@ async function isPublic (supabase) {
 async function saveSetting (supabase, key, value, badge) {
   const { error } = await supabase.from(T_SETTINGS).upsert([{ key, value, updated_at: new Date().toISOString(), updated_by: badge }], { onConflict: 'key' })
   if (error) throw error
+}
+function cleanZones (z) {
+  if (!Array.isArray(z)) fail('Invalid sound zones.')
+  return z.slice(0, 80).map((q) => {
+    if (!q || !['city', 'forest', 'sea'].includes(q.type)) fail('Invalid sound zone.')
+    const r = num(q.r); if (!(r > 0)) fail('Invalid sound zone.')
+    return { type: q.type, x: num(q.x), y: num(q.y), z: num(q.z), r }
+  })
 }
 function cleanView (v) {
   if (v === null) return null
@@ -201,7 +209,8 @@ export async function handleOsint (req, res, deps = {}) {
         level, canEdit: level >= 2, canManage: level >= 3, seesRestricted: seesRestricted(session),
         superAdmin: !!(session && session.superAdmin),
         view: (await readSetting(supabase, 'osint_view')) || null,
-        water: (await readSetting(supabase, 'osint_water')) || null
+        water: (await readSetting(supabase, 'osint_water')) || null,
+        zones: (await readSetting(supabase, 'osint_zones')) || []
       })
     }
 
@@ -241,6 +250,7 @@ export async function handleOsint (req, res, deps = {}) {
       const out = {}
       if (Object.prototype.hasOwnProperty.call(b, 'public')) { out.public = b.public === true; await saveSetting(supabase, 'osint_public', out.public, session.badge) }
       if (Object.prototype.hasOwnProperty.call(b, 'view')) { out.view = cleanView(b.view); await saveSetting(supabase, 'osint_view', out.view, session.badge) }
+      if (Object.prototype.hasOwnProperty.call(b, 'zones')) { out.zones = cleanZones(b.zones); await saveSetting(supabase, 'osint_zones', out.zones, session.badge) }
       if (Object.prototype.hasOwnProperty.call(b, 'water')) { out.water = b.water ? cleanColor(b.water) : null; await saveSetting(supabase, 'osint_water', out.water, session.badge) }
       return res.status(200).json(out)
     }

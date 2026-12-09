@@ -208,7 +208,7 @@ body.os-picking #os-pins .os-mpin{pointer-events:none}
 .os-mpin.off{display:none}
 
 /* ── Map settings pop-up ── */
-.os-pop{position:fixed;top:54px;right:14px;z-index:40;width:300px;padding:14px;border:1px solid rgba(201,168,76,.25);border-radius:10px;background:#050913;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.os-pop{position:fixed;top:54px;right:14px;z-index:40;width:310px;max-height:calc(100vh - 70px);overflow:auto;padding:14px;border:1px solid rgba(201,168,76,.25);border-radius:10px;background:#050913;box-shadow:0 10px 40px rgba(0,0,0,.6)}
 .os-pin-pic{display:flex;align-items:center;gap:8px}
 .os-pin-pic .os-mpin{position:relative;margin:0 4px 0 0;pointer-events:none}
 
@@ -262,12 +262,10 @@ body.os-side-hidden #os-side-toggle svg{transform:rotate(180deg)}
 .os-guide-t{font:500 9.5px "Roboto Mono",monospace;letter-spacing:2px;color:var(--brass);text-transform:uppercase;margin-bottom:4px}
 .os-guide small{display:block;margin-top:4px;color:var(--dim2);font-size:10.5px}
 
-/* ── Executive RP brand ── */
-.os-erp{display:flex;align-items:center;gap:8px}
-.os-erp img{width:28px;height:28px;object-fit:contain;filter:drop-shadow(0 0 6px rgba(80,200,240,.25))}
-.os-erp span{font:500 13px Oswald,sans-serif;letter-spacing:3px;color:#E6E3DA;text-transform:uppercase;white-space:nowrap}
-.os-hsep{width:1px;height:20px;background:rgba(201,168,76,.18)}
-@media (max-width:760px){.os-erp span,.os-hsep,.os-brand{display:none}}
+/* ── Executive RP: small quiet badge, bottom-left ── */
+.os-erp{position:fixed;left:14px;bottom:5px;z-index:21;display:flex;align-items:center;gap:6px;opacity:.55;pointer-events:none}
+.os-erp img{width:16px;height:16px;object-fit:contain}
+.os-erp span{font:500 9.5px "Roboto Mono",monospace;letter-spacing:2px;color:#AEB4C2;text-transform:uppercase;white-space:nowrap}
 
 /* ── Search + one Filter button ── */
 .os-searchrow{display:flex;gap:6px}
@@ -304,3 +302,86 @@ body.os-picking #os-pins{opacity:1}
 @keyframes osDraft{50%{box-shadow:0 0 0 7px rgba(232,201,122,.18),0 3px 10px rgba(0,0,0,.55)}}
 .os-mpin.os-drop{animation:osPinDrop .45s cubic-bezier(.3,1.6,.5,1)}
 @keyframes osPinDrop{from{margin-top:-80px;opacity:0}}
+
+/* ── Mute button ── */
+#os-mute .no{display:none}
+#os-mute.off .on{display:none}
+#os-mute.off .no{display:block}
+#os-mute.off{color:#4F5870}
+#os-sound-prompt{position:fixed;left:50%;bottom:40px;z-index:95;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid rgba(201,168,76,.45);border-radius:20px;background:rgba(5,9,19,.94);color:var(--gold2);cursor:pointer;font:500 11px "Roboto Mono",monospace;letter-spacing:1px;text-transform:uppercase;box-shadow:0 8px 24px rgba(0,0,0,.5);animation:osPulse 2s ease-in-out infinite}
+#os-sound-prompt svg{width:15px;height:15px}
+
+/* ── Loading screen glitches out ── */
+#os-loader.glitch{animation:osGlitchOut .52s steps(1) forwards}
+#os-loader.glitch .cpl-title{animation:osTear .52s steps(1) forwards;text-shadow:3px 0 rgba(255,40,70,.75),-3px 0 rgba(40,220,255,.75)}
+@keyframes osGlitchOut{0%{filter:none}12%{transform:translate(-6px,2px);filter:hue-rotate(90deg) contrast(1.6)}24%{transform:translate(8px,-3px);clip-path:inset(30% 0 40% 0)}36%{transform:none;clip-path:inset(0 0 60% 0)}48%{transform:translate(-10px,0);clip-path:inset(55% 0 5% 0);filter:invert(.15)}60%{clip-path:inset(10% 0 70% 0)}72%{transform:translate(4px,4px);clip-path:inset(40% 0 30% 0);opacity:.7}84%{clip-path:inset(48% 0 48% 0);opacity:.4}100%{opacity:0;clip-path:inset(50% 0 50% 0)}}
+@keyframes osTear{0%{transform:none}20%{transform:skewX(-18deg) translateX(-20px)}40%{transform:skewX(12deg) translateX(30px);letter-spacing:22px}60%{transform:scaleY(.2)}80%{transform:scaleY(2) translateX(-40px)}100%{transform:scaleY(0)}}
+
+/* ── IDUS intro ── */
+#os-idus{position:fixed;inset:0;z-index:92;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 50%,rgba(10,4,8,.9) 0%,rgba(2,4,9,.97) 70%);cursor:pointer;overflow:hidden}
+#os-idus::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px);pointer-events:none}
+.os-idus-in{text-align:center;position:relative}
+.os-idus-logo{width:96px;height:auto;display:block;margin:0 auto 18px;filter:drop-shadow(0 0 18px rgba(231,20,48,.55))}
+.os-idus-name{position:relative;font:300 34px/1 Oswald,sans-serif;letter-spacing:16px;padding-left:16px;color:#F2EFE6}
+.os-idus-name::before,.os-idus-name::after{content:attr(data-t);position:absolute;left:0;right:0;top:0;padding-left:16px;opacity:0}
+.os-idus-sub{margin-top:12px;font:400 10.5px "Roboto Mono",monospace;letter-spacing:4px;color:#8C93A6;text-transform:uppercase}
+.os-idus-line{position:relative;width:260px;height:1px;margin:18px auto 14px;background:rgba(231,20,48,.18);overflow:hidden}
+.os-idus-line i{position:absolute;inset:0;background:#E71430;box-shadow:0 0 10px rgba(231,20,48,.8);transform:scaleX(0);transform-origin:left}
+.os-idus-online{font:400 11px "Roboto Mono",monospace;letter-spacing:4px;color:#AEB4C2;text-transform:uppercase;opacity:0}
+.os-idus-online b{color:#E8475F;font-weight:500}
+.os-idus-skip{position:absolute;bottom:22px;left:0;right:0;text-align:center;font:400 9.5px "Roboto Mono",monospace;letter-spacing:2px;color:#3E4558;text-transform:uppercase}
+#os-idus.in .os-idus-logo{animation:osLogoIn .9s steps(1) both}
+#os-idus.in .os-idus-name{animation:osFadeIn .1s .55s both}
+#os-idus.in .os-idus-name::before{animation:osRgbA .8s .55s steps(1) both;color:#FF2846}
+#os-idus.in .os-idus-name::after{animation:osRgbB .8s .55s steps(1) both;color:#28DCFF}
+#os-idus.in .os-idus-sub{animation:osType 1.1s .9s steps(40) both}
+#os-idus.in .os-idus-line i{animation:osLine .9s 1.6s cubic-bezier(.2,.8,.2,1) forwards}
+#os-idus.in .os-idus-online{animation:osBlinkIn .6s 2.3s steps(1) forwards}
+#os-idus.out{animation:osGlitchOut .42s steps(1) forwards}
+@keyframes osLogoIn{0%{opacity:0}10%{opacity:1;transform:translateX(-14px) skewX(20deg);filter:hue-rotate(160deg)}20%{opacity:0}30%{opacity:1;transform:translateX(10px) scaleY(.4)}40%{opacity:.4;transform:none;clip-path:inset(0 0 55% 0)}50%{opacity:1;clip-path:inset(45% 0 0 0);transform:translateX(-6px)}60%{clip-path:none;transform:translateX(4px)}75%{transform:none;filter:drop-shadow(0 0 30px rgba(231,20,48,.9))}100%{opacity:1;transform:none}}
+@keyframes osFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes osRgbA{0%{opacity:.9;transform:translate(-5px,1px)}25%{transform:translate(4px,-1px)}50%{transform:translate(-2px,0)}75%{opacity:.6;transform:translate(1px,0)}100%{opacity:0;transform:none}}
+@keyframes osRgbB{0%{opacity:.9;transform:translate(5px,-1px)}25%{transform:translate(-4px,1px)}50%{transform:translate(2px,0)}75%{opacity:.6;transform:translate(-1px,0)}100%{opacity:0;transform:none}}
+@keyframes osType{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes osLine{to{transform:scaleX(1)}}
+@keyframes osBlinkIn{0%{opacity:1}15%{opacity:0}30%{opacity:1}45%{opacity:0}60%,100%{opacity:1}}
+
+/* ── Satellite look over the map ── */
+#os-hud{position:absolute;inset:0;pointer-events:none;display:none;z-index:1}
+body.os-hud-on #os-hud{display:block}
+body.os-hud-on #os-map{filter:contrast(1.1) saturate(.78) brightness(.95)}
+.os-hud-scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
+.os-hud-grain{position:absolute;inset:-50%;opacity:.55;animation:osGrain .5s steps(4) infinite}
+@keyframes osGrain{0%{transform:translate(0,0)}25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-1%,3%)}100%{transform:translate(0,0)}}
+.os-hud-vig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,transparent 55%,rgba(2,10,16,.55) 100%),linear-gradient(180deg,rgba(40,120,140,.06),rgba(40,120,140,.03))}
+.os-hud-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(140,230,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(140,230,255,.05) 1px,transparent 1px);background-size:120px 120px;background-position:center}
+.os-hud-c{position:absolute;width:26px;height:26px;border-color:rgba(160,235,255,.55);border-style:solid;border-width:0}
+.os-hud-c.tl{top:14px;left:14px;border-top-width:2px;border-left-width:2px}
+.os-hud-c.tr{top:14px;right:14px;border-top-width:2px;border-right-width:2px}
+.os-hud-c.bl{bottom:34px;left:14px;border-bottom-width:2px;border-left-width:2px}
+.os-hud-c.br{bottom:34px;right:14px;border-bottom-width:2px;border-right-width:2px}
+.os-hud-cross{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border:1px solid rgba(160,235,255,.35);border-radius:50%}
+.os-hud-cross::before,.os-hud-cross::after{content:"";position:absolute;background:rgba(160,235,255,.45)}
+.os-hud-cross::before{left:50%;top:-10px;bottom:-10px;width:1px}
+.os-hud-cross::after{top:50%;left:-10px;right:-10px;height:1px}
+.os-hud-tl,.os-hud-bl{position:absolute;font:400 10px/1.7 "Roboto Mono",monospace;letter-spacing:1.5px;color:rgba(190,240,255,.8);text-transform:uppercase;text-shadow:0 0 6px rgba(0,0,0,.8)}
+.os-hud-tl{top:22px;left:50%;transform:translateX(-50%);text-align:center}
+.os-hud-tl b{color:#E8475F;font-weight:500}
+.os-hud-live{color:#FF5A6E;animation:osLive 1.2s steps(1) infinite;margin-left:6px}
+@keyframes osLive{50%{opacity:.2}}
+.os-hud-bl{bottom:30px;left:340px;transition:left .3s}
+body.os-side-hidden .os-hud-bl{left:40px}
+.os-hud-bl div{display:flex;gap:10px}
+.os-hud-bl span{width:42px;color:rgba(140,200,220,.55)}
+body.os-picking .os-hud-tl{opacity:0}
+#os-hud.boot .os-hud-c,#os-hud.boot .os-hud-cross{animation:osHudIn .7s cubic-bezier(.2,.8,.2,1) both}
+#os-hud.boot .os-hud-tl,#os-hud.boot .os-hud-bl{animation:osBlinkIn .7s .3s steps(1) both}
+@keyframes osHudIn{from{opacity:0;transform:scale(1.6)}}
+@media (max-width:760px){.os-hud-bl{left:14px!important;bottom:24px}.os-hud-grid{display:none}}
+
+/* ── Sound zone list (gear menu) ── */
+.os-zone-list{margin-top:6px;display:flex;flex-direction:column;gap:4px}
+.os-zone-list div{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 4px 9px;border:1px solid var(--line);border-radius:6px;font-size:11.5px;color:#C8CDD8}
+.os-zone-list button{border:0;background:transparent;color:var(--dim);cursor:pointer;font-size:15px}
+.os-zone-list button:hover{color:#F0A89F}
+@media (prefers-reduced-motion:reduce){#os-hud .os-hud-grain{animation:none}}
