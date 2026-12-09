@@ -221,8 +221,6 @@
   var TOP_SIDE = 1
   var VIEW_FRAME = 'turned-v1'         // saved starting views from before the turn are ignored
   var F = { T: null, Ti: null }        // 4x4 matrices (column order), stored → shown and back
-  var UNDER = 2 * Math.PI / 180        // only if someone rolls below the map's edge…
-  var BACK_TO = 6 * Math.PI / 180      // …ease them back just above it. Otherwise the camera stays where people leave it.
   var WATER = '#4A7F9F'                // the map's own bright ocean blue
   var M = { cam: null, start: null, side: TOP_SIDE, scale: 1, moving: false, busy: false, els: {} }
 
@@ -354,17 +352,37 @@
   }
 
   // If someone tilts under the map (or too flat), ease the view back above it
-  function keepAbove () {
-    if (CS && CS.b) M.cam = { position: CS.b.position, target: CS.b.target }
-    if (!M.cam || M.fixing) return
-    var v = sub(M.cam.position, M.cam.target), d = len(v)
-    var h = Math.sqrt(v[0] * v[0] + v[1] * v[1])
-    var tilt = Math.atan2(v[2] * M.side, h)
-    if (tilt >= UNDER) return
-    M.fixing = true
-    var eye = eyeAt(M.cam.target, M.cam.position, d, BACK_TO, M.side)
-    S.api.setCameraLookAt(eye, M.cam.target, 0.5, function () { setTimeout(function () { M.fixing = false }, 600) })
+  // ── Ground stop: the camera can never go below the map ────
+  // "Ground level" is the lowest of: the map's middle when the page opens and
+  // every pin on the map (pins sit on the ground, many near the sea).
+  // Each time the map reports the camera, if it has gone too flat, below
+  // ground, or the point it looks at sank under the ground, it is put back
+  // at once, so it feels like a floor you can't push through.
+  var MIN_TILT = 3 * Math.PI / 180
+  function groundLevel () {
+    var z = M.start ? M.start.target[2] : (M.cam ? M.cam.target[2] : 0)
+    S.places.forEach(function (p) { if (p.pos) { var c = toShown(p.pos); if (c[2] * M.side < z * M.side) z = c[2] } })
+    return z
   }
+  function guardCam (cam) {
+    if (!S.api || !S.ready || !cam) return false
+    var now = performance.now()
+    if (M.guardAt && now - M.guardAt < 70) return false       // don't fight the map more than ~14 times a second
+    var side = M.side, floor = groundLevel()
+    var startD = M.start ? len(sub(M.start.position, M.start.target)) : 100
+    var margin = startD * 0.012
+    var tg = cam.target.slice(), pos = cam.position.slice(), fix = false
+    if ((tg[2] - floor) * side < 0) { tg[2] = floor; fix = true }                    // looked-at point sank under the ground: the camera stays put
+    var v = sub(pos, tg), d = len(v) || 1, h = Math.sqrt(v[0] * v[0] + v[1] * v[1])
+    if (Math.atan2(v[2] * side, h) < MIN_TILT) { pos = eyeAt(tg, cam.position, d, MIN_TILT, side); fix = true }   // too flat / under
+    if ((pos[2] - floor) * side < margin) { pos[2] = floor + margin * side; fix = true }                         // camera under the ground
+    if (!fix) return false
+    M.guardAt = now
+    S.api.setCameraLookAt(pos, tg, 0)
+    M.cam = { position: pos, target: tg }
+    return true
+  }
+  function keepAbove () { if (CS && CS.b) guardCam({ position: CS.b.position, target: CS.b.target }) }
 
   function pinFace (p) {
     var c = cat(p.category_id), g = p.gang_id ? gang(p.gang_id) : null
@@ -508,6 +526,7 @@
           var key = cam.position.map(function (v) { return v.toFixed(3) }).join() + '|' + cam.target.map(function (v) { return v.toFixed(3) }).join()
           if (key === CS.key) { if (++CS.still === 20) keepAbove() ; return }
           CS.key = key; CS.still = 0
+          if (guardCam(cam)) { CS.a = null; CS.b = { t: sent, position: M.cam.position, target: M.cam.target }; return }
           CS.a = CS.b; CS.b = { t: sent, position: cam.position, target: cam.target }
         })
       }
@@ -1004,14 +1023,6 @@
         if (err || !cam) return toast('Could not read the view.', true)
         saveSetting({ view: { position: cam.position, target: cam.target, frame: VIEW_FRAME } }, 'Starting view saved. Everyone now opens the map like this.', $('os-view-save')).then(function () { setStartView(false) })
       })
-    })
-    $('os-view-flip').addEventListener('click', function () {
-      if (!S.ready || !M.cam) return
-      var t = M.cam.target, v = sub(M.cam.position, t)
-      M.side = -M.side
-      M.fixing = true
-      S.api.setCameraLookAt([t[0] + v[0], t[1] + v[1], t[2] - v[2]], t, 1, function () { setTimeout(function () { M.fixing = false }, 600) })
-      toast('Showing the other side. Click “Save this view” to keep it.')
     })
     $('os-view-reset').addEventListener('click', function () {
       saveSetting({ view: null }, 'Starting view reset.', $('os-view-reset')).then(function () { M.cam && (M.cam.target = M.start ? M.start.target : M.cam.target); setStartView(true) })
