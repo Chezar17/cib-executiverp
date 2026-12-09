@@ -9,7 +9,17 @@
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&family=Roboto:wght@300;400;500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="/osint/osint.css"/>
 </head>
-<body class="os-body">
+<body class="os-body os-loading">
+
+<!-- ══ One loading screen for the whole page (the map's own loader stays hidden behind it) ══ -->
+<div id="os-loader" aria-live="polite">
+  <div class="os-ld-box">
+    <img src="/images/cib-logo.png" alt=""/>
+    <div class="os-ld-title" id="os-ld-title">OSINT · City Map</div>
+    <div class="os-ld-bar"><i></i></div>
+    <div class="os-ld-sub" id="os-ld-sub">Loading the city map</div>
+  </div>
+</div>
 
 <!-- ══ Slim header (same look as the NEXUS eye dashboard) ══ -->
 <header id="os-header">
@@ -20,6 +30,9 @@
     <span class="os-count" id="os-count"></span>
   </div>
   <div class="os-h-right">
+    <button class="os-ib os-hidden" id="os-set-btn" type="button" aria-label="Map settings" title="Map settings (Super Admin)">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
     <label class="os-public os-hidden" id="os-public" title="Only you (Super Admin) see this switch">
       <span id="os-public-text">Open to public</span>
       <input type="checkbox" id="os-public-box"/><i></i>
@@ -36,7 +49,8 @@
 <main id="os-map-wrap">
   <iframe id="os-map" title="Map GTA5" frameborder="0" allowfullscreen mozallowfullscreen="true" webkitallowfullscreen="true"
     allow="autoplay; fullscreen; xr-spatial-tracking" xr-spatial-tracking execution-while-out-of-viewport execution-while-not-rendered web-share></iframe>
-  <div id="os-map-msg" class="os-map-msg">Loading the city map…</div>
+  <div id="os-pins" aria-label="Places on the map"></div>
+  <div id="os-map-msg" class="os-map-msg os-hidden"></div>
   <p class="os-credit">
     <a href="https://sketchfab.com/3d-models/map-gta5-61cc46fc244245dfa288d17643712949?utm_medium=embed&utm_campaign=share-popup&utm_content=61cc46fc244245dfa288d17643712949" target="_blank" rel="nofollow noopener">Map GTA5</a>
     by <a href="https://sketchfab.com/byboragamer?utm_medium=embed&utm_campaign=share-popup&utm_content=61cc46fc244245dfa288d17643712949" target="_blank" rel="nofollow noopener">byboragamer</a>
@@ -71,6 +85,15 @@
 
 <!-- ══ Right: add / edit form ══ -->
 <section id="os-editor" class="os-panel"></section>
+
+<!-- ══ Map settings (Super Admin) ══ -->
+<div id="os-settings" class="os-pop os-hidden">
+  <div class="os-sec" style="margin-top:0">Starting view</div>
+  <p class="os-help" style="margin:0 0 8px">Move the map to how everyone should see it when the page opens, then save. People can't tilt further under the map than this side.</p>
+  <div class="os-row" style="gap:6px"><button type="button" class="os-btn os-btn-gold" id="os-view-save">Save this view</button><button type="button" class="os-btn" id="os-view-flip" title="Look at the map from the other side">Flip side</button><button type="button" class="os-btn" id="os-view-reset">Reset</button></div>
+  <div class="os-sec">Water colour (around the map)</div>
+  <div class="os-row" style="gap:6px;align-items:center"><input type="color" id="os-water" style="height:34px;padding:2px;border:1px solid var(--line);border-radius:7px;background:#060B17;flex:none;width:60px"/><button type="button" class="os-btn" id="os-water-save">Save colour</button></div>
+</div>
 
 <!-- ══ Categories (Manage) ══ -->
 <div id="os-cats" class="os-modal os-hidden"><div class="os-modal-box" id="os-cats-box"></div></div>

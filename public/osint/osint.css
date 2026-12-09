@@ -178,3 +178,38 @@ svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-l
   .os-panel{left:8px;right:8px;top:auto;bottom:8px;width:auto;height:72vh;transform:translateY(110%)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ── One loading screen ── */
+#os-loader{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 46%,#08101F 0%,#04070F 55%,#020409 100%);transition:opacity .6s ease,visibility .6s}
+body:not(.os-loading) #os-loader{opacity:0;visibility:hidden;pointer-events:none}
+.os-ld-box{text-align:center}
+.os-ld-box img{width:54px;opacity:.85}
+.os-ld-title{margin:14px 0 16px;font:400 15px Oswald,sans-serif;letter-spacing:6px;color:var(--brass);text-transform:uppercase}
+.os-ld-bar{position:relative;width:180px;height:2px;margin:0 auto;background:rgba(201,168,76,.12);overflow:hidden;border-radius:2px}
+.os-ld-bar i{position:absolute;top:0;left:-40%;width:40%;height:100%;background:linear-gradient(90deg,transparent,var(--gold2),transparent);animation:osLd 1.3s ease-in-out infinite}
+@keyframes osLd{to{left:100%}}
+.os-ld-sub{margin-top:14px;font:400 10px "Roboto Mono",monospace;letter-spacing:2.5px;color:var(--dim2);text-transform:uppercase}
+/* map fades in only when it is ready */
+#os-map{opacity:0;transition:opacity .6s ease}
+body.os-map-ready #os-map{opacity:1}
+#os-map-wrap{background:var(--water,#2C5468)}
+
+/* ── Our own pins on top of the map ── */
+#os-pins{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+body.os-picking #os-pins{opacity:.35}
+body.os-picking #os-pins .os-mpin{pointer-events:none}
+.os-mpin{position:absolute;left:0;top:0;width:30px;height:30px;margin:-38px 0 0 -15px;padding:0;border:2px solid var(--c,#C9A84C);border-radius:50%;background:#0B1122;color:var(--c,#C9A84C);display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;box-shadow:0 3px 10px rgba(0,0,0,.55);will-change:transform;transition:width .15s,height .15s,margin .15s,box-shadow .15s}
+.os-mpin::after{content:"";position:absolute;left:50%;bottom:-8px;width:2px;height:7px;margin-left:-1px;background:var(--c,#C9A84C);border-radius:1px}
+.os-mpin::before{content:"";position:absolute;left:50%;bottom:-11px;width:6px;height:3px;margin-left:-3px;border-radius:50%;background:rgba(0,0,0,.5)}
+.os-mpin img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.os-mpin svg{width:15px;height:15px}
+.os-mpin.restricted{border-style:dashed}
+.os-mpin:hover,.os-mpin.sel{width:38px;height:38px;margin:-46px 0 0 -19px;z-index:2;box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 30%,transparent),0 4px 14px rgba(0,0,0,.6)}
+.os-mpin span{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);padding:3px 8px;border-radius:5px;background:#0B1122;border:1px solid rgba(201,168,76,.25);color:#E6E3DA;font:400 11px Roboto,sans-serif;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s}
+.os-mpin:hover span,.os-mpin.sel span{opacity:1}
+.os-mpin.off{display:none}
+
+/* ── Map settings pop-up ── */
+.os-pop{position:fixed;top:54px;right:14px;z-index:40;width:300px;padding:14px;border:1px solid rgba(201,168,76,.25);border-radius:10px;background:#050913;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.os-pin-pic{display:flex;align-items:center;gap:8px}
+.os-pin-pic .os-mpin{position:relative;margin:0 4px 0 0;pointer-events:none}

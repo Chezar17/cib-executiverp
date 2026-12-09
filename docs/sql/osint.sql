@@ -35,6 +35,7 @@ create table if not exists osint_places (
   photos        jsonb not null default '[]'::jsonb,  -- [{ "url": "https://…", "caption": "…" }, …]
   pos           jsonb,                               -- point on the 3D map { x, y, z }
   eye           jsonb,                               -- camera position used to fly to it { x, y, z }
+  pin_icon      text,                                -- optional small picture shown as the pin
   visibility    text not null default 'public',      -- 'public' | 'restricted'
   verified_at   date,
   is_deleted    boolean not null default false,
@@ -45,6 +46,9 @@ create table if not exists osint_places (
   updated_by_name text,
   updated_at    timestamptz not null default now()
 );
+-- (for databases set up with the first version of this file)
+alter table osint_places add column if not exists pin_icon text;
+
 create index if not exists osint_places_cat on osint_places(category_id) where is_deleted = false;
 create index if not exists osint_places_gang on osint_places(gang_id) where is_deleted = false;
 
@@ -62,7 +66,7 @@ create table if not exists osint_history (
 );
 create index if not exists osint_history_place on osint_history(report_id, id desc);
 
--- Small site settings (e.g. is the OSINT map open to the public?)
+-- Small site settings: osint_public (open to public?), osint_view (starting view), osint_water (colour around the map)
 create table if not exists site_settings (
   key           text primary key,
   value         jsonb,

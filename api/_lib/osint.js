@@ -12,7 +12,7 @@
 //    POST category          → add / change a category                    [Manage]
 //    POST category-delete&id=                                            [Manage]
 //    POST upload            → upload one photo, returns its link         [Contribute]
-//    POST setting           → { public: true|false }                     [Super Admin]
+//    POST setting           → { public?, view?, water? }                 [Super Admin]
 //
 //  Access (User Management → Access Control):
 //    "OSINT · City Map"            View = see the map · Contribute/Manage = add & edit
@@ -57,12 +57,26 @@ function seesRestricted (s) {
   const a = (s.access && s.access.sections) || {}
   return (a[SECTION_RESTRICTED] || 0) >= 1 || (a[SECTION] || 0) >= 2
 }
-async function isPublic (supabase) {
+async function readSetting (supabase, key) {
   try {
-    const { data, error } = await supabase.from(T_SETTINGS).select('value').eq('key', 'osint_public').maybeSingle()
-    if (error || !data) return true
-    return data.value !== false && data.value !== 'false'
-  } catch (_) { return true }
+    const { data, error } = await supabase.from(T_SETTINGS).select('value').eq('key', key).maybeSingle()
+    if (error || !data) return undefined
+    return data.value
+  } catch (_) { return undefined }
+}
+async function isPublic (supabase) {
+  const v = await readSetting(supabase, 'osint_public')
+  return v === undefined || (v !== false && v !== 'false')
+}
+async function saveSetting (supabase, key, value, badge) {
+  const { error } = await supabase.from(T_SETTINGS).upsert([{ key, value, updated_at: new Date().toISOString(), updated_by: badge }], { onConflict: 'key' })
+  if (error) throw error
+}
+function cleanView (v) {
+  if (v === null) return null
+  if (!v || typeof v !== 'object') fail('Invalid map view.')
+  const arr = (a) => { if (!Array.isArray(a) || a.length !== 3) fail('Invalid map view.'); return a.map(num) }
+  return { position: arr(v.position), target: arr(v.target) }
 }
 
 // ── Cleaning what the page sends ──────────────────────────────
@@ -92,6 +106,7 @@ function cleanList (arr) {
   if (!Array.isArray(arr)) return []
   return arr.slice(0, 300).map((x) => line(x, 120)).filter(Boolean)
 }
+function cleanPinIcon (v) { return cleanUrl(v) || null }
 function cleanLogo (v) {
   if (!v) return null
   const t = String(v)
@@ -105,7 +120,7 @@ function placeOut (p, cats) {
   return {
     id: p.id, category_id: p.category_id, gang_id: p.gang_id || null, name: p.name, area: p.area || '',
     description: p.description || '', details: p.details || [], tags: p.tags || [], photos: p.photos || [],
-    pos: p.pos || null, eye: p.eye || null, visibility: p.visibility || 'public', verified_at: p.verified_at || null,
+    pos: p.pos || null, eye: p.eye || null, pin_icon: p.pin_icon || '', visibility: p.visibility || 'public', verified_at: p.verified_at || null,
     created_by: p.created_by || null, created_by_name: p.created_by_name || null, created_at: p.created_at,
     updated_by_name: p.updated_by_name || null, updated_at: p.updated_at, is_gang: !!(c && c.is_gang)
   }
@@ -119,7 +134,7 @@ function gangOut (g) {
 }
 
 // Old databases may be missing some gang columns — drop them and retry
-async function writeGang (run, payload) {
+async function writeResilient (run, payload) {
   let body = { ...payload }
   for (let i = 0; i < 6; i++) {
     const { data, error } = await run(body)
@@ -128,7 +143,7 @@ async function writeGang (run, payload) {
     if (m && Object.prototype.hasOwnProperty.call(body, m[1])) { const { [m[1]]: _o, ...rest } = body; body = rest; continue }
     throw error
   }
-  throw new Error('Saving the gang failed')
+  throw new Error('Saving failed')
 }
 
 async function saveGang (supabase, gangId, name, g, session) {
@@ -145,12 +160,12 @@ async function saveGang (supabase, gangId, name, g, session) {
   }
   const now = new Date().toISOString()
   if (gangId) {
-    await writeGang((b) => supabase.from(T_GANGS).update(b).eq('id', gangId), { ...fields, updated_at: now })
+    await writeResilient((b) => supabase.from(T_GANGS).update(b).eq('id', gangId), { ...fields, updated_at: now })
     return gangId
   }
   const { data: last } = await supabase.from(T_GANGS).select('org_seq').order('org_seq', { ascending: false }).limit(1)
   const orgSeq = ((last && last[0] && last[0].org_seq) || 0) + 1
-  const row = await writeGang((b) => supabase.from(T_GANGS).insert([b]).select('id').single(),
+  const row = await writeResilient((b) => supabase.from(T_GANGS).insert([b]).select('id').single(),
     { ...fields, org_seq: orgSeq, created_by: session.badge, created_at: now, updated_at: now })
   return row && row.id
 }
@@ -164,6 +179,7 @@ function describeChanges (before, after, catName) {
   if (JSON.stringify(before.tags || []) !== JSON.stringify(after.tags || [])) out.push('Changed tags')
   if (JSON.stringify(before.photos || []) !== JSON.stringify(after.photos || [])) out.push('Changed photos')
   if (JSON.stringify(before.pos || null) !== JSON.stringify(after.pos || null)) out.push('Moved the pin')
+  if (String(before.pin_icon || '') !== String(after.pin_icon || '')) out.push('Changed pin picture')
   return out.length ? out : ['Saved without changes']
 }
 
@@ -181,7 +197,9 @@ export async function handleOsint (req, res, deps = {}) {
       return res.status(200).json({
         public: pub, loggedIn: !!session, name: session ? session.name : null,
         level, canEdit: level >= 2, canManage: level >= 3, seesRestricted: seesRestricted(session),
-        superAdmin: !!(session && session.superAdmin)
+        superAdmin: !!(session && session.superAdmin),
+        view: (await readSetting(supabase, 'osint_view')) || null,
+        water: (await readSetting(supabase, 'osint_water')) || null
       })
     }
 
@@ -218,10 +236,11 @@ export async function handleOsint (req, res, deps = {}) {
     if (req.method === 'POST' && action === 'setting') {
       if (!session.superAdmin) return res.status(403).json({ error: 'Only the Super Admin can change this.' })
       const b = req.body || {}
-      const value = b.public === true
-      const { error } = await supabase.from(T_SETTINGS).upsert([{ key: 'osint_public', value, updated_at: new Date().toISOString(), updated_by: session.badge }], { onConflict: 'key' })
-      if (error) throw error
-      return res.status(200).json({ public: value })
+      const out = {}
+      if (Object.prototype.hasOwnProperty.call(b, 'public')) { out.public = b.public === true; await saveSetting(supabase, 'osint_public', out.public, session.badge) }
+      if (Object.prototype.hasOwnProperty.call(b, 'view')) { out.view = cleanView(b.view); await saveSetting(supabase, 'osint_view', out.view, session.badge) }
+      if (Object.prototype.hasOwnProperty.call(b, 'water')) { out.water = b.water ? cleanColor(b.water) : null; await saveSetting(supabase, 'osint_water', out.water, session.badge) }
+      return res.status(200).json(out)
     }
 
     if (level < 2) return res.status(403).json({ error: levelMessage(SECTION, 2) })
@@ -264,7 +283,7 @@ export async function handleOsint (req, res, deps = {}) {
       const row = {
         category_id: cat.id, name, area: line(b.area, 120) || null, description: para(b.description, 8000) || null,
         details: cleanDetails(b.details), tags: cleanTags(b.tags), photos: cleanPhotos(b.photos),
-        pos, eye: point(b.eye), visibility: b.visibility === 'restricted' ? 'restricted' : 'public',
+        pos, eye: point(b.eye), pin_icon: b.pin_icon ? cleanPinIcon(b.pin_icon) : null, visibility: b.visibility === 'restricted' ? 'restricted' : 'public',
         verified_at: cleanDate(b.verified_at) || null
       }
       const now = new Date().toISOString()
@@ -282,14 +301,12 @@ export async function handleOsint (req, res, deps = {}) {
       } else row.gang_id = null
       let saved
       if (before) {
-        const { data, error } = await supabase.from(T_PLACE).update({ ...row, updated_by: session.badge, updated_by_name: session.name || null, updated_at: now }).eq('id', before.id).select('*').single()
-        if (error) throw error
-        saved = data
+        saved = await writeResilient((x) => supabase.from(T_PLACE).update(x).eq('id', before.id).select('*').single(),
+          { ...row, updated_by: session.badge, updated_by_name: session.name || null, updated_at: now })
         await recordHistory(supabase, String(saved.id), session, 'edit', describeChanges(before, row, cat.name), T_HISTORY)
       } else {
-        const { data, error } = await supabase.from(T_PLACE).insert([{ ...row, is_deleted: false, created_by: session.badge, created_by_name: session.name || null, created_at: now, updated_by: session.badge, updated_by_name: session.name || null, updated_at: now }]).select('*').single()
-        if (error) throw error
-        saved = data
+        saved = await writeResilient((x) => supabase.from(T_PLACE).insert([x]).select('*').single(),
+          { ...row, is_deleted: false, created_by: session.badge, created_by_name: session.name || null, created_at: now, updated_by: session.badge, updated_by_name: session.name || null, updated_at: now })
         await recordHistory(supabase, String(saved.id), session, 'create', describeChanges(null, row, cat.name), T_HISTORY)
       }
       return res.status(200).json({ place: placeOut(saved, cats) })

@@ -9,7 +9,7 @@
   'use strict'
 
   var MODEL_UID = '61cc46fc244245dfa288d17643712949'
-  var MAX_PINS = 100            // the 3D viewer gets slow with many pins
+  var MAX_PINS = 300            // more than this gets slow
   var $ = function (id) { return document.getElementById(id) }
 
   var ICONS = {
@@ -36,7 +36,7 @@
     token: '', cfg: null, cats: [], places: [], gangs: [], unpinned: [],
     filters: { q: '', cats: new Set(), area: '', vis: '' },
     sel: null, editing: null, picking: false, api: null, ready: false,
-    pins: [], pinQueue: Promise.resolve(), lb: { list: [], i: 0 }
+    pins: [], lb: { list: [], i: 0 }
   }
 
   // ── Small helpers ─────────────────────────────────────────
@@ -86,15 +86,19 @@
 
   // ── Start ─────────────────────────────────────────────────
   function start () {
+    try { var lt = sessionStorage.getItem('cib_loading_title'); if (lt) { $('os-ld-title').textContent = lt; sessionStorage.removeItem('cib_loading_title') } } catch (e) {}
     S.token = readToken()
-    api('GET', 'config').then(function (cfg) {
+    S.cfgReady = api('GET', 'config').then(function (cfg) {
       S.cfg = cfg; cfg.badge = badge()
       $('os-login').classList.toggle('os-hidden', cfg.loggedIn)
       $('os-back').classList.toggle('os-hidden', !cfg.loggedIn)
       $('os-edit-actions').classList.toggle('os-hidden', !cfg.canEdit)
       $('os-cats-btn').classList.toggle('os-hidden', !cfg.canManage)
       $('os-vis').classList.toggle('os-hidden', !cfg.seesRestricted)
+      setWater(cfg.water)
       if (cfg.superAdmin) {
+        $('os-set-btn').classList.remove('os-hidden')
+        $('os-water').value = cfg.water || getComputedStyle(document.body).getPropertyValue('--water').trim() || '#2C5468'
         $('os-public').classList.remove('os-hidden')
         $('os-public-box').checked = !!cfg.public
         paintPublic()
@@ -110,6 +114,7 @@
       S.cats = d.categories || []; S.places = d.places || []; S.gangs = d.gangs || []; S.unpinned = d.unpinned || []
       $('os-locked').classList.add('os-hidden')
       paintChips(); paintAreas(); paintList(); syncPins()
+      if (!S.dataDone) { S.dataDone = true; maybeReveal() }
       var want = new URLSearchParams(location.search).get('place')
       if (want && place(want) && !S.sel) openCard(want, true)
     }).catch(function (e) {
@@ -117,7 +122,7 @@
       lock(e.message)
     })
   }
-  function lock (msg) { $('os-locked-text').textContent = msg; $('os-locked').classList.remove('os-hidden') }
+  function lock (msg) { $('os-locked-text').textContent = msg; $('os-locked').classList.remove('os-hidden'); document.body.classList.remove('os-loading') }
 
   // ── Filters + list ────────────────────────────────────────
   function matches (p) {
@@ -187,15 +192,43 @@
   function refresh () { paintChips(); paintList(); syncPins() }
 
   // ── Map (Sketchfab Viewer API) ────────────────────────────
-  function mapMsg (t, err) { var m = $('os-map-msg'); m.textContent = t; m.classList.toggle('os-err', !!err); m.classList.toggle('os-hidden', !t) }
+  // Sketchfab's own numbered pins are not used: our pins are drawn on top of
+  // the map and follow it (each frame we ask the viewer where each place is
+  // on screen). The view starts from above and can't be tilted under the map.
+  var MIN_TILT = 12 * Math.PI / 180    // lowest angle above the map people can tilt to
+  var M = { cam: null, start: null, side: 1, scale: 1, moving: false, busy: false, els: {} }
+
+  function mapMsg (t, err) { var m = $('os-map-msg'); m.textContent = t || ''; m.classList.toggle('os-err', !!err); m.classList.toggle('os-hidden', !t) }
+
+  // vector helpers
+  function sub (a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]] }
+  function add (a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]] }
+  function mul (a, k) { return [a[0] * k, a[1] * k, a[2] * k] }
+  function len (a) { return Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) }
+  function dot (a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] }
+  // camera position at angle `tilt` above the map, keeping the direction it faces
+  function eyeAt (target, from, dist, tilt, side) {
+    var v = sub(from, target), h = Math.sqrt(v[0] * v[0] + v[1] * v[1])
+    var dx = h > 1e-6 ? v[0] / h : 0, dy = h > 1e-6 ? v[1] / h : -1
+    return [target[0] + dx * dist * Math.cos(tilt), target[1] + dy * dist * Math.cos(tilt), target[2] + side * dist * Math.sin(tilt)]
+  }
+
+  function mapDone () { if (!M.done) { M.done = true; maybeReveal() } }
+  function maybeReveal () {
+    if (M.done && S.dataDone) {
+      document.body.classList.add('os-map-ready')
+      setTimeout(function () { document.body.classList.remove('os-loading') }, 150)
+    }
+  }
 
   function startMap () {
     var frame = $('os-map')
+    setTimeout(function () { if (!M.done) { mapMsg('The 3D map is taking long to load. You can use the list meanwhile.', true); setTimeout(function () { mapMsg('') }, 7000); mapDone() } }, 20000)
     if (window.__osNoViewer || typeof window.Sketchfab !== 'function') {
-      frame.src = 'https://sketchfab.com/models/' + MODEL_UID + '/embed?ui_infos=0&ui_watermark=0'
+      frame.src = 'https://sketchfab.com/models/' + MODEL_UID + '/embed?ui_infos=0&ui_watermark=0&transparent=1'
       mapMsg('The interactive map could not load, so pins can’t be shown on it right now. You can still use the list on the left.', true)
       setTimeout(function () { mapMsg('') }, 9000)
-      return
+      mapDone(); return
     }
     try {
       var client = new window.Sketchfab('1.12.1', frame)
@@ -204,75 +237,176 @@
           S.api = a
           a.start()
           a.addEventListener('viewerready', function () {
-            S.ready = true; mapMsg('')
-            a.addEventListener('annotationSelect', function (i) { if (i >= 0 && S.pins[i]) openCard(S.pins[i], false) })
-            a.addEventListener('click', onMapClick, { pick: 'slow' })
-            syncPins()
-            var want = new URLSearchParams(location.search).get('place')
-            if (want) flyTo(want)
+            a.getCameraLookAt(function (err, cam) {
+              if (!err && cam) M.cam = { position: cam.position, target: cam.target }
+              ;(S.cfgReady || Promise.resolve()).catch(function () {}).then(function () { setStartView(false, function () {
+                S.ready = true
+                a.addEventListener('click', onMapClick, { pick: 'slow' })
+                a.addEventListener('camerastart', function () { M.moving = true; loopPins() })
+                a.addEventListener('camerastop', function () { M.moving = false; refreshCam(keepAbove); updatePins() })
+                calibrate(function () { syncPins(); setTimeout(mapDone, 350) })
+                var want = new URLSearchParams(location.search).get('place')
+                if (want) setTimeout(function () { flyTo(want) }, 600)
+              }) })
+            })
           })
         },
-        error: function () { mapMsg('The city map could not load. Please refresh the page.', true) },
-        autostart: 1, preload: 1, ui_infos: 0, ui_watermark_link: 1, ui_inspector: 0, ui_settings: 0, ui_vr: 0, ui_ar: 0,
-        ui_help: 0, ui_annotations: 0, ui_hint: 0, annotation_tooltip_visible: 0, annotations_visible: 1, scrollwheel: 1
+        error: function () { mapMsg('The city map could not load. Please refresh the page.', true); mapDone() },
+        autostart: 1, preload: 1, camera: 0, transparent: 1, ui_infos: 0, ui_watermark_link: 1, ui_inspector: 0, ui_settings: 0, ui_vr: 0, ui_ar: 0,
+        ui_help: 0, ui_annotations: 0, ui_hint: 0, ui_loading: 0, ui_start: 0, annotations_visible: 0, scrollwheel: 1
       })
-    } catch (e) { mapMsg('The city map could not load. Please refresh the page.', true) }
+    } catch (e) { mapMsg('The city map could not load. Please refresh the page.', true); mapDone() }
   }
 
-  // Rebuild the pins for what the filters show (in order, one by one)
+  function refreshCam (then) {
+    if (!S.api) return
+    S.api.getCameraLookAt(function (err, cam) { if (!err && cam) { M.cam = { position: cam.position, target: cam.target }; if (then) then() } })
+  }
+
+  // The view everyone starts from: the Super Admin's saved view, or from above
+  function setStartView (animate, done) {
+    var v = S.cfg && S.cfg.view
+    if (v && v.position && v.target) M.start = { position: v.position, target: v.target }
+    else if (M.cam) {
+      var d = len(sub(M.cam.position, M.cam.target)) || 100
+      M.start = { position: eyeAt(M.cam.target, add(M.cam.target, [0, -1, 0]), d, 62 * Math.PI / 180, 1), target: M.cam.target }
+    }
+    if (!M.start) { if (done) done(); return }
+    M.side = (M.start.position[2] - M.start.target[2]) >= 0 ? 1 : -1
+    S.api.setCameraLookAt(M.start.position, M.start.target, animate ? 1 : 0, function () {
+      M.cam = { position: M.start.position.slice(), target: M.start.target.slice() }
+      if (done) done()
+    })
+  }
+
+  // If someone tilts under the map (or too flat), ease the view back above it
+  function keepAbove () {
+    if (!M.cam || M.fixing) return
+    var v = sub(M.cam.position, M.cam.target), d = len(v)
+    var h = Math.sqrt(v[0] * v[0] + v[1] * v[1])
+    var tilt = Math.atan2(v[2] * M.side, h)
+    if (tilt >= MIN_TILT) return
+    M.fixing = true
+    var eye = eyeAt(M.cam.target, M.cam.position, d, MIN_TILT + 0.02, M.side)
+    S.api.setCameraLookAt(eye, M.cam.target, 0.5, function () { setTimeout(function () { M.fixing = false }, 600) })
+  }
+
+  // The viewer may report screen points in device pixels: compare with the centre once
+  function calibrate (done) {
+    M.scale = 1
+    if (!M.cam) return done && done()
+    S.api.getWorldToScreenCoordinates(M.cam.target, function (err, r) {
+      var w = $('os-map').clientWidth
+      if (!err && r && r.canvasCoord && w) {
+        var k = r.canvasCoord[0] / (w / 2)
+        if (k > 0.6 && k < 4.5) M.scale = Math.abs(k - 1) < 0.15 ? 1 : k
+      }
+      if (done) done()
+    })
+  }
+
+  function pinFace (p) {
+    var c = cat(p.category_id), g = p.gang_id ? gang(p.gang_id) : null
+    var pic = p.pin_icon || (g && g.logo_url) || ''
+    return pic ? '<img src="' + esc(pic) + '" alt="" loading="lazy"/>' : icon(c.icon)
+  }
+
+  // Rebuild our pins for what the filters show
   function syncPins () {
-    if (!S.api || !S.ready) return
+    var layer = $('os-pins')
     var want = shown().filter(function (p) { return p.pos })
     var over = want.length > MAX_PINS
     if (over) want = want.slice(0, MAX_PINS)
-    var a = S.api
-    S.pinQueue = S.pinQueue.then(function () {
-      return new Promise(function (done) {
-        var n = S.pins.length
-        ;(function rm () { if (n <= 0) return done(); n--; a.removeAnnotation(n, function () { rm() }) })()
+    var keep = {}
+    want.forEach(function (p) {
+      var id = String(p.id), c = cat(p.category_id), el = M.els[id]
+      if (!el) { el = document.createElement('button'); el.type = 'button'; el.className = 'os-mpin off'; el.setAttribute('data-pin', id); layer.appendChild(el); M.els[id] = el }
+      el.style.setProperty('--c', c.color)
+      el.classList.toggle('restricted', p.visibility === 'restricted')
+      el.classList.toggle('sel', S.sel === id)
+      el.innerHTML = pinFace(p) + '<span>' + esc(p.name) + '</span>'
+      el.setAttribute('aria-label', p.name)
+      el._pos = [p.pos.x, p.pos.y, p.pos.z]
+      keep[id] = 1
+    })
+    Object.keys(M.els).forEach(function (id) { if (!keep[id]) { M.els[id].remove(); delete M.els[id] } })
+    S.pins = Object.keys(M.els)
+    if (over && !M.warned) { M.warned = true; toast('Showing the first ' + MAX_PINS + ' pins. Use the filters to see the others.') }
+    updatePins()
+  }
+
+  function updatePins (then) {
+    if (!S.api || !S.ready || M.busy) return
+    var ids = Object.keys(M.els)
+    if (!ids.length) return then && then()
+    M.busy = true
+    var frame = $('os-map'), W = frame.clientWidth, H = frame.clientHeight
+    var cam = M.cam, fwd = cam ? sub(cam.target, cam.position) : null
+    var left = ids.length
+    ids.forEach(function (id) {
+      var el = M.els[id]
+      S.api.getWorldToScreenCoordinates(el._pos, function (err, r) {
+        if (M.els[id] === el) {
+          var x, y, show = false
+          if (!err && r && r.canvasCoord) {
+            x = r.canvasCoord[0] / M.scale; y = r.canvasCoord[1] / M.scale
+            var front = !fwd || dot(sub(el._pos, cam.position), fwd) > 0
+            show = front && x > -40 && y > -40 && x < W + 40 && y < H + 60
+          }
+          if (show) { el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)'; el.classList.remove('off') } else el.classList.add('off')
+        }
+        if (--left === 0) { M.busy = false; if (then) then() }
       })
-    }).then(function () {
-      S.pins = []
-      return want.reduce(function (pr, p) {
-        return pr.then(function () {
-          return new Promise(function (done) {
-            var c = cat(p.category_id)
-            var pos = [p.pos.x, p.pos.y, p.pos.z]
-            var eye = p.eye ? [p.eye.x, p.eye.y, p.eye.z] : [p.pos.x + 60, p.pos.y - 60, p.pos.z + 60]
-            a.createAnnotationFromScenePosition(pos, eye, pos, p.name, c.name + (p.area ? ' · ' + p.area : ''), function (err) {
-              if (!err) S.pins.push(String(p.id))
-              done()
-            })
-          })
-        })
-      }, Promise.resolve())
-    }).then(function () {
-      if (over) toast('Showing the first ' + MAX_PINS + ' pins. Use the filters to see the others.')
-    }).catch(function () {})
+    })
+  }
+
+  // While the map moves, keep the pins glued to it
+  function loopPins () {
+    if (M.looping) return
+    M.looping = true
+    ;(function tick () {
+      refreshCam()
+      updatePins(function () {
+        if (M.moving) requestAnimationFrame(tick)
+        else { M.looping = false; updatePins() }
+      })
+    })()
   }
 
   function flyTo (id) {
-    var i = S.pins.indexOf(String(id))
-    if (S.api && i >= 0) { try { S.api.gotoAnnotation(i, { preventCameraAnimation: false }) } catch (e) {} }
+    var p = place(id)
+    if (!S.api || !S.ready || !p || !p.pos) return
+    var target = [p.pos.x, p.pos.y, p.pos.z]
+    var from = M.cam ? add(target, sub(M.cam.position, M.cam.target)) : add(target, [0, -1, 1])
+    var startD = M.start ? len(sub(M.start.position, M.start.target)) : 100
+    var d = Math.max(startD * 0.22, 1)
+    var v = M.cam ? sub(M.cam.position, M.cam.target) : [0, -1, 1]
+    var tilt = Math.max(Math.atan2(v[2] * M.side, Math.sqrt(v[0] * v[0] + v[1] * v[1])), 35 * Math.PI / 180)
+    S.api.setCameraLookAt(eyeAt(target, from, d, tilt, M.side), target, 1.2)
+    M.moving = true; loopPins(); setTimeout(function () { M.moving = false }, 1400)
   }
 
   function onMapClick (info) {
     if (!S.picking || !info || !info.position3D) return
     var p = info.position3D
     var pos = { x: +p[0], y: +p[1], z: +p[2] }
-    S.api.getCameraLookAt(function (err, cam) {
-      var eye = (!err && cam && cam.position) ? { x: +cam.position[0], y: +cam.position[1], z: +cam.position[2] } : null
-      stopPick()
-      if (S.editing) { S.editing.pos = pos; S.editing.eye = eye; paintPinStatus() }
-      toast('Pin placed. You can click “Move pin” again if it is not right.')
-    })
+    var eye = M.cam ? { x: +M.cam.position[0], y: +M.cam.position[1], z: +M.cam.position[2] } : null
+    stopPick()
+    if (S.editing) { S.editing.pos = pos; S.editing.eye = eye; paintPinStatus() }
+    toast('Pin placed. You can click “Move pin” again if it is not right.')
   }
   function startPick () {
     if (!S.api || !S.ready) { toast('The map is still loading. Try again in a moment.', true); return }
-    S.picking = true; $('os-pick').classList.remove('os-hidden')
+    S.picking = true; document.body.classList.add('os-picking'); $('os-pick').classList.remove('os-hidden')
     $('os-editor').classList.remove('open')
   }
-  function stopPick () { S.picking = false; $('os-pick').classList.add('os-hidden'); if (S.editing) $('os-editor').classList.add('open') }
+  function stopPick () { S.picking = false; document.body.classList.remove('os-picking'); $('os-pick').classList.add('os-hidden'); if (S.editing) $('os-editor').classList.add('open') }
+
+  // ── Map settings (Super Admin) ────────────────────────────
+  function setWater (c) { if (c) document.body.style.setProperty('--water', c) }
+  function saveSetting (body, msg) {
+    return api('POST', 'setting', { body: body }).then(function (d) { Object.keys(d).forEach(function (k) { S.cfg[k] = d[k] }); toast(msg) }).catch(function (e) { toast(e.message, true) })
+  }
 
   // ── Place card ────────────────────────────────────────────
   function openCard (id, fly) {
@@ -313,13 +447,14 @@
     }
     h += '</div>'
     var card = $('os-card'); card.innerHTML = h; card.classList.add('open')
-    paintList()
+    paintList(); markPin()
     if (fly) flyTo(p.id)
     try { history.replaceState(null, '', '/osint?place=' + encodeURIComponent(p.id)) } catch (e) {}
     document.body.classList.remove('os-side-open')
   }
+  function markPin () { Object.keys(M.els).forEach(function (id) { M.els[id].classList.toggle('sel', id === S.sel) }) }
   function closeCard () {
-    $('os-card').classList.remove('open'); S.sel = null; paintList()
+    $('os-card').classList.remove('open'); S.sel = null; paintList(); markPin()
     try { history.replaceState(null, '', '/osint') } catch (e) {}
   }
 
@@ -352,7 +487,7 @@
   function blankFor (catId) {
     var c = cat(catId)
     return { id: null, category_id: catId, name: '', area: '', description: '', details: (c.template || []).map(function (k) { return { k: k, v: '' } }),
-      tags: [], photos: [], pos: null, eye: null, visibility: c.restricted ? 'restricted' : 'public', verified_at: '', gang_id: null, gang: { threat: 'medium' } }
+      tags: [], photos: [], pin_icon: '', pos: null, eye: null, visibility: c.restricted ? 'restricted' : 'public', verified_at: '', gang_id: null, gang: { threat: 'medium' } }
   }
   function openEditor (p, gangId) {
     closeCard()
@@ -423,6 +558,12 @@
       return '<div class="os-dr"><input data-dk="' + i + '" value="' + esc(d.k) + '" placeholder="e.g. Phone" maxlength="60"/><input data-dv="' + i + '" value="' + esc(d.v) + '" placeholder="…" maxlength="300"/><button type="button" class="os-mini" data-drm="' + i + '" aria-label="Remove">×</button></div>'
     }).join('') + '</div><button type="button" class="os-linkbtn" data-ed="add-detail">+ Add detail</button></div>'
     h += '<div class="os-field"><label>Tags (comma separated)</label><input id="ed-tags" value="' + esc((e.tags || []).join(', ')) + '" placeholder="e.g. 24/7, drive-thru"/></div>'
+    var pc = cat(e.category_id)
+    h += '<div class="os-field"><span class="os-lab">Pin picture (optional)</span><div class="os-pin-pic">' +
+      '<span class="os-mpin" style="--c:' + esc(pc.color) + '">' + pinFace(e) + '</span>' +
+      '<label class="os-btn" style="flex:none">Upload<input type="file" id="ed-pinfile" accept="image/png,image/jpeg,image/webp" hidden/></label>' +
+      (e.pin_icon ? '<button type="button" class="os-btn" data-ed="pin-clear">Remove</button>' : '') +
+      '</div><div class="os-help">A small logo shown as the pin on the map. Without one, ' + (pc.is_gang ? 'the gang logo or ' : '') + 'the category icon is used.</div></div>'
     h += '<div class="os-field"><span class="os-lab">Photos</span><div class="os-ph-edit">' + e.photos.map(function (ph, i) {
       return '<div><img src="' + esc(ph.url) + '" alt=""/><button type="button" data-prm="' + i + '" aria-label="Remove photo">×</button></div>'
     }).join('') + '</div>' +
@@ -450,7 +591,7 @@
     }
   }
 
-  function shrinkImage (file) {
+  function shrinkImage (file, max, square) {
     return new Promise(function (ok, bad) {
       var r = new FileReader()
       r.onerror = function () { bad(new Error('Could not read that picture.')) }
@@ -458,10 +599,17 @@
         var img = new Image()
         img.onerror = function () { bad(new Error('That file is not a picture we can use.')) }
         img.onload = function () {
-          var max = 1600, w = img.width, h = img.height, k = Math.min(1, max / Math.max(w, h))
-          var cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k)
-          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height)
-          ok(cv.toDataURL('image/jpeg', 0.85))
+          max = max || 1600
+          var w = img.width, h = img.height, cv = document.createElement('canvas')
+          if (square) {
+            var side = Math.min(w, h), out = Math.min(max, side)
+            cv.width = cv.height = out
+            cv.getContext('2d').drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, out, out)
+          } else {
+            var k = Math.min(1, max / Math.max(w, h)); cv.width = Math.round(w * k); cv.height = Math.round(h * k)
+            cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height)
+          }
+          ok(cv.toDataURL('image/jpeg', 0.88))
         }
         img.src = r.result
       }
@@ -489,7 +637,7 @@
     if (!e.pos) { toast('Place the pin on the map first.', true); return }
     var btn = document.querySelector('[data-ed="save"]'); if (btn) { btn.disabled = true; btn.textContent = 'Saving…' }
     var body = { id: e.id, category_id: e.category_id, name: e.name.trim(), area: e.area, description: e.description, details: e.details.filter(function (d) { return d.k.trim() && d.v.trim() }),
-      tags: e.tags, photos: e.photos, pos: e.pos, eye: e.eye, visibility: e.visibility, verified_at: e.verified_at || null, gang_id: e.gang_id || null, gang: cat(e.category_id).is_gang ? e.gang : undefined }
+      tags: e.tags, photos: e.photos, pos: e.pos, eye: e.eye, pin_icon: e.pin_icon || null, visibility: e.visibility, verified_at: e.verified_at || null, gang_id: e.gang_id || null, gang: cat(e.category_id).is_gang ? e.gang : undefined }
     api('POST', 'save', { body: body }).then(function (d) {
       var id = d.place.id
       S.editing = null; $('os-editor').classList.remove('open')
@@ -556,6 +704,30 @@
     $('os-cats-btn').addEventListener('click', openCats)
     $('os-list-btn').addEventListener('click', function () { document.body.classList.toggle('os-side-open') })
     $('os-pick-cancel').addEventListener('click', stopPick)
+    $('os-pins').addEventListener('click', function (ev) { var b = ev.target.closest('[data-pin]'); if (b && !S.picking) openCard(b.getAttribute('data-pin'), false) })
+    var rz; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { if (S.ready) calibrate(updatePins) }, 200) })
+    $('os-set-btn').addEventListener('click', function (ev) { ev.stopPropagation(); $('os-settings').classList.toggle('os-hidden') })
+    document.addEventListener('click', function (ev) { var pop = $('os-settings'); if (!pop.classList.contains('os-hidden') && !pop.contains(ev.target) && !ev.target.closest('#os-set-btn')) pop.classList.add('os-hidden') })
+    $('os-view-save').addEventListener('click', function () {
+      if (!S.ready) return toast('The map is still loading.', true)
+      S.api.getCameraLookAt(function (err, cam) {
+        if (err || !cam) return toast('Could not read the view.', true)
+        saveSetting({ view: { position: cam.position, target: cam.target } }, 'Starting view saved. Everyone now opens the map like this.').then(function () { setStartView(false) })
+      })
+    })
+    $('os-view-flip').addEventListener('click', function () {
+      if (!S.ready || !M.cam) return
+      var t = M.cam.target, v = sub(M.cam.position, t)
+      M.side = -M.side
+      M.fixing = true
+      S.api.setCameraLookAt([t[0] + v[0], t[1] + v[1], t[2] - v[2]], t, 1, function () { setTimeout(function () { M.fixing = false }, 600) })
+      toast('Showing the other side. Click “Save this view” to keep it.')
+    })
+    $('os-view-reset').addEventListener('click', function () {
+      saveSetting({ view: null }, 'Starting view reset.').then(function () { setStartView(true) })
+    })
+    $('os-water').addEventListener('input', function () { setWater(this.value) })
+    $('os-water-save').addEventListener('click', function () { saveSetting({ water: $('os-water').value }, 'Water colour saved.') })
 
     $('os-card').addEventListener('click', function (ev) {
       if (ev.target.closest('[data-close="card"]')) return closeCard()
@@ -583,6 +755,7 @@
       var b = ev.target.closest('[data-ed]'); if (!b) return
       var k = b.getAttribute('data-ed')
       if (k === 'pick') { readEditor(); startPick() }
+      else if (k === 'pin-clear') { readEditor(); e.pin_icon = ''; paintEditor() }
       else if (k === 'add-detail') { readEditor(); e.details.push({ k: '', v: '' }); paintEditor() }
       else if (k === 'add-photo') {
         readEditor()
@@ -612,6 +785,12 @@
         if (g) { e.name = g.name; if (!e.area) e.area = g.location || '' }
         paintEditor()
       } else if (ev.target.id === 'ed-file') uploadFiles(ev.target.files)
+      else if (ev.target.id === 'ed-pinfile' && ev.target.files[0]) {
+        readEditor(); toast('Uploading pin picture…')
+        shrinkImage(ev.target.files[0], 160, true).then(function (data) { return api('POST', 'upload', { body: { data: data } }) })
+          .then(function (d) { if (S.editing) { S.editing.pin_icon = d.url; paintEditor(); toast('Pin picture added. Remember to save.') } })
+          .catch(function (er) { toast(er.message, true) })
+      }
     })
 
     $('os-cats').addEventListener('click', function (ev) {
@@ -659,7 +838,7 @@
   }
 
   // test hook
-  window.OsintMap = { state: S, reload: load }
+  window.OsintMap = { state: S, map: M, reload: load }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start)
   else start()
