@@ -13,7 +13,10 @@
   'use strict'
   var $ = function (id) { return document.getElementById(id) }
   var LS = { get: function (k) { try { return localStorage.getItem(k) } catch (e) { return null } }, set: function (k, v) { try { localStorage.setItem(k, v) } catch (e) {} } }
-  var VOICE_LINE = 'I. D. U. S. ... Intelligent Direction Unification System ... Online. ... State of San Andreas.'
+  var VOICE_LINE = 'I. D. U. S. Intelligent Direction Unification System. Online. State of San Andreas.'
+  // The built-in sounds keep only the soft, natural-sounding beds (wind, sea, traffic hum, leaves).
+  // Made-up chirps, gulls, horns, sirens and crickets sounded fake, so they only come from real recordings.
+  var FAKE_EXTRAS = false
   var SOUND_DIR = '/osint/sounds/'
   var FILES = ['wind', 'birds', 'city', 'forest', 'sea']
 
@@ -87,7 +90,7 @@
     var sf = filt('lowpass', 520); var sg = gain(0.5); lfo(0.085, 0.38, sg.gain)
     chain(noise('brown'), sf, sg, s)
     var sh = filt('bandpass', 2400, 0.5); var shg = gain(0.06); lfo(0.085, 0.05, shg.gain); chain(noise('white'), sh, shg, s)
-    every(6, 15, function () {
+    if (FAKE_EXTRAS) every(6, 15, function () {
       if (!active('sea')) return
       var n = 1 + Math.floor(Math.random() * 3), p = pan(Math.random() * 1.6 - 0.8); p.connect(s)
       for (var i = 0; i < n; i++) setTimeout(function () {
@@ -107,15 +110,15 @@
       if (p.pan) { p.pan.setValueAtTime(-0.9 * dir, t); p.pan.linearRampToValueAtTime(0.9 * dir, t + dur) }
       f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(950, t + dur * 0.5); f.frequency.linearRampToValueAtTime(380, t + dur)
       chain(src, f, g, p, c)
-      var end = env(g, 0.22 + Math.random() * 0.15, dur * 0.45, 0.05, dur * 0.5); setTimeout(function () { try { src.stop() } catch (e) {} }, (end - t + 0.2) * 1000)
+      var end = env(g, 0.1 + Math.random() * 0.08, dur * 0.45, 0.05, dur * 0.5); setTimeout(function () { try { src.stop() } catch (e) {} }, (end - t + 0.2) * 1000)
     })
-    every(14, 32, function () {
+    if (FAKE_EXTRAS) every(14, 32, function () {
       if (!active('city')) return
       var p = pan(Math.random() * 1.4 - 0.7), g = gain(0), lp = filt('lowpass', 1600); chain(lp, g, p, c)
       ;[392, 494].forEach(function (fr) { var o = A.ctx.createOscillator(); o.type = 'square'; o.frequency.value = fr; o.connect(lp); o.start(); o.stop(A.ctx.currentTime + 0.5) })
       env(g, 0.035, 0.01, 0.25 + Math.random() * 0.2, 0.08)
     })
-    every(40, 90, function () {
+    if (FAKE_EXTRAS) every(40, 90, function () {
       if (!active('city')) return
       var o = A.ctx.createOscillator(), g = gain(0), p = pan(Math.random() * 1.2 - 0.6), lp = filt('lowpass', 2200); o.type = 'triangle'; o.frequency.value = 900
       lfo(0.45, 300, o.frequency); chain(o, lp, g, p, c); o.start(); o.stop(env(g, 0.03, 2.2, 2.5, 2.5) + 0.1)
@@ -124,17 +127,17 @@
     // Hills & forest: rustling leaves and crickets
     var f2 = layer('forest')
     var rg = gain(0.12); chain(noise('white'), filt('highpass', 2600), filt('lowpass', 7000), rg, f2)
-    setInterval(function () { if (A.ctx && running()) rg.gain.setTargetAtTime(0.04 + Math.random() * 0.14, A.ctx.currentTime, 0.25) }, 420)
+    setInterval(function () { if (A.ctx && running()) rg.gain.setTargetAtTime(0.03 + Math.random() * 0.07, A.ctx.currentTime, 0.6) }, 900)
     var cr = A.ctx.createOscillator(); cr.frequency.value = 4600
     var crg = gain(0); var chirpL = A.ctx.createOscillator(); chirpL.type = 'square'; chirpL.frequency.value = 26
     var chirpDepth = gain(0.012); chain(chirpL, chirpDepth, crg.gain); chirpL.start()
-    var crOn = gain(0); chain(cr, crg, crOn, f2); cr.start()
+    var crOn = gain(0); chain(cr, crg, crOn, f2); if (FAKE_EXTRAS) cr.start()
     setInterval(function () { if (A.ctx && running()) crOn.gain.setTargetAtTime(Math.random() < 0.55 ? 1 : 0, A.ctx.currentTime, 0.08) }, 700)
     chain(noise('brown'), filt('bandpass', 380, 0.7), gain(0.18), f2)
 
     // Birds: little chirp phrases from left and right
     var b = layer('birds')
-    every(1.5, 5, function () {
+    if (FAKE_EXTRAS) every(1.5, 5, function () {
       if (!active('birds')) return
       var p = pan(Math.random() * 1.8 - 0.9), n = 2 + Math.floor(Math.random() * 5), base = 2200 + Math.random() * 1800
       p.connect(b)
@@ -171,7 +174,7 @@
       L.level = lv[k]
       L.out.gain.setTargetAtTime(lv[k] * (k === 'wind' ? 0.8 : 1), t, 0.6)
     })
-    A.master.gain.setTargetAtTime(FX.soundOn ? 0.55 : 0, t, 0.4)
+    A.master.gain.setTargetAtTime(FX.soundOn ? 0.4 : 0, t, 0.4)
   }
 
   // ── Turning sound on (browsers need one click on the page first) ──
@@ -222,7 +225,8 @@
   }
   function pickVoice () {
     var vs = (window.speechSynthesis && speechSynthesis.getVoices()) || []
-    var pref = [/Google UK English Male/i, /Daniel/i, /Microsoft (David|Guy|Mark)/i, /English.*Male/i, /^en[-_]GB/i, /^en/i]
+    // clearest voices first: the "Natural" online voices in Edge, then Google's, then system ones
+    var pref = [/Microsoft (Guy|Andrew|Brian|Christopher|Eric|Ryan|Roger|Steffan).*Natural/i, /Microsoft.*Online.*Natural/i, /Google UK English Male/i, /Google US English/i, /Daniel/i, /Alex|Aaron|Arthur/i, /Microsoft (David|Mark|George)/i, /English.*Male/i, /^en[-_](GB|US)/i, /^en/i]
     for (var i = 0; i < pref.length; i++) { var v = vs.find(function (x) { return pref[i].test(x.name) || pref[i].test(x.lang) }); if (v) return v }
     return vs[0] || null
   }
@@ -237,9 +241,8 @@
       speechSynthesis.cancel()
       var u = new SpeechSynthesisUtterance(VOICE_LINE)
       var v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang }
-      u.pitch = 0.1; u.rate = 0.82; u.volume = 1
-      u.onboundary = function () { beep(1700 + Math.random() * 600, 0, 0.025, 0.012, 'sine') }   // faint data blips while it talks
-      setTimeout(function () { speechSynthesis.speak(u) }, 700)
+      u.pitch = 0.6; u.rate = 1.08; u.volume = 1        // a little low and machine-like, but clear and quick
+      setTimeout(function () { speechSynthesis.speak(u) }, 600)
     } catch (e) {}
   }
   if (window.speechSynthesis) try { speechSynthesis.onvoiceschanged = function () {} } catch (e) {}

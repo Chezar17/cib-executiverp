@@ -776,7 +776,7 @@
     h += '<div class="os-field"><label>Who can see it</label><div class="os-seg" id="ed-vis">' +
       '<button type="button" data-v="public" class="' + (e.visibility === 'public' ? 'on' : '') + '">Everyone</button>' +
       '<button type="button" data-v="restricted" class="' + (e.visibility === 'restricted' ? 'on' : '') + '">Restricted</button></div>' +
-      '<div class="os-help">Restricted places are only shown to people allowed in User Management → Access Control (“OSINT · Restricted places”).</div></div>'
+      '<div class="os-help">Restricted places are only shown to people allowed in User Management → Access Control (“I.D.U.S · Restricted places”).</div></div>'
     if (c.is_gang) {
       var g = e.gang || {}
       h += '<div class="os-gang-box"><div class="os-lab" style="color:#D98A80;margin-bottom:8px">Gang profile</div>' +

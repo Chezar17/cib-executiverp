@@ -58,9 +58,9 @@ export const SECTIONS = [
     contribute: 'Write autopsy reports; edit / delete reports they wrote', manage: 'Edit / delete any autopsy report' },
   { key: 'lab',           label: 'Medicolegal · Lab Analysis Reports', kind: 'data',
     contribute: 'Write lab analysis reports; edit / delete reports they wrote', manage: 'Edit / delete any lab analysis report' },
-  { key: 'osint',         label: 'OSINT · State of San Andreas map', kind: 'data',
+  { key: 'osint',         label: 'I.D.U.S · State of San Andreas map', kind: 'data',
     contribute: 'Add places to the map; edit / delete places they added', manage: 'Edit / delete any place; manage categories' },
-  { key: 'osint_restricted', label: 'OSINT · Restricted places (who can see them)', kind: 'doc' },
+  { key: 'osint_restricted', label: 'I.D.U.S · Restricted places (who can see them)', kind: 'doc' },
 ]
 const SECTION_KEYS = SECTIONS.map((s) => s.key)
 

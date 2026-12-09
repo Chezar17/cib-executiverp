@@ -39,7 +39,7 @@
     { k: 'directory', g: 0, n: 'Main Directory', d: 'Case files and archives', panel: 'directory', sec: 'directory' },
     { k: 'weekly', g: 0, n: 'Weekly Report', d: 'CIB and GIU weekly templates', panel: 'weekly-report', sec: 'weekly' },
     { k: 'weapons', g: 1, n: 'Weapons Tracker', d: 'Arms networks and seizures', panel: 'weapons', sec: 'weapons' },
-    { k: 'osint', g: 1, n: 'OSINT · State of San Andreas', d: 'Places and gang locations across the state', href: '/osint', sec: 'osint', words: 'gang intel map places restaurant store' },
+    { k: 'osint', g: 1, n: 'I.D.U.S', d: 'State of San Andreas map: places and gang locations', href: '/osint', sec: 'osint', words: 'idus osint state san andreas gang intel map places restaurant store' },
     { k: 'informant', g: 1, n: 'Informant Registry', d: 'Handlers and tasking', panel: 'informant', sec: 'informant' },
     { k: 'hvc', g: 1, n: 'High-Value Criminals', d: 'Targets and warrants', href: 'targets/hvc.html', sec: 'hvc' },
     { k: 'budget', g: 2, n: 'Budget Ledger', d: 'Budget and expenses', href: 'budget/finance.html', sec: 'budget' },
