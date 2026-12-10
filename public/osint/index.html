@@ -10,16 +10,11 @@
 <link rel="stylesheet" href="/osint/osint.css"/>
 </head>
 <body class="os-body os-loading">
-
-<!-- ══ One loading screen for the whole page (the map's own loader stays hidden behind it) ══ -->
-<!--     Same look as every NEXUS page's loading screen, so coming from the eye flows straight in. -->
 <div id="os-loader" role="status" aria-live="polite">
   <div class="cpl-title" id="os-ld-title">ARGUS</div>
   <div class="cpl-text" id="os-ld-sub">Loading</div>
   <div class="cpl-bar"><span></span></div>
 </div>
-
-<!-- ══ Intro: the ARGUS mark glitches in ══ -->
 <div id="os-idus" class="os-hidden" aria-live="polite">
   <div class="os-idus-in">
     <img class="os-idus-logo" src="/images/idus-logo.png" alt=""/>
@@ -32,13 +27,10 @@
 <button type="button" id="os-sound-prompt" class="os-hidden">
   <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z M16 9a4 4 0 0 1 0 6 M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg> Click to turn on sound
 </button>
-
-<!-- ══ Slim header (same look as the NEXUS eye dashboard) ══ -->
 <header id="os-header">
   <div class="os-h-left">
     <a class="os-home" href="/portal.html" id="os-home" title="Back to NEXUS"><img src="/images/cib-logo.png" alt="CIB"/></a>
     <span class="os-brand">ARGUS</span>
-
     <span class="os-count" id="os-count"></span>
   </div>
   <div class="os-h-mid"><span class="os-tag">State of San Andreas</span></div>
@@ -64,12 +56,9 @@
     <a class="os-link os-hidden" id="os-back" href="/portal.html">Back to NEXUS</a>
   </div>
 </header>
-
-<!-- ══ The 3D map ══ -->
 <main id="os-map-wrap">
   <iframe id="os-map" title="Map GTA5" frameborder="0" allowfullscreen mozallowfullscreen="true" webkitallowfullscreen="true"
     allow="autoplay; fullscreen; xr-spatial-tracking" xr-spatial-tracking execution-while-out-of-viewport execution-while-not-rendered web-share></iframe>
-  <!-- live satellite-feed look (clicks pass through to the map) -->
   <div id="os-hud" aria-hidden="true">
     <div class="os-hud-scan"></div><div class="os-hud-grain"></div><div class="os-hud-vig"></div><div class="os-hud-grid"></div>
     <i class="os-hud-c tl"></i><i class="os-hud-c tr"></i><i class="os-hud-c bl"></i><i class="os-hud-c br"></i>
@@ -102,8 +91,9 @@
   <div id="os-views" class="os-views os-hidden" aria-label="Views"></div>
   <p class="os-credit">
     <span class="os-erp" title="Executive RP"><img src="/images/executive-rp-logo.png" alt=""/><span>Executive RP</span></span><i class="os-cdot"></i>
-    <a target="_blank" rel="nofollow noopener">Map</a>
-    by <a href="https://www.youtube.com/@chezarmaronie" target="_blank" rel="nofollow noopener">@chezarmaronie</a>
+    <a href="https://sketchfab.com/3d-models/map-gta5-61cc46fc244245dfa288d17643712949?utm_medium=embed&utm_campaign=share-popup&utm_content=61cc46fc244245dfa288d17643712949" target="_blank" rel="nofollow noopener">Map GTA5</a>
+    by <a href="https://sketchfab.com/byboragamer?utm_medium=embed&utm_campaign=share-popup&utm_content=61cc46fc244245dfa288d17643712949" target="_blank" rel="nofollow noopener">byboragamer</a>
+    on <a href="https://sketchfab.com?utm_medium=embed&utm_campaign=share-popup&utm_content=61cc46fc244245dfa288d17643712949" target="_blank" rel="nofollow noopener">Sketchfab</a>
   </p>
   <div id="os-pick-frame" aria-hidden="true"></div>
   <div id="os-draw" class="os-pick os-draw os-hidden">
@@ -120,8 +110,6 @@
     <button type="button" id="os-pick-cancel">Cancel</button>
   </div>
 </main>
-
-<!-- ══ Left: search, filters, list ══ -->
 <aside id="os-side">
   <button type="button" id="os-side-toggle" aria-label="Hide the list" title="Hide the list"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button>
   <div class="os-searchrow">
@@ -133,7 +121,6 @@
       <svg viewBox="0 0 24 24"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg><span>Filter</span><b id="os-filter-n" class="os-hidden">0</b>
     </button>
   </div>
-  <!-- the filters, opened with the Filter button -->
   <div class="os-filter-panel os-hidden" id="os-filter-panel">
     <div class="os-fp-head"><span>Categories</span><button type="button" class="os-linkbtn" id="os-filter-clear">Clear all</button></div>
     <div class="os-chips" id="os-chips"></div>
@@ -151,14 +138,8 @@
   </div>
   <div class="os-list" id="os-list"></div>
 </aside>
-
-<!-- ══ Right: place card ══ -->
 <section id="os-card" class="os-panel" aria-live="polite"></section>
-
-<!-- ══ Right: add / edit form ══ -->
 <section id="os-editor" class="os-panel"></section>
-
-<!-- ══ Map settings (Super Admin) ══ -->
 <div id="os-settings" class="os-pop os-hidden">
   <div class="os-sec" style="margin-top:0">Starting view</div>
   <p class="os-help" style="margin:0 0 8px">Move the map to how everyone should see it when the page opens, then save. The camera then stays wherever each person moves it.</p>
@@ -171,14 +152,8 @@
   <div class="os-help" id="os-diag" style="font-family:'Roboto Mono',monospace;font-size:10px;word-break:break-word">—</div>
   <div class="os-help">If pins look wrong, send a screenshot of this line.</div>
 </div>
-
-<!-- ══ Categories (Manage) ══ -->
 <div id="os-cats" class="os-modal os-hidden"><div class="os-modal-box" id="os-cats-box"></div></div>
-
-<!-- ══ Photo viewer ══ -->
 <div id="os-lightbox" class="os-lightbox os-hidden"><img id="os-lb-img" alt=""/><div id="os-lb-cap"></div><button type="button" id="os-lb-prev" aria-label="Previous">‹</button><button type="button" id="os-lb-next" aria-label="Next">›</button><button type="button" id="os-lb-close" aria-label="Close">×</button></div>
-
-<!-- ══ Login needed (when the Super Admin switched public viewing off) ══ -->
 <div id="os-locked" class="os-locked os-hidden">
   <div class="os-locked-box">
     <img src="/images/cib-logo.png" alt=""/>
@@ -187,7 +162,6 @@
     <a class="os-btn os-btn-gold" href="/portal.html?next=/osint">Log in</a>
   </div>
 </div>
-
 <div id="os-confirm" class="os-modal os-hidden" role="dialog" aria-modal="true">
   <div class="os-confirm-box">
     <div class="os-confirm-title" id="os-confirm-title"></div>
@@ -196,7 +170,6 @@
   </div>
 </div>
 <div id="os-toast" class="os-toast"></div>
-
 <script src="https://static.sketchfab.com/api/sketchfab-viewer-1.12.1.js" onerror="window.__osNoViewer=true"></script>
 <script>if (/[?&]pick=incident/.test(location.search)) window.__osSkipIntro = true</script>
 <script src="/osint/osint-fx.js"></script>

@@ -1,15 +1,8 @@
-// ============================================================
-//  OSINT · State of San Andreas map  (/osint)
-//  Anyone can look (when the Super Admin has it set to Public).
-//  CIB (OSINT access "Contribute" or "Manage") can add, edit and remove places.
-//  Pins live on the Sketchfab 3D model through its official Viewer API.
-//  Server side: api/_lib/osint.js  (/api/reports?osint=…)
-// ============================================================
 (function () {
   'use strict'
 
   var MODEL_UID = '61cc46fc244245dfa288d17643712949'
-  var MAX_PINS = 300            // more than this gets slow
+  var MAX_PINS = 300
   var $ = function (id) { return document.getElementById(id) }
 
   var ICONS = {
@@ -43,7 +36,6 @@
     pins: [], lb: { list: [], i: 0 }
   }
 
-  // ── Small helpers ─────────────────────────────────────────
   function esc (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] }) }
   function icon (k) { return '<svg viewBox="0 0 24 24"><path d="' + (ICONS[k] || ICONS.pin) + '"/></svg>' }
   function cat (id) { return S.cats.find(function (c) { return String(c.id) === String(id) }) || { name: 'Other', icon: 'pin', color: '#C9A84C' } }
@@ -53,7 +45,7 @@
   function canManage () { return !!(S.cfg && S.cfg.canManage) }
   function canChange (p) { return canManage() || (canEdit() && S.cfg.badge && p.created_by === S.cfg.badge) || (canEdit() && !S.cfg.badge) }
   function when (iso) { if (!iso) return ''; var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) }
-  // Show a spinner on a button while it waits; it can't be pressed twice
+
   function busy (btn, promise) {
     if (!btn) return promise
     btn.classList.add('os-busy'); btn.disabled = true
@@ -63,7 +55,6 @@
   var toastT
   function toast (msg, bad) { var t = $('os-toast'); t.textContent = msg; t.classList.toggle('bad', !!bad); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show') }, bad ? 4200 : 2600) }
 
-  // ── Login (read the NEXUS login if there is one; never forces it) ──
   function readToken () {
     try {
       var t = sessionStorage.getItem('cib_token'), ex = parseInt(sessionStorage.getItem('cib_expires'), 10)
@@ -95,7 +86,6 @@
       })
   }
 
-  // ── Start ─────────────────────────────────────────────────
   function start () {
     try { var lt = sessionStorage.getItem('cib_loading_title'); if (lt) { $('os-ld-title').textContent = lt; $('os-ld-sub').textContent = 'Opening'; sessionStorage.removeItem('cib_loading_title') } } catch (e) {}
     S.token = readToken()
@@ -141,10 +131,9 @@
   }
   function lock (msg) { $('os-locked-text').textContent = msg; $('os-locked').classList.remove('os-hidden'); document.body.classList.remove('os-loading') }
 
-  // ── Filters + list ────────────────────────────────────────
   function matches (p) {
     var f = S.filters
-    if (p.is_incident && !S.showIncidents) return false            // homicides only show with the INCIDENT switch on
+    if (p.is_incident && !S.showIncidents) return false
     if (S.viewCats && !S.viewCats.has(String(p.category_id))) return false
     if (f.cats.size && !f.cats.has(String(p.category_id))) return false
     if (f.area && (p.area || '') !== f.area) return false
@@ -238,31 +227,22 @@
 
   function refresh () { paintChips(); paintActive(); paintList(); syncPins() }
 
-  // ── Map (Sketchfab Viewer API) ────────────────────────────
-  // Sketchfab's own numbered pins are not used: our pins are drawn on top of
-  // the map and follow it (each frame we ask the viewer where each place is
-  // on screen). The view starts from above and can't be tilted under the map.
-  // This map model was made upside down (its satellite side faces "down").
-  // When it loads we turn it over so its top faces the viewer's own top: then
-  // Sketchfab's normal drag controls work the right way round.
-  // Pins are still SAVED in the map's original position; F converts both ways.
   var TOP_SIDE = 1
-  var VIEW_FRAME = 'turned-v1'         // saved starting views from before the turn are ignored
-  var F = { T: null, Ti: null }        // 4x4 matrices (column order), stored → shown and back
-  var UNDER = 2 * Math.PI / 180        // only if someone rolls below the map's edge…
-  var BACK_TO = 6 * Math.PI / 180      // …ease them back just above it. Otherwise the camera stays where people leave it.
-  var WATER = '#4A7F9F'                // the map's own bright ocean blue
+  var VIEW_FRAME = 'turned-v1'
+  var F = { T: null, Ti: null }
+  var UNDER = 2 * Math.PI / 180
+  var BACK_TO = 6 * Math.PI / 180
+  var WATER = '#4A7F9F'
   var M = { cam: null, start: null, side: TOP_SIDE, scale: 1, moving: false, busy: false, els: {} }
 
   function mapMsg (t, err) { var m = $('os-map-msg'); m.textContent = t || ''; m.classList.toggle('os-err', !!err); m.classList.toggle('os-hidden', !t) }
 
-  // vector helpers
   function sub (a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]] }
   function add (a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]] }
   function mul (a, k) { return [a[0] * k, a[1] * k, a[2] * k] }
   function len (a) { return Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) }
   function dot (a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] }
-  // camera position at angle `tilt` above the map, keeping the direction it faces
+
   function eyeAt (target, from, dist, tilt, side) {
     var v = sub(from, target), h = Math.sqrt(v[0] * v[0] + v[1] * v[1])
     var dx = h > 1e-6 ? v[0] / h : 0, dy = h > 1e-6 ? v[1] / h : -1
@@ -271,12 +251,12 @@
 
   function apply (Mx, p) { return [Mx[0] * p[0] + Mx[4] * p[1] + Mx[8] * p[2] + Mx[12], Mx[1] * p[0] + Mx[5] * p[1] + Mx[9] * p[2] + Mx[13], Mx[2] * p[0] + Mx[6] * p[1] + Mx[10] * p[2] + Mx[14]] }
   function mmul (A, B) { var C = new Array(16); for (var c = 0; c < 4; c++) for (var r = 0; r < 4; r++) { var t = 0; for (var k = 0; k < 4; k++) t += A[k * 4 + r] * B[c * 4 + k]; C[c * 4 + r] = t } return C }
-  function minv (m) { // inverse of a position/rotation/scale matrix
+  function minv (m) {
     var a = m[0], b = m[4], c = m[8], d = m[1], e = m[5], f = m[9], g = m[2], h = m[6], i = m[10]
     var A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g, det = a * A + b * B + c * C
     if (!det) return null
     var r = [A, (c * h - b * i), (b * f - c * e), B, (a * i - c * g), -(a * f - c * d), C, -(a * h - b * g), (a * e - b * d)].map(function (x) { return x / det })
-    // r is row order [r00 r01 r02 r10 …]
+
     var out = [r[0], r[3], r[6], 0, r[1], r[4], r[7], 0, r[2], r[5], r[8], 0, 0, 0, 0, 1]
     var t = apply(out, [m[12], m[13], m[14]])
     out[12] = -t[0]; out[13] = -t[1]; out[14] = -t[2]
@@ -285,7 +265,6 @@
   function toShown (p) { var a = Array.isArray(p) ? p : [p.x, p.y, p.z]; return F.T ? apply(F.T, a) : a }
   function toStored (a) { return F.Ti ? apply(F.Ti, a) : a }
 
-  // Turn the model over (180° around its left-right line)
   function turnMap (done) {
     var a = S.api, finished = false
     function end () { if (!finished) { finished = true; done() } }
@@ -293,7 +272,7 @@
     if (typeof a.getSceneGraph !== 'function' || typeof a.getMatrix !== 'function' || typeof a.setMatrix !== 'function') return end()
     a.getSceneGraph(function (err, root) {
       if (err || !root) return end()
-      // the first movable node holds the whole model
+
       var q = [root], node = null
       while (q.length && !node) { var n = q.shift(); if (n.type === 'MatrixTransform') node = n; else (n.children || []).forEach(function (c) { q.push(c) }) }
       if (!node) return end()
@@ -344,8 +323,8 @@
             turnMap(function () { a.getCameraLookAt(function (err, cam) {
               if (!err && cam) {
                 M.cam = { position: cam.position, target: F.T ? apply(F.T, cam.target) : cam.target }
-                M.home = M.cam.target.slice()                                   // middle of the whole map model
-                M.d0 = len(sub(cam.position, cam.target)) || 100                // Sketchfab frames the whole map at this distance
+                M.home = M.cam.target.slice()
+                M.d0 = len(sub(cam.position, cam.target)) || 100
               }
               ;(S.cfgReady || Promise.resolve()).catch(function () {}).then(function () { setWater(S.cfg && S.cfg.water); setStartView(false, function () {
                 S.ready = true
@@ -369,7 +348,6 @@
     S.api.getCameraLookAt(function (err, cam) { if (!err && cam) { M.cam = { position: cam.position, target: cam.target }; if (then) then() } })
   }
 
-  // The view everyone starts from: the Super Admin's saved view, or from above
   function setStartView (animate, done) {
     var v = S.cfg && S.cfg.view
     if (v && v.position && v.target && v.frame === VIEW_FRAME) M.start = { position: v.position, target: v.target }
@@ -385,7 +363,6 @@
     })
   }
 
-  // If someone tilts under the map (or too flat), ease the view back above it
   function keepAbove () {
     if (CS && CS.b) M.cam = { position: CS.b.position, target: CS.b.target }
     if (!M.cam || M.fixing) return
@@ -403,7 +380,7 @@
     var c = cat(p.category_id), pic = pinPic(p)
     return pic ? '<img src="' + esc(pic) + '" alt="" loading="lazy"/>' : icon(c.icon)
   }
-  // threat level of a gang place (Low / Medium / High / Critical), or ''
+
   var THREAT_COLOR = { low: '#5FAE5A', medium: '#D9A83A', high: '#E0762E', critical: '#E0453A' }
   var THREAT_BARS = { low: 1, medium: 2, high: 3, critical: 4 }
   function threatOf (p) { var g = p.gang_id ? gang(p.gang_id) : null; return g && THREAT_BARS[g.threat] ? g.threat : '' }
@@ -415,7 +392,6 @@
   }
   function colorOf (p) { var t = threatOf(p); return t ? THREAT_COLOR[t] : cat(p.category_id).color }
 
-  // Rebuild our pins for what the filters show
   function syncPins () {
     var layer = $('os-pins')
     var want = shown().filter(function (p) { return p.pos })
@@ -431,7 +407,7 @@
       el.classList.toggle('sel', S.sel === id)
       el.className = el.className.replace(/\bthr-\w+/g, '').trim() + (t ? ' thr-' + t : '')
       var html = pinFace(p) + threatBars(t) + '<span>' + esc(p.name) + '</span>'
-      if (el._html !== html) { el.innerHTML = html; el._html = html }      // only rebuild when something changed
+      if (el._html !== html) { el.innerHTML = html; el._html = html }
       el.setAttribute('aria-label', p.name)
       el._pos = toShown(p.pos)
       keep[id] = 1
@@ -442,9 +418,6 @@
     updatePins()
   }
 
-  // ── Where each pin goes on screen ─────────────────────────
-  // Worked out here from the camera (one question to the map per frame),
-  // instead of asking the map about every single pin.
   var P = { fov: 45, fovIsWide: false, right: [1, 0, 0], lastKey: '', still: 0, checked: '' }
   function cross (a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]] }
   function norm (a) { var l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
@@ -461,7 +434,6 @@
     return [W / 2 * (1 + dot(d, r) / (z * tx)), H / 2 * (1 - dot(d, u) / (z * ty))]
   }
 
-  // Ask the map for its lens width once; compare with the map's own answer if it gives one
   function calibrate (done) {
     var a = S.api, left = 2, finished = false
     function end () { if (!finished) { finished = true; if (done) done() } }
@@ -508,7 +480,7 @@
   function updatePins () {
     var ids = Object.keys(M.els)
     var frame = $('os-map'), W = frame.clientWidth, H = frame.clientHeight, shown = 0
-    var offY = frame.offsetTop || 0          // the map frame sits a little higher than the page area (its title bar is tucked under the header)
+    var offY = frame.offsetTop || 0
     if (M.draft && M.cam) {
       var ds = project(M.draft._pos, W, H); if (ds) ds = [ds[0], ds[1] + offY]
       if (ds) { M.draft.style.transform = 'translate(' + ds[0].toFixed(1) + 'px,' + ds[1].toFixed(1) + 'px)'; M.draft.classList.remove('off') } else M.draft.classList.add('off')
@@ -521,7 +493,7 @@
       var show = !!s && s[0] > -40 && s[1] > -40 && s[0] < W + 40 && s[1] < H + offY + 60
       if (show) {
         var tr = 'translate(' + s[0].toFixed(1) + 'px,' + s[1].toFixed(1) + 'px)'
-        if (el._tr !== tr) { el.style.transform = tr; el._tr = tr }            // only touch pins that moved
+        if (el._tr !== tr) { el.style.transform = tr; el._tr = tr }
         if (el._off !== false) { el.classList.remove('off'); el._off = false }
         el._xy = s; shown++
       } else { if (el._off !== true) { el.classList.add('off'); el._off = true } el._xy = null }
@@ -530,17 +502,12 @@
     placeBubble()
   }
 
-  // Keep the pins glued to the map.
-  // The map lives in Sketchfab's own frame, so every "where is the camera?"
-  // answer takes a moment to come back. We ask every frame without waiting
-  // (up to 3 questions in the air), keep only the newest answer, and between
-  // answers continue the camera's movement so pins glide instead of jumping.
   var CS = { inflight: 0, seq: 0, applied: 0, a: null, b: null, still: 0, key: '' }
   function lerpCam (now) {
     var A = CS.a, B = CS.b
     if (!B) return null
     if (!A || B.t <= A.t || CS.still > 1) return { position: B.position, target: B.target }
-    var k = Math.min(now - B.t, 90) / (B.t - A.t)          // carry on for at most 90 ms
+    var k = Math.min(now - B.t, 90) / (B.t - A.t)
     if (k <= 0) return { position: B.position, target: B.target }
     return { position: add(B.position, mul(sub(B.position, A.position), k)), target: add(B.target, mul(sub(B.target, A.target), k)) }
   }
@@ -551,8 +518,8 @@
       requestAnimationFrame(tick)
       if (document.hidden || !S.api || !S.ready) return
       var now = performance.now()
-      if (CS.inflight >= 3 && now - (CS.lastReply || now) > 1000) CS.inflight = 0   // never get stuck
-      // when nothing has moved for a while, ask far less often (about 6 times a second)
+      if (CS.inflight >= 3 && now - (CS.lastReply || now) > 1000) CS.inflight = 0
+
       CS.frame = (CS.frame || 0) + 1
       var idle = CS.still > 20 && !M.fixing
       if (CS.inflight < (idle ? 1 : 3) && (!idle || CS.frame % 10 === 0)) {
@@ -576,16 +543,15 @@
     })()
   }
 
-  // ── Satellite readouts (grid, altitude, heading) ──────────
   function soundTick () {
     if (!M.cam || !window.OsintFX || !window.OsintFX.hudOn) return
     var key = M.cam.position.join() + M.cam.target.join()
-    if (key === M.hudKey) return                       // nothing moved: nothing to update
+    if (key === M.hudKey) return
     M.hudKey = key
     var tg = M.cam.target, pos = M.cam.position
     var startD = M.start ? len(sub(M.start.position, M.start.target)) : len(sub(pos, tg))
     var v = sub(tg, pos), heading = Math.atan2(v[0], v[1]) * 180 / Math.PI
-    var scale = 2000 / (startD || 1)                    // rough units so numbers read like a game map
+    var scale = 2000 / (startD || 1)
     window.OsintFX.hud({ x: tg[0] * scale, y: tg[1] * scale, alt: Math.max(0, (pos[2] - tg[2]) * M.side) * scale * 0.5, heading: heading })
   }
   function startSoundTick () { if (!M.soundT) M.soundT = setInterval(soundTick, 300) }
@@ -626,7 +592,6 @@
   }
   function stopPick () { S.picking = false; document.body.classList.remove('os-picking'); $('os-pick').classList.add('os-hidden'); if (S.editing) $('os-editor').classList.add('open') }
 
-  // ── Map settings (Super Admin) ────────────────────────────
   function hexRgb (c) { var m = /^#?([0-9a-f]{6})$/i.exec(c || ''); if (!m) return null; var n = parseInt(m[1], 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255, 1] }
   function setWater (c) {
     c = c || WATER
@@ -638,7 +603,6 @@
     return busy(btn, api('POST', 'setting', { body: body })).then(function (d) { Object.keys(d).forEach(function (k) { S.cfg[k] = d[k] }); toast(msg) }).catch(function (e) { toast(e.message, true) })
   }
 
-  // ── Place card ────────────────────────────────────────────
   function openCard (id, fly) {
     var p = place(id); if (!p) return
     if (S.zoneSel) { S.zoneSel = null; drawZones(true) }
@@ -720,8 +684,6 @@
     }).catch(function (e) { box.innerHTML = '<div class="os-help">' + esc(e.message) + '</div>' }))
   }
 
-  // Our own "are you sure?" box. (The browser's own box can be switched off in
-  // Chrome — then Delete seemed to do nothing.)
   function askConfirm (title, text, okLabel) {
     return new Promise(function (done) {
       var box = $('os-confirm')
@@ -752,12 +714,10 @@
     })
   }
 
-  // ── Lightbox ──────────────────────────────────────────────
   function openLb (list, i) { S.lb = { list: list, i: i }; paintLb(); $('os-lightbox').classList.remove('os-hidden') }
   function paintLb () { var ph = S.lb.list[S.lb.i]; if (!ph) return; $('os-lb-img').src = ph.url; $('os-lb-cap').textContent = ph.caption || ''; $('os-lb-prev').style.display = $('os-lb-next').style.display = S.lb.list.length > 1 ? '' : 'none' }
   function stepLb (d) { var n = S.lb.list.length; S.lb.i = (S.lb.i + d + n) % n; paintLb() }
 
-  // ── Editor ────────────────────────────────────────────────
   function blankFor (catId) {
     var c = cat(catId)
     return { id: null, category_id: catId, name: '', area: '', description: '', details: (c.template || []).map(function (k) { return { k: k, v: '' } }),
@@ -817,7 +777,7 @@
     var h = '<div class="os-p-head"><span class="os-ico" style="--c:' + esc(c.color) + '">' + icon(c.icon) + '</span>' +
       '<div class="os-p-title"><h2>' + (e.id ? 'Edit place' : 'Add a place') + '</h2><div>' + esc(c.name) + '</div></div>' +
       '<button type="button" class="os-x" data-close="editor" aria-label="Close">×</button></div><div class="os-p-body">'
-    // big preview of the pictures at the top (not for homicides: their details come from the report)
+
     var heroPic = (e.photos[0] && e.photos[0].url) || ''
     if (!c.is_incident) h += '<div class="os-hero' + (heroPic ? '' : ' empty') + '">' + (heroPic ? '<img src="' + esc(heroPic) + '" alt=""/>' : '<div>No photos yet — add them below</div>') +
       '<span class="os-mpin os-hero-pin" style="--c:' + esc(c.color) + '">' + pinFace(e) + '</span></div>' +
@@ -850,7 +810,7 @@
       '<button type="button" data-v="restricted" class="' + (e.visibility === 'restricted' ? 'on' : '') + '">Restricted</button></div>' +
       '<div class="os-help">' + (c.is_incident ? 'Everyone: anyone who opens the map sees all the report details below (including the public, if the map is public). Restricted: only people allowed “ARGUS · Restricted places” see it; for everyone else it doesn’t exist.' : 'Restricted places are only shown to people allowed in User Management → Access Control (“ARGUS · Restricted places”).') + '</div></div>'
     if (c.is_incident) {
-      // preview of what the pin will show, straight from the report
+
       var det = e.report_id && S.incPreview && String(S.incPreview.id) === String(e.report_id) ? S.incPreview.detail : null
       h += '<div class="os-field"><span class="os-lab">From the report</span>' + (!e.report_id ? '<div class="os-help">Choose a report to see what the pin will show.</div>'
         : det ? '<div class="os-inc-prev">' + incidentHtml(det, false) + '</div>' : '<div class="os-help">Loading the report…</div>') + '</div>'
@@ -898,7 +858,6 @@
     paintPinStatus()
   }
 
-  // copy what is typed into S.editing (so re-painting keeps it)
   function readEditor () {
     var e = S.editing; if (!e) return
     var v = function (id) { var el = $(id); return el ? el.value : '' }
@@ -909,7 +868,7 @@
     if ($('ed-threat')) {
       e.gang = e.gang || {}
       e.gang.threat = v('ed-threat'); e.gang.sector = v('ed-sector'); e.gang.bio = v('ed-bio')
-      // names typed but not yet added with Enter still count
+
       ;['known_og', 'known_members'].forEach(function (k) {
         var inp = document.querySelector('[data-chipin="' + k + '"]'), t = inp ? inp.value.trim() : ''
         e.gang[k] = e.gang[k] || []
@@ -969,7 +928,7 @@
     var body = { id: e.id, category_id: e.category_id, name: e.name.trim(), area: e.area, description: e.description, details: e.details.filter(function (d) { return d.k.trim() && d.v.trim() }),
       tags: e.tags, photos: e.photos, pos: e.pos, eye: e.eye, pin_icon: e.pin_icon || null, visibility: e.visibility, verified_at: e.verified_at || null, gang_id: e.gang_id || null, gang: cat(e.category_id).is_gang ? e.gang : undefined, report_id: e.report_id || null }
     var id
-    if (cat(e.category_id).is_incident) S.showIncidents = true       // so the new homicide pin is visible straight away
+    if (cat(e.category_id).is_incident) S.showIncidents = true
     var logoUrl = body.gang && body.gang.logo_url
     busy(btn, (logoUrl && /^https:/i.test(logoUrl) ? copyLink(logoUrl).then(function (u) { body.gang.logo_url = u }) : Promise.resolve())
       .then(function () { return api('POST', 'save', { body: body }) })
@@ -985,7 +944,6 @@
     })
   }
 
-  // ── View buttons (bottom middle): show one kind of thing at a time ──
   var VIEW_SVG = { all: 'M4 6h16M4 12h16M4 18h16', police: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z', hospital: 'M4 8h16v13H4z M12 11v6 M9 14h6', store: 'M4 9l1.5-5h13L20 9 M4 9h16v1a3 3 0 0 1-5.3 2 3 3 0 0 1-5.4 0A3 3 0 0 1 4 10z M5 12v9h14v-9' }
   function viewIcon (k) { return VIEW_SVG[k] ? '<svg viewBox="0 0 24 24"><path d="' + VIEW_SVG[k] + '"/></svg>' : icon(k) }
   function defaultViews () {
@@ -1026,16 +984,12 @@
     if (S.zoneSel) { var z = zoneById(S.zoneSel); if (z && !zoneShown(z)) closeZone() }
   }
 
-  // ── Pasted picture links → the server keeps its own copy ──
-  // (Discord and similar links expire or only work in your own browser.)
   function isOurPhoto (u) { return /\/storage\/v1\/object\/public\/osint-photos\//.test(u) }
   function copyLink (u) {
     if (isOurPhoto(u)) return Promise.resolve(u)
     return api('POST', 'upload-link', { body: { url: u } }).then(function (d) { return d.url })
   }
 
-  // ── What a homicide pin shows (all from the Investigation Report) ──
-  // a picture that is missing, or whose link is broken, shows as REDACTED
   var REDACTED = '<span class="os-person-pic redacted" title="No picture in the investigation report"><i>REDACTED</i></span>'
   function personHtml (x, picKey, sub) {
     var pic = picKey ? x[picKey] : ''
@@ -1067,7 +1021,6 @@
       .then(function () { S.incLoading = null; if (S.editing && String(S.editing.report_id) === String(rid)) { readEditor(); paintEditor() } })
   }
 
-  // ── Homicide reports (for incident pins) ──────────────────
   function loadHomicides () {
     if (S.loadingHom) return
     S.loadingHom = true
@@ -1075,7 +1028,6 @@
       .then(function () { S.loadingHom = false; if (S.editing) { readEditor(); paintEditor() } })
   }
 
-  // ── Map picked from the Investigation Report form (opened in a small window) ──
   function sendPickBack (pos, eye) {
     try {
       if (window.opener && !window.opener.closed) {
@@ -1093,14 +1045,11 @@
     $('os-pick').classList.remove('os-hidden'); $('os-pick-text').innerHTML = 'Click the <b>location of death</b> on the map'
   }
 
-  // ── Drawn zones ───────────────────────────────────────────
-  // Zones are drawn as shapes over the map and follow it like the pins.
-  // You draw one by clicking its corners on the map, then Finish.
   var SVGNS = 'http://www.w3.org/2000/svg'
   function zonePath (pts, closed, W, H, offY) {
     var d = '', out = []
     for (var i = 0; i < pts.length; i++) {
-      var s2 = project(toShown(pts[i]), W, H); if (!s2) return null           // part of it is behind the camera: hide
+      var s2 = project(toShown(pts[i]), W, H); if (!s2) return null
       s2 = [s2[0], s2[1] + offY]; out.push(s2)
       d += (i ? 'L' : 'M') + s2[0].toFixed(1) + ' ' + s2[1].toFixed(1)
     }
@@ -1134,7 +1083,7 @@
       var cx = 0, cy = 0; r.pts.forEach(function (q) { cx += q[0]; cy += q[1] }); cx /= r.pts.length; cy /= r.pts.length
       lab.setAttribute('x', cx.toFixed(0)); lab.setAttribute('y', cy.toFixed(0))
     })
-    // the zone being drawn or edited
+
     var dr2 = $('os-zdraw'); if (!dr2) return
     var pts = S.drawing ? S.drawing.pts : (S.zoneEdit ? S.zoneEdit.points : null)
     if (!pts || !pts.length) { dr2.innerHTML = ''; return }
@@ -1176,7 +1125,6 @@
   function zoneSpread (z) { var c = zoneCenter(z), m = 0; z.points.forEach(function (q) { m = Math.max(m, Math.hypot(q[0] - c[0], q[1] - c[1])) }); return m }
   function closeZone () { if (S.zoneSel) { S.zoneSel = null; $('os-card').classList.remove('open'); paintList(); drawZones(true) } }
 
-  // drawing
   function startDraw (closed, keep) {
     if (!S.api || !S.ready) { toast('The map is still loading. Try again in a moment.', true); return }
     closeCard(); closeZone(); closeEditor(true)
@@ -1203,7 +1151,6 @@
     openZoneEditor({ id: null, name: '', kind: 'gang', color: '#B5443A', gang_id: null, notes: '', points: pts, closed: closed, visibility: 'restricted' })
   }
 
-  // zone editor
   function openZoneEditor (z) {
     closeCard(); S.zoneSel = null
     S.zoneEdit = JSON.parse(JSON.stringify(z))
@@ -1255,7 +1202,6 @@
     })
   }
 
-  // resolves once the place's pin exists on the map (or after 2.5 s at most)
   function waitForPin (id) {
     return new Promise(function (ok) {
       var t0 = Date.now()
@@ -1267,7 +1213,6 @@
     })
   }
 
-  // ── Categories (Manage) ───────────────────────────────────
   var catEdit = null
   function openCats () { catEdit = null; viewsEdit = null; paintCats(); $('os-cats').classList.remove('os-hidden') }
   var viewsEdit = null
@@ -1326,10 +1271,8 @@
     busy(document.querySelector('[data-csave]'), api('POST', 'category', { body: body }).then(function () { toast('Category saved.'); catEdit = null; return load() })).then(paintCats).catch(function (e) { toast(e.message, true) })
   }
 
-  // ── Public / login switch (Super Admin) ───────────────────
   function paintPublic () { $('os-public-text').textContent = $('os-public-box').checked ? 'Open to public' : 'Staff login needed' }
 
-  // ── Events ────────────────────────────────────────────────
   function bind () {
     $('os-q').addEventListener('input', function () { S.filters.q = this.value.trim().toLowerCase(); paintList(); clearTimeout(S.qT); S.qT = setTimeout(syncPins, 350) })
     $('os-filter-btn').addEventListener('click', function () {
@@ -1511,7 +1454,7 @@
         readEditor()
         var old = cat(e.category_id), nc = cat(ev.target.value)
         e.category_id = ev.target.value
-        // fill empty detail boxes from the new category, keep anything typed
+
         var typed = e.details.filter(function (d) { return d.v.trim() })
         var keys = typed.map(function (d) { return d.k })
         e.details = typed.concat((nc.template || []).filter(function (k) { return keys.indexOf(k) < 0 }).map(function (k) { return { k: k, v: '' } }))
@@ -1604,7 +1547,6 @@
     })
   }
 
-  // ── Guide that follows the cursor (first visit, or the ? button) ──
   function showGuide (force) {
     if (S.pickMode && !force) return
     try { if (!force && localStorage.getItem('os_guide_seen') === '1') return } catch (e) {}
@@ -1618,7 +1560,6 @@
     try { localStorage.setItem('os_guide_seen', '1') } catch (e) {}
   }
 
-  // broken victim / suspect pictures → REDACTED (image errors don't bubble, so listen in the capture phase)
   document.addEventListener('error', function (ev) {
     var img = ev.target
     if (!img || img.tagName !== 'IMG' || !img.hasAttribute('data-redact')) return
@@ -1627,7 +1568,6 @@
     btn.replaceWith(span)
   }, true)
 
-  // test hook
   window.OsintMap = { state: S, map: M, reload: load }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start)

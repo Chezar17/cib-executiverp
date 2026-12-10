@@ -1,21 +1,9 @@
-// ============================================================
-//  OSINT · State of San Andreas — intro, satellite look, sound
-//  - Intro: the loading screen glitches out, the ARGUS mark glitches in,
-//    a robot voice announces the system, then the map appears.
-//  - Satellite look: a see-through "live feed" screen over the 3D map.
-//  - (Ambient background sound is built in but switched off: AMBIENT = false.)
-//  Sounds are built here in the page. To use real recordings instead,
-//  put files in public/osint/sounds/: wind.mp3, birds.mp3, city.mp3,
-//  forest.mp3, sea.mp3 and voice.mp3 (the intro voice). Each file found
-//  replaces its built-in sound automatically.
-// ============================================================
 (function () {
   'use strict'
   var $ = function (id) { return document.getElementById(id) }
   var LS = { get: function (k) { try { return localStorage.getItem(k) } catch (e) { return null } }, set: function (k, v) { try { localStorage.setItem(k, v) } catch (e) {} } }
   var VOICE_LINE = 'ARGUS online.'
-  // The built-in sounds keep only the soft, natural-sounding beds (wind, sea, traffic hum, leaves).
-  // Made-up chirps, gulls, horns, sirens and crickets sounded fake, so they only come from real recordings.
+
   var FAKE_EXTRAS = false
   var SOUND_DIR = '/osint/sounds/'
   var FILES = ['wind', 'birds', 'city', 'forest', 'sea']
@@ -23,7 +11,6 @@
   var FX = { soundOn: LS.get('os_sound') !== '0', hudOn: LS.get('os_hud') !== '0' }
   var A = { ctx: null, master: null, layers: {}, files: {}, voiceFile: null, want: { sky: 0, city: 0, forest: 0, sea: 0 }, timers: [] }
 
-  // ── Audio basics ───────────────────────────────────────────
   function ctx () {
     if (A.ctx) return A.ctx
     var C = window.AudioContext || window.webkitAudioContext
@@ -73,22 +60,19 @@
   }
   function active (name) { return running() && A.layers[name] && A.layers[name].level > 0.04 && !A.files[name] }
 
-  // ── The five sound layers ──────────────────────────────────
-  var AMBIENT = false        // background (ambient) sound switched off: only the intro voice and beeps play
+  var AMBIENT = false
   function buildLayers () {
     fetch(SOUND_DIR + 'voice.mp3', { method: 'HEAD' }).then(function (r) { if (r.ok) A.voiceFile = SOUND_DIR + 'voice.mp3' }).catch(function () {})
     if (!AMBIENT) return
     var L = A.layers
     function layer (name) { var g = gain(0); g.connect(A.master); L[name] = { out: g, level: 0, synth: gain(1) }; L[name].synth.connect(g); return L[name].synth }
 
-    // Wind: deep noise through a slowly moving filter
     var w = layer('wind')
     var wf = filt('bandpass', 420, 0.7); lfo(0.07, 260, wf.frequency)
     var wg = gain(0.55); lfo(0.13, 0.25, wg.gain)
     chain(noise('brown'), wf, wg, w)
     var wh = filt('highpass', 1800); var whg = gain(0.05); lfo(0.05, 0.04, whg.gain); chain(noise('pink'), wh, whg, w)
 
-    // Sea: low rumble that swells like waves, gulls now and then
     var s = layer('sea')
     var sf = filt('lowpass', 520); var sg = gain(0.5); lfo(0.085, 0.38, sg.gain)
     chain(noise('brown'), sf, sg, s)
@@ -103,7 +87,6 @@
       }, i * 380)
     })
 
-    // City: traffic rumble, cars passing, the odd horn and siren
     var c = layer('city')
     chain(noise('brown'), filt('lowpass', 190), gain(0.55), c)
     chain(noise('pink'), filt('bandpass', 850, 0.6), gain(0.05), c)
@@ -127,7 +110,6 @@
       lfo(0.45, 300, o.frequency); chain(o, lp, g, p, c); o.start(); o.stop(env(g, 0.03, 2.2, 2.5, 2.5) + 0.1)
     })
 
-    // Hills & forest: rustling leaves and crickets
     var f2 = layer('forest')
     var rg = gain(0.12); chain(noise('white'), filt('highpass', 2600), filt('lowpass', 7000), rg, f2)
     setInterval(function () { if (A.ctx && running()) rg.gain.setTargetAtTime(0.03 + Math.random() * 0.07, A.ctx.currentTime, 0.6) }, 900)
@@ -138,7 +120,6 @@
     setInterval(function () { if (A.ctx && running()) crOn.gain.setTargetAtTime(Math.random() < 0.55 ? 1 : 0, A.ctx.currentTime, 0.08) }, 700)
     chain(noise('brown'), filt('bandpass', 380, 0.7), gain(0.18), f2)
 
-    // Birds: little chirp phrases from left and right
     var b = layer('birds')
     if (FAKE_EXTRAS) every(1.5, 5, function () {
       if (!active('birds')) return
@@ -151,7 +132,6 @@
       }, i * (90 + Math.random() * 90))
     })
 
-    // Real recordings, when present, take the place of the built-in sound
     FILES.forEach(function (name) {
       fetch(SOUND_DIR + name + '.mp3', { method: 'HEAD' }).then(function (r) {
         if (!r.ok || !/audio|mpeg|octet/i.test(r.headers.get('content-type') || 'audio')) return
@@ -179,7 +159,6 @@
     A.master.gain.setTargetAtTime(FX.soundOn ? 0.4 : 0, t, 0.4)
   }
 
-  // ── Turning sound on (browsers need one click on the page first) ──
   function unlock () {
     var c = ctx(); if (!c) return
     if (c.state !== 'running') c.resume().then(afterUnlock, function () {})
@@ -208,10 +187,8 @@
     b.setAttribute('aria-label', b.title)
   }
 
-  // Called by the map a few times a second: how much sky / city / hills / sea
   FX.mix = function (m) { A.want = m; if (A.ctx) applyMix() }
 
-  // ── The robot voice ────────────────────────────────────────
   function beep (freq, at, dur, vol, type) {
     var c = A.ctx; if (!c || !running()) return
     var o = c.createOscillator(), g = gain(0); o.type = type || 'square'; o.frequency.value = freq
@@ -227,7 +204,7 @@
   }
   function pickVoice () {
     var vs = (window.speechSynthesis && speechSynthesis.getVoices()) || []
-    // clearest voices first: the "Natural" online voices in Edge, then Google's, then system ones
+
     var pref = [/Microsoft (Guy|Andrew|Brian|Christopher|Eric|Ryan|Roger|Steffan).*Natural/i, /Microsoft.*Online.*Natural/i, /Google UK English Male/i, /Google US English/i, /Daniel/i, /Alex|Aaron|Arthur/i, /Microsoft (David|Mark|George)/i, /English.*Male/i, /^en[-_](GB|US)/i, /^en/i]
     for (var i = 0; i < pref.length; i++) { var v = vs.find(function (x) { return pref[i].test(x.name) || pref[i].test(x.lang) }); if (v) return v }
     return vs[0] || null
@@ -243,14 +220,12 @@
       speechSynthesis.cancel()
       var u = new SpeechSynthesisUtterance(VOICE_LINE)
       var v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang }
-      u.pitch = 0.6; u.rate = 1.08; u.volume = 1        // a little low and machine-like, but clear and quick
+      u.pitch = 0.6; u.rate = 1.08; u.volume = 1
       setTimeout(function () { speechSynthesis.speak(u) }, 600)
     } catch (e) {}
   }
   if (window.speechSynthesis) try { speechSynthesis.onvoiceschanged = function () {} } catch (e) {}
 
-  // ── Intro ──────────────────────────────────────────────────
-  // reveal(): called when the page underneath should become visible
   FX.intro = function (reveal, done) {
     var loader = $('os-loader'), box = $('os-idus')
     var reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -263,21 +238,20 @@
     }
     if (FX.soundOn) ctx()
     paintPrompt()
-    // 1. the loading screen glitches out
+
     loader.classList.add('glitch')
     if (running()) staticBurst(0.5, 0.09)
     setTimeout(function () {
-      // 2. the ARGUS mark glitches in
+
       box.classList.remove('os-hidden'); void box.offsetWidth; box.classList.add('in')
       reveal()
       loader.classList.remove('glitch')
       speak()
-      box.onclick = function () { finish() }          // click to skip
+      box.onclick = function () { finish() }
       setTimeout(finish, window.__osSkipIntro ? 0 : reduced ? 1200 : 3400)
     }, reduced ? 50 : 520)
   }
 
-  // ── Satellite look ─────────────────────────────────────────
   function grainUrl () {
     var c = document.createElement('canvas'); c.width = c.height = 160
     var x = c.getContext('2d'), d = x.createImageData(160, 160)
@@ -292,7 +266,7 @@
   }
   FX.setHud = function (on) { FX.hudOn = on; LS.set('os_hud', on ? '1' : '0'); document.body.classList.toggle('os-hud-on', on) }
   function pad (n, w) { var s = String(Math.abs(Math.round(n))); while (s.length < w) s = '0' + s; return (n < 0 ? '-' : '') + s }
-  // live readouts: { x, y, alt, heading, zone }
+
   FX.hud = function (r) {
     if (!FX.hudOn || !r) return
     var set = function (id, v) { var e = $(id); if (e && e.textContent !== v) e.textContent = v }
@@ -306,7 +280,7 @@
   }, 1000)
 
   document.addEventListener('DOMContentLoaded', function () {
-    // a different satellite number every time the page opens (01–99)
+
     var sat = $('hud-sat'); if (sat) sat.textContent = String(1 + Math.floor(Math.random() * 99)).padStart(2, '0')
     paintMute()
     var m = $('os-mute'); if (m) m.addEventListener('click', function (ev) { ev.stopPropagation(); FX.toggleSound() })
