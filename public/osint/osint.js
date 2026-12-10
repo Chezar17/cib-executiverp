@@ -1035,9 +1035,13 @@
   }
 
   // ── What a homicide pin shows (all from the Investigation Report) ──
+  // a picture that is missing, or whose link is broken, shows as REDACTED
+  var REDACTED = '<span class="os-person-pic redacted" title="No picture in the investigation report"><i>REDACTED</i></span>'
   function personHtml (x, picKey, sub) {
-    var pic = x[picKey]
-    return '<div class="os-person">' + (pic ? '<button type="button" class="os-person-pic" data-pic="' + esc(pic) + '" data-cap="' + esc(x.name || '') + '"><img src="' + esc(pic) + '" alt="" loading="lazy"/></button>' : '<span class="os-person-pic none">?</span>') +
+    var pic = picKey ? x[picKey] : ''
+    var face = pic ? '<button type="button" class="os-person-pic" data-pic="' + esc(pic) + '" data-cap="' + esc(x.name || '') + '"><img src="' + esc(pic) + '" alt="" loading="lazy" data-redact/></button>'
+      : picKey ? REDACTED : '<span class="os-person-pic none"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>'
+    return '<div class="os-person">' + face +
       '<div><b>' + esc(x.name || 'Unknown') + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</div></div>'
   }
   function incidentHtml (d, withLink) {
@@ -1613,6 +1617,15 @@
     $('os-guide-cover').classList.add('os-hidden')
     try { localStorage.setItem('os_guide_seen', '1') } catch (e) {}
   }
+
+  // broken victim / suspect pictures → REDACTED (image errors don't bubble, so listen in the capture phase)
+  document.addEventListener('error', function (ev) {
+    var img = ev.target
+    if (!img || img.tagName !== 'IMG' || !img.hasAttribute('data-redact')) return
+    var btn = img.closest('.os-person-pic'); if (!btn) return
+    var span = document.createElement('span'); span.className = 'os-person-pic redacted'; span.title = 'The picture in the investigation report is broken or missing'; span.innerHTML = '<i>REDACTED</i>'
+    btn.replaceWith(span)
+  }, true)
 
   // test hook
   window.OsintMap = { state: S, map: M, reload: load }

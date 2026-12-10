@@ -500,3 +500,8 @@ body.os-picking .os-inc-btn,body.os-drawing .os-inc-btn,body.os-pickmode .os-inc
 .os-confirm-box p{margin:0 0 16px;color:#AEB4C2;font-size:12.5px;line-height:1.5}
 .os-confirm-box p:empty{display:none}
 .os-confirm-box .os-row>*{flex:none}
+
+/* missing / broken report pictures */
+.os-person-pic.redacted{position:relative;display:flex;align-items:center;justify-content:center;cursor:default;background:repeating-linear-gradient(-45deg,#0B0F1A 0 4px,#121826 4px 8px);border-color:rgba(181,68,58,.45)}
+.os-person-pic.redacted i{font:700 7.5px "Roboto Mono",monospace;font-style:normal;letter-spacing:.5px;color:#F2EFE6;background:#B5443A;padding:2px 3px;transform:rotate(-12deg);box-shadow:0 1px 3px rgba(0,0,0,.6)}
+.os-person-pic.none svg{width:18px;height:18px;color:var(--dim2)}
