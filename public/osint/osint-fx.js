@@ -62,7 +62,6 @@
 
   var AMBIENT = false
   function buildLayers () {
-    fetch(SOUND_DIR + 'voice.mp3', { method: 'HEAD' }).then(function (r) { if (r.ok) A.voiceFile = SOUND_DIR + 'voice.mp3' }).catch(function () {})
     if (!AMBIENT) return
     var L = A.layers
     function layer (name) { var g = gain(0); g.connect(A.master); L[name] = { out: g, level: 0, synth: gain(1) }; L[name].synth.connect(g); return L[name].synth }
@@ -171,7 +170,7 @@
   }
   function paintPrompt () {
     var p = $('os-sound-prompt'); if (!p) return
-    p.classList.toggle('os-hidden', !FX.soundOn || running())
+    p.classList.toggle('os-hidden', !FX.soundOn || (running() && !FX.pendingVoice))
   }
   ;['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { window.addEventListener(ev, function () { if (FX.soundOn) unlock() }, { passive: true }) })
 
@@ -209,12 +208,30 @@
     for (var i = 0; i < pref.length; i++) { var v = vs.find(function (x) { return pref[i].test(x.name) || pref[i].test(x.lang) }); if (v) return v }
     return vs[0] || null
   }
+  var VOICE_EL = null
+  try { VOICE_EL = new Audio(SOUND_DIR + 'voice.mp3'); VOICE_EL.preload = 'auto'; VOICE_EL.volume = 1 } catch (e) {}
   function speak () {
     if (!FX.soundOn) return
-    if (!running()) { FX.pendingVoice = true; return }
-    staticBurst(0.35, 0.07)
-    ;[0, 0.12, 0.24].forEach(function (t, i) { beep(880 + i * 220, 0.35 + t, 0.08, 0.035) })
-    if (A.voiceFile) { var el = new Audio(A.voiceFile); setTimeout(function () { el.play().catch(function () {}) }, 700); return }
+    var live = running()
+    if (live) {
+      staticBurst(0.35, 0.07)
+      ;[0, 0.12, 0.24].forEach(function (t, i) { beep(880 + i * 220, 0.35 + t, 0.08, 0.035) })
+    }
+    if (VOICE_EL && !FX.noVoiceFile) {
+      setTimeout(function () {
+        try { VOICE_EL.currentTime = 0 } catch (e) {}
+        var p = VOICE_EL.play()
+        if (p && p.then) p.then(function () { FX.pendingVoice = false; paintPrompt() }, function (err) {
+          if (err && err.name === 'NotAllowedError') { FX.pendingVoice = true; paintPrompt() }
+          else { FX.noVoiceFile = true; if (running()) speakSynth() }
+        })
+      }, live ? 650 : 0)
+      return
+    }
+    if (!live) { FX.pendingVoice = true; paintPrompt(); return }
+    speakSynth()
+  }
+  function speakSynth () {
     if (!window.speechSynthesis) return
     try {
       speechSynthesis.cancel()
