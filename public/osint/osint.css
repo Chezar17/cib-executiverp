@@ -492,3 +492,11 @@ body.os-picking .os-inc-btn,body.os-drawing .os-inc-btn,body.os-pickmode .os-inc
 .os-inc-report{max-height:140px;overflow:auto;white-space:pre-wrap;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:rgba(2,4,9,.5);font-size:12px;line-height:1.55;color:#C8CDD8;scrollbar-width:thin}
 .os-inc-report.open{max-height:none}
 .os-inc-prev{border:1px solid rgba(158,43,58,.35);border-radius:9px;padding:10px 12px;background:rgba(158,43,58,.05)}
+
+/* ── Our own "are you sure?" box ── */
+#os-confirm{z-index:85}
+.os-confirm-box{width:min(420px,92vw);padding:18px 18px 14px;border:1px solid rgba(201,168,76,.28);border-radius:12px;background:#050913;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+.os-confirm-title{font:500 16px Oswald,sans-serif;letter-spacing:.5px;color:#F2EFE6;margin-bottom:8px}
+.os-confirm-box p{margin:0 0 16px;color:#AEB4C2;font-size:12.5px;line-height:1.5}
+.os-confirm-box p:empty{display:none}
+.os-confirm-box .os-row>*{flex:none}

@@ -720,13 +720,36 @@
     }).catch(function (e) { box.innerHTML = '<div class="os-help">' + esc(e.message) + '</div>' }))
   }
 
+  // Our own "are you sure?" box. (The browser's own box can be switched off in
+  // Chrome — then Delete seemed to do nothing.)
+  function askConfirm (title, text, okLabel) {
+    return new Promise(function (done) {
+      var box = $('os-confirm')
+      $('os-confirm-title').textContent = title
+      $('os-confirm-text').textContent = text || ''
+      $('os-confirm-ok').textContent = okLabel || 'Delete'
+      box.classList.remove('os-hidden')
+      var finish = function (v) { box.classList.add('os-hidden'); box.onclick = null; document.removeEventListener('keydown', key, true); done(v) }
+      var key = function (ev) { if (ev.key === 'Escape') { ev.stopPropagation(); finish(false) } if (ev.key === 'Enter') { ev.preventDefault(); finish(true) } }
+      document.addEventListener('keydown', key, true)
+      box.onclick = function (ev) {
+        if (ev.target.closest('#os-confirm-ok')) finish(true)
+        else if (ev.target.closest('#os-confirm-no') || ev.target === box) finish(false)
+      }
+      setTimeout(function () { $('os-confirm-ok').focus() }, 30)
+    })
+  }
+
   function removePlace (id, btn) {
     var p = place(id); if (!p) return
-    var extra = p.gang_id ? '\n\nThe gang profile itself is kept — it will show under “Gangs not on the map yet”.' : ''
-    if (!window.confirm('Delete "' + p.name + '" from the map?' + extra)) return
-    busy(btn, api('POST', 'delete', { query: '&id=' + encodeURIComponent(id) }).then(function () {
-      toast('Deleted from the map.'); closeCard(); return load()
-    })).catch(function (e) { toast(e.message, true) })
+    var extra = p.gang_id ? 'The gang profile itself is kept — it will show under “Gangs not on the map yet”.'
+      : p.is_incident ? 'Only the pin is removed from the map. The investigation report is NOT deleted and stays exactly as it is.' : ''
+    askConfirm('Delete "' + p.name + '" from the map?', extra, p.is_incident ? 'Delete pin' : 'Delete').then(function (yes) {
+      if (!yes) return
+      busy(btn, api('POST', 'delete', { query: '&id=' + encodeURIComponent(id) }).then(function () {
+        toast(p.is_incident ? 'Pin deleted. The investigation report is untouched.' : 'Deleted from the map.'); closeCard(); return load()
+      })).catch(function (e) { toast(e.message, true) })
+    })
   }
 
   // ── Lightbox ──────────────────────────────────────────────
@@ -1221,9 +1244,11 @@
   }
   function deleteZone (id, btn) {
     var z = zoneById(id); if (!z) return
-    if (!window.confirm('Delete the zone "' + z.name + '"?')) return
-    busy(btn, api('POST', 'area-delete', { query: '&id=' + encodeURIComponent(id) }).then(function () { return load() }))
-      .then(function () { closeZone(); toast('Zone deleted.') }).catch(function (e) { toast(e.message, true) })
+    askConfirm('Delete the zone "' + z.name + '"?', '').then(function (yes) {
+      if (!yes) return
+      busy(btn, api('POST', 'area-delete', { query: '&id=' + encodeURIComponent(id) }).then(function () { return load() }))
+        .then(function () { closeZone(); toast('Zone deleted.') }).catch(function (e) { toast(e.message, true) })
+    })
   }
 
   // resolves once the place's pin exists on the map (or after 2.5 s at most)
@@ -1535,8 +1560,10 @@
       var cd = ev.target.closest('[data-cdel]')
       if (cd && !cd.disabled) {
         var c = cat(cd.getAttribute('data-cdel'))
-        if (!window.confirm('Delete the category "' + c.name + '"?')) return
-        busy(cd, api('POST', 'category-delete', { query: '&id=' + encodeURIComponent(c.id) }).then(function () { toast('Category deleted.'); return load() })).then(paintCats).catch(function (e) { toast(e.message, true) })
+        askConfirm('Delete the category "' + c.name + '"?', '').then(function (yes) {
+          if (!yes) return
+          busy(cd, api('POST', 'category-delete', { query: '&id=' + encodeURIComponent(c.id) }).then(function () { toast('Category deleted.'); return load() })).then(paintCats).catch(function (e) { toast(e.message, true) })
+        })
       }
     })
 
