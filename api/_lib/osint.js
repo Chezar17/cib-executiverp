@@ -14,6 +14,8 @@
 //    POST upload            → upload one photo, returns its link         [Contribute]
 //    POST setting           → { public?, view?, water?, zones? }         [Super Admin]
 //    POST area-save / area-delete&id=   → drawn zones (gang territory, jurisdiction)  [Contribute own · Manage any]
+//    POST upload-link       → copies a pasted picture link into our storage   [Contribute]
+//    POST views-save        → the view buttons at the bottom of the map        [Manage]
 //    GET  homicides         → homicide reports that can get a pin                [Reports View + Contribute]
 //    GET  incident-for&report=  /  POST incident-save / incident-delete  → used by the report form
 //
@@ -228,6 +230,35 @@ function describeChanges (before, after, catName) {
   return out.length ? out : ['Saved without changes']
 }
 
+// ── Photo storage ─────────────────────────────────────────────
+function isOurPhoto (url) { return /\/storage\/v1\/object\/public\/osint-photos\//.test(url) }
+async function storePhoto (supabase, res, buf, kind) {
+  const now = new Date()
+  const ext = kind === 'jpeg' ? 'jpg' : kind
+  const path = now.getUTCFullYear() + '/' + String(now.getUTCMonth() + 1).padStart(2, '0') + '/' + randomBytes(12).toString('hex') + '.' + ext
+  const store = supabase.storage.from(PHOTO_BUCKET)
+  const { error } = await store.upload(path, buf, { contentType: 'image/' + kind, upsert: false, cacheControl: '31536000' })
+  if (error) {
+    const missing = /bucket|not found/i.test(error.message || '')
+    return res.status(missing ? 503 : 500).json({ error: missing ? 'Photo uploads are not switched on yet (run docs/sql/osint.sql in Supabase).' : 'Could not save the picture.' })
+  }
+  const { data } = store.getPublicUrl(path)
+  return res.status(200).json({ url: data.publicUrl })
+}
+const VIEW_ICONS = ['all', 'gang', 'police', 'skull', 'store', 'hospital', 'pin', 'star', 'zone', 'car', 'bar', 'house']
+function cleanViews (arr) {
+  if (!Array.isArray(arr)) fail('Invalid views.')
+  return arr.slice(0, 12).map((v) => {
+    const name = line(v && v.name, 30); if (!name) fail('Every view needs a name.')
+    return {
+      id: line(v.id, 30) || ('v' + randomBytes(4).toString('hex')), name,
+      icon: VIEW_ICONS.includes(v.icon) ? v.icon : 'pin',
+      cats: Array.isArray(v.cats) ? v.cats.slice(0, 60).map((x) => line(x, 40)).filter(Boolean) : [],
+      zones: Array.isArray(v.zones) ? v.zones.filter((k) => AREA_KINDS.includes(k)) : []
+    }
+  })
+}
+
 // ── Handler ───────────────────────────────────────────────────
 export async function handleOsint (req, res, deps = {}) {
   const supabase = deps.supabase || realGetSupabase()
@@ -245,7 +276,8 @@ export async function handleOsint (req, res, deps = {}) {
         superAdmin: !!(session && session.superAdmin),
         view: (await readSetting(supabase, 'osint_view')) || null,
         water: (await readSetting(supabase, 'osint_water')) || null,
-        zones: (await readSetting(supabase, 'osint_zones')) || []
+        zones: (await readSetting(supabase, 'osint_zones')) || [],
+        views: (await readSetting(supabase, 'osint_views')) || null
       })
     }
 
@@ -411,17 +443,38 @@ export async function handleOsint (req, res, deps = {}) {
       if (!m) fail('Only JPG, PNG or WEBP pictures can be uploaded.')
       const buf = Buffer.from(m[2], 'base64')
       if (buf.length > PHOTO_MAX_BYTES) fail('This picture is too large. Please use a smaller picture.')
-      const now = new Date()
-      const ext = m[1] === 'jpeg' ? 'jpg' : m[1]
-      const path = now.getUTCFullYear() + '/' + String(now.getUTCMonth() + 1).padStart(2, '0') + '/' + randomBytes(12).toString('hex') + '.' + ext
-      const store = supabase.storage.from(PHOTO_BUCKET)
-      const { error } = await store.upload(path, buf, { contentType: 'image/' + m[1], upsert: false, cacheControl: '31536000' })
-      if (error) {
-        const missing = /bucket|not found/i.test(error.message || '')
-        return res.status(missing ? 503 : 500).json({ error: missing ? 'Photo uploads are not switched on yet (run docs/sql/osint.sql in Supabase). You can paste a picture link instead.' : 'Could not upload the picture. You can paste a picture link instead.' })
-      }
-      const { data } = store.getPublicUrl(path)
-      return res.status(200).json({ url: data.publicUrl })
+      return storePhoto(supabase, res, buf, m[1])
+    }
+
+    // A pasted picture link (Discord links expire!) → the server keeps its own copy
+    if (req.method === 'POST' && action === 'upload-link') {
+      const b = req.body || {}
+      const url = cleanUrl(b.url)
+      if (!url || !/^https:\/\//i.test(url)) fail('Paste a full picture link starting with https://')
+      if (isOurPhoto(url)) return res.status(200).json({ url, kept: true })
+      let host
+      try { host = new URL(url).hostname.toLowerCase() } catch (_) { fail('That link is not valid.') }
+      if (/^(localhost|.*\.local|.*\.internal)$/.test(host) || /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.|\[)/.test(host)) fail('That link is not allowed.')
+      const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 9000)
+      let r
+      try { r = await (deps.fetch || fetch)(url, { signal: ctl.signal, redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 (ARGUS map picture copy)', Accept: 'image/*' } }) }
+      catch (_) { clearTimeout(timer); fail('Could not open that link. If it is a Discord link it may have expired — copy a fresh link or upload the picture.') }
+      clearTimeout(timer)
+      if (!r.ok) fail('That link did not give a picture (' + r.status + '). If it is a Discord link it may have expired — copy a fresh link or upload the picture.')
+      const type = String(r.headers.get('content-type') || '').toLowerCase()
+      const mt = /image\/(jpeg|jpg|png|webp|gif)/.exec(type)
+      if (!mt) fail('That link is not a picture.')
+      const buf = Buffer.from(await r.arrayBuffer())
+      if (buf.length > PHOTO_MAX_BYTES * 2) fail('That picture is too large (over 5 MB).')
+      return storePhoto(supabase, res, buf, mt[1] === 'jpg' ? 'jpeg' : mt[1])
+    }
+
+    // Views (the buttons at the bottom of the map) — Manage access
+    if (req.method === 'POST' && action === 'views-save') {
+      if (level < 3) return res.status(403).json({ error: levelMessage(SECTION, 3) })
+      const views = cleanViews((req.body || {}).views)
+      await saveSetting(supabase, 'osint_views', views, session.badge)
+      return res.status(200).json({ views })
     }
 
     if (req.method === 'POST' && action === 'save') {

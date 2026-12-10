@@ -125,6 +125,8 @@
     return api('GET', 'list').then(function (d) {
       S.cats = d.categories || []; S.places = d.places || []; S.gangs = d.gangs || []; S.unpinned = d.unpinned || []
       S.zones = d.areas || []; S.seesReports = !!d.seesReports
+      S.views = (S.cfg && Array.isArray(S.cfg.views) && S.cfg.views.length) ? S.cfg.views : defaultViews()
+      paintViews()
       drawZones(true)
       $('os-locked').classList.add('os-hidden')
       paintChips(); paintAreas(); paintActive(); paintList(); syncPins()
@@ -141,6 +143,7 @@
   // ── Filters + list ────────────────────────────────────────
   function matches (p) {
     var f = S.filters
+    if (S.viewCats && !S.viewCats.has(String(p.category_id))) return false
     if (f.cats.size && !f.cats.has(String(p.category_id))) return false
     if (f.area && (p.area || '') !== f.area) return false
     if (f.vis && p.visibility !== f.vis) return false
@@ -193,6 +196,7 @@
   var ZONE_KIND = { gang: 'Gang territory', jurisdiction: 'Jurisdiction', other: 'Zone' }
   function zoneShown (z) {
     var q = S.filters.q
+    if (S.viewZones && S.viewZones.indexOf(z.kind) < 0) return false
     if (S.filters.vis && z.visibility !== S.filters.vis) return false
     if (!q) return true
     var g = z.gang_id ? gang(z.gang_id) : null
@@ -935,7 +939,9 @@
     var body = { id: e.id, category_id: e.category_id, name: e.name.trim(), area: e.area, description: e.description, details: e.details.filter(function (d) { return d.k.trim() && d.v.trim() }),
       tags: e.tags, photos: e.photos, pos: e.pos, eye: e.eye, pin_icon: e.pin_icon || null, visibility: e.visibility, verified_at: e.verified_at || null, gang_id: e.gang_id || null, gang: cat(e.category_id).is_gang ? e.gang : undefined, report_id: e.report_id || null }
     var id
-    busy(btn, api('POST', 'save', { body: body })
+    var logoUrl = body.gang && body.gang.logo_url
+    busy(btn, (logoUrl && /^https:/i.test(logoUrl) ? copyLink(logoUrl).then(function (u) { body.gang.logo_url = u }) : Promise.resolve())
+      .then(function () { return api('POST', 'save', { body: body }) })
       .then(function (d) { id = d.place.id; return load() })
       .then(function () { return waitForPin(id) })
     ).then(function () {
@@ -946,6 +952,48 @@
     }).catch(function (er) {
       toast(er.message, true)
     })
+  }
+
+  // ── View buttons (bottom middle): show one kind of thing at a time ──
+  var VIEW_SVG = { all: 'M4 6h16M4 12h16M4 18h16', police: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z', hospital: 'M4 8h16v13H4z M12 11v6 M9 14h6', store: 'M4 9l1.5-5h13L20 9 M4 9h16v1a3 3 0 0 1-5.3 2 3 3 0 0 1-5.4 0A3 3 0 0 1 4 10z M5 12v9h14v-9' }
+  function viewIcon (k) { return VIEW_SVG[k] ? '<svg viewBox="0 0 24 24"><path d="' + VIEW_SVG[k] + '"/></svg>' : icon(k) }
+  function defaultViews () {
+    var by = function (fn) { return S.cats.filter(fn).map(function (c) { return String(c.id) }) }
+    var plain = function (c) { return !c.is_gang && !c.is_incident }
+    return [
+      { id: 'gangs', name: 'Gangs', icon: 'gang', cats: by(function (c) { return c.is_gang }), zones: ['gang'] },
+      { id: 'law', name: 'Law enforcement', icon: 'police', cats: by(function (c) { return plain(c) && /police|sheriff|law|ranger|fib|swat|state patrol|cib|lspd|lscs|sasp/i.test(c.name) }), zones: ['jurisdiction'] },
+      { id: 'homicides', name: 'Homicides', icon: 'skull', cats: by(function (c) { return c.is_incident }), zones: [] },
+      { id: 'business', name: 'Businesses', icon: 'store', cats: by(function (c) { return plain(c) && /restaurant|store|shop|gas|clothing|bar|night ?club|mechanic|bank|caf|diner|dealer/i.test(c.name) && !/motorcycle|police/i.test(c.name) }), zones: [] },
+      { id: 'medical', name: 'Medical', icon: 'hospital', cats: by(function (c) { return plain(c) && /hospital|medical|clinic|ems|health|pharmac/i.test(c.name) }), zones: [] }
+    ]
+  }
+  function viewVisible (v) {
+    if (v.cats.some(function (id) { var c = cat(id); return c && c.is_incident }) && !S.seesReports && v.cats.every(function (id) { var c = cat(id); return c && c.is_incident })) return false
+    return v.cats.length || v.zones.length
+  }
+  function paintViews () {
+    var bar = $('os-views'); if (!bar) return
+    var vs = (S.views || []).filter(viewVisible)
+    bar.innerHTML = '<button type="button" class="os-view' + (!S.view ? ' on' : '') + '" data-view="">' + viewIcon('all') + '<span>All</span></button>' +
+      vs.map(function (v) { return '<button type="button" class="os-view' + (S.view === v.id ? ' on' : '') + '" data-view="' + esc(v.id) + '">' + viewIcon(v.icon) + '<span>' + esc(v.name) + '</span></button>' }).join('')
+    bar.classList.toggle('os-hidden', !vs.length)
+  }
+  function applyView (id) {
+    var v = id ? (S.views || []).find(function (x) { return x.id === id }) : null
+    if (!v || S.view === id) { S.view = null; S.viewCats = null; S.viewZones = null }
+    else { S.view = v.id; S.viewCats = new Set(v.cats.map(String)); S.viewZones = v.zones.slice() }
+    paintViews(); refresh(); drawZones(true)
+    if (S.sel && !shown().some(function (p) { return String(p.id) === S.sel })) closeCard()
+    if (S.zoneSel) { var z = zoneById(S.zoneSel); if (z && !zoneShown(z)) closeZone() }
+  }
+
+  // ── Pasted picture links → the server keeps its own copy ──
+  // (Discord and similar links expire or only work in your own browser.)
+  function isOurPhoto (u) { return /\/storage\/v1\/object\/public\/osint-photos\//.test(u) }
+  function copyLink (u) {
+    if (isOurPhoto(u)) return Promise.resolve(u)
+    return api('POST', 'upload-link', { body: { url: u } }).then(function (d) { return d.url })
   }
 
   // ── Homicide reports (for incident pins) ──────────────────
@@ -1148,8 +1196,34 @@
 
   // ── Categories (Manage) ───────────────────────────────────
   var catEdit = null
-  function openCats () { catEdit = null; paintCats(); $('os-cats').classList.remove('os-hidden') }
+  function openCats () { catEdit = null; viewsEdit = null; paintCats(); $('os-cats').classList.remove('os-hidden') }
+  var viewsEdit = null
+  function paintViewsEditor () {
+    var ZK = { gang: 'Gang territory', jurisdiction: 'Jurisdiction', other: 'Other zones' }
+    var h = '<div class="os-p-head"><div class="os-p-title"><h2>Views</h2><div>The buttons at the bottom of the map</div></div><button type="button" class="os-x" data-cclose aria-label="Close">×</button></div><div class="os-p-body">'
+    h += viewsEdit.map(function (v, i) {
+      return '<div class="os-vrow" data-vi="' + i + '"><div class="os-row" style="gap:6px;align-items:center">' +
+        '<input class="os-vname" data-vname="' + i + '" value="' + esc(v.name) + '" maxlength="30" placeholder="View name"/>' +
+        '<select data-vicon="' + i + '">' + ['gang', 'police', 'skull', 'store', 'hospital', 'pin', 'star', 'zone', 'car', 'bar', 'house'].map(function (k) { return '<option' + (v.icon === k ? ' selected' : '') + '>' + k + '</option>' }).join('') + '</select>' +
+        '<button type="button" class="os-mini" data-vup="' + i + '" title="Move left"' + (i ? '' : ' disabled') + '>↑</button>' +
+        '<button type="button" class="os-mini" data-vdel="' + i + '" title="Delete view">×</button></div>' +
+        '<div class="os-vchecks">' + S.cats.map(function (c) { return '<label><input type="checkbox" data-vcat="' + i + ':' + esc(c.id) + '"' + (v.cats.indexOf(String(c.id)) >= 0 ? ' checked' : '') + '/> ' + esc(c.name) + '</label>' }).join('') + '</div>' +
+        '<div class="os-vchecks zones">' + Object.keys(ZK).map(function (k) { return '<label><input type="checkbox" data-vzone="' + i + ':' + k + '"' + (v.zones.indexOf(k) >= 0 ? ' checked' : '') + '/> ' + ZK[k] + '</label>' }).join('') + '</div></div>'
+    }).join('') + (viewsEdit.length ? '' : '<div class="os-empty">No views. Add one below.</div>')
+    h += '</div><div class="os-p-foot"><button type="button" class="os-btn os-btn-gold" data-vsave>Save views</button><button type="button" class="os-btn" data-vnew>+ New view</button><button type="button" class="os-btn" data-vreset>Starting set</button><button type="button" class="os-btn" data-vback>Back</button></div>'
+    $('os-cats-box').innerHTML = h
+  }
+  function readViewsEditor () {
+    if (!viewsEdit) return
+    viewsEdit.forEach(function (v, i) {
+      var n = document.querySelector('[data-vname="' + i + '"]'); if (n) v.name = n.value
+      var ic = document.querySelector('[data-vicon="' + i + '"]'); if (ic) v.icon = ic.value
+      v.cats = Array.prototype.filter.call(document.querySelectorAll('[data-vcat^="' + i + ':"]'), function (x) { return x.checked }).map(function (x) { return x.getAttribute('data-vcat').split(':')[1] })
+      v.zones = Array.prototype.filter.call(document.querySelectorAll('[data-vzone^="' + i + ':"]'), function (x) { return x.checked }).map(function (x) { return x.getAttribute('data-vzone').split(':')[1] })
+    })
+  }
   function paintCats () {
+    if (viewsEdit) return paintViewsEditor()
     var h = '<div class="os-p-head"><div class="os-p-title"><h2>Categories</h2><div>What kinds of places can be added</div></div><button type="button" class="os-x" data-cclose aria-label="Close">×</button></div><div class="os-p-body">'
     if (catEdit) {
       var c = catEdit
@@ -1168,7 +1242,7 @@
           (c.is_gang ? ' · gang' : '') + (c.restricted ? ' · starts restricted' : '') + '</span></span>' +
           '<button type="button" class="os-btn" data-cedit="' + esc(c.id) + '">Edit</button>' +
           '<button type="button" class="os-btn os-btn-red" data-cdel="' + esc(c.id) + '"' + (n ? ' disabled title="Move or remove its places first"' : '') + '>Delete</button></div>'
-      }).join('') + '</div><div class="os-p-foot"><button type="button" class="os-btn os-btn-gold" data-cnew>+ New category</button></div>'
+      }).join('') + '</div><div class="os-p-foot"><button type="button" class="os-btn os-btn-gold" data-cnew>+ New category</button><button type="button" class="os-btn" data-vopen>Views (bottom buttons)</button></div>'
     }
     $('os-cats-box').innerHTML = h
   }
@@ -1214,6 +1288,7 @@
     })
     $('os-add').addEventListener('click', function () { closeZone(); closeZoneEditor(true); openEditor(null) })
     $('os-draw-btn').addEventListener('click', function () { startDraw(true) })
+    $('os-views').addEventListener('click', function (ev) { var b = ev.target.closest('[data-view]'); if (b) applyView(b.getAttribute('data-view')) })
     $('os-draw-undo').addEventListener('click', function () { if (S.drawing) { S.drawing.pts.pop(); paintDrawBar(); drawZones(true) } })
     $('os-draw-finish').addEventListener('click', finishDraw)
     $('os-draw-shape').addEventListener('click', function () { if (S.drawing) { S.drawing.closed = !S.drawing.closed; paintDrawBar(); drawZones(true) } })
@@ -1332,17 +1407,16 @@
         readEditor()
         var pu = ($('ed-pin-url').value || '').trim()
         if (!/^https:\/\/\S+$/i.test(pu)) return toast('Paste a full picture link starting with https://', true)
-        var test = new Image()
-        test.onload = function () { if (S.editing) { S.editing.pin_icon = pu; paintEditor(); toast('Pin picture added. Remember to save.') } }
-        test.onerror = function () { toast('That link doesn’t open as a picture. Check it and try again.', true) }
-        test.src = pu
+        busy(b, copyLink(pu)).then(function (url) { if (S.editing) { S.editing.pin_icon = url; paintEditor(); toast('Pin picture saved. Remember to save the place.') } })
+          .catch(function (er) { toast(er.message, true) })
       }
       else if (k === 'add-detail') { readEditor(); e.details.push({ k: '', v: '' }); paintEditor(); var nk = document.querySelector('[data-dk="' + (e.details.length - 1) + '"]'); if (nk) { nk.focus(); nk.scrollIntoView({ block: 'nearest' }) } }
       else if (k === 'add-photo') {
         readEditor()
         var u = $('ed-photo-url').value.trim()
         if (!/^https:\/\/\S+$/i.test(u)) return toast('Paste a full picture link starting with https://', true)
-        e.photos.push({ url: u, caption: '' }); paintEditor()
+        busy(b, copyLink(u)).then(function (url) { if (S.editing) { S.editing.photos.push({ url: url, caption: '' }); paintEditor(); toast('Picture saved. Remember to save the place.') } })
+          .catch(function (er) { toast(er.message, true) })
       } else if (k === 'save') save()
     })
     ed.addEventListener('keydown', function (ev) {
@@ -1381,6 +1455,24 @@
 
     $('os-cats').addEventListener('click', function (ev) {
       if (ev.target === $('os-cats') || ev.target.closest('[data-cclose]')) return $('os-cats').classList.add('os-hidden')
+      if (ev.target.closest('[data-vopen]')) { viewsEdit = JSON.parse(JSON.stringify(S.views || [])); return paintCats() }
+      if (viewsEdit) {
+        if (ev.target.closest('[data-vback]')) { viewsEdit = null; return paintCats() }
+        if (ev.target.closest('[data-vnew]')) { readViewsEditor(); viewsEdit.push({ id: '', name: 'New view', icon: 'pin', cats: [], zones: [] }); return paintCats() }
+        if (ev.target.closest('[data-vreset]')) { viewsEdit = defaultViews(); return paintCats() }
+        var vu = ev.target.closest('[data-vup]'); if (vu && !vu.disabled) { readViewsEditor(); var i0 = +vu.getAttribute('data-vup'); viewsEdit.splice(i0 - 1, 0, viewsEdit.splice(i0, 1)[0]); return paintCats() }
+        var vd = ev.target.closest('[data-vdel]'); if (vd) { readViewsEditor(); viewsEdit.splice(+vd.getAttribute('data-vdel'), 1); return paintCats() }
+        var vs = ev.target.closest('[data-vsave]')
+        if (vs) {
+          readViewsEditor()
+          return busy(vs, api('POST', 'views-save', { body: { views: viewsEdit } })).then(function (d) {
+            S.cfg.views = d.views; S.views = d.views; viewsEdit = null
+            if (S.view && !S.views.some(function (v) { return v.id === S.view })) applyView('')
+            paintViews(); paintCats(); toast('Views saved.')
+          }).catch(function (e) { toast(e.message, true) })
+        }
+        return
+      }
       if (ev.target.closest('[data-cnew]')) { catEdit = { name: '', icon: 'pin', color: '#C9A84C', template: [], sort: 100 }; return paintCats() }
       if (ev.target.closest('[data-cback]')) { catEdit = null; return paintCats() }
       if (ev.target.closest('[data-csave]')) return saveCat()

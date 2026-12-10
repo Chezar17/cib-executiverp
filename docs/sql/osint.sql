@@ -108,7 +108,9 @@ on conflict (id) do nothing;
 -- ============================================================
 
 -- Homicide incident pins point at an Investigation Report
-alter table osint_places     add column if not exists report_id bigint;
+alter table osint_places     add column if not exists report_id text;
+-- (first v12 version made it a number column; report ids are text, so make sure it's text)
+alter table osint_places     alter column report_id type text using report_id::text;
 alter table osint_categories add column if not exists is_incident boolean not null default false;
 create index if not exists osint_places_report on osint_places(report_id) where is_deleted = false;
 

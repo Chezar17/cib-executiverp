@@ -448,3 +448,20 @@ body.os-pickmode #os-side,body.os-pickmode #os-card,body.os-pickmode #os-editor,
 
 #os-add{flex:1 0 100%}
 #os-draw-btn,#os-cats-btn{flex:1}
+
+/* ── View buttons (bottom middle, above the credit) ── */
+.os-views{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);z-index:4;display:flex;gap:4px;padding:4px;border:1px solid rgba(201,168,76,.22);border-radius:22px;background:rgba(5,9,19,.92);box-shadow:0 6px 22px rgba(0,0,0,.45);max-width:calc(100vw - 720px);overflow-x:auto;scrollbar-width:none}
+.os-view{display:flex;align-items:center;gap:6px;padding:6px 12px 6px 9px;border:1px solid transparent;border-radius:18px;background:transparent;color:#AEB4C2;cursor:pointer;font:500 10.5px "Roboto Mono",monospace;letter-spacing:1px;text-transform:uppercase;white-space:nowrap;transition:all .15s}
+.os-view svg{width:14px;height:14px}
+.os-view:hover{color:var(--gold2);background:rgba(201,168,76,.06)}
+.os-view.on{color:#05070D;background:var(--gold2);border-color:var(--gold2)}
+body.os-picking .os-views,body.os-drawing .os-views,body.os-pickmode .os-views{display:none}
+@media (max-width:1180px){.os-views{max-width:calc(100vw - 380px)}}
+@media (max-width:760px){.os-views{max-width:calc(100vw - 20px);bottom:30px}.os-view span{display:none}}
+/* views editor */
+.os-vrow{padding:10px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px}
+.os-vname{flex:1;padding:7px 8px;border:1px solid var(--line);border-radius:6px;background:#060B17;outline:none}
+.os-vrow select{padding:7px;border:1px solid var(--line);border-radius:6px;background:#060B17}
+.os-vchecks{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:11.5px;color:#C8CDD8}
+.os-vchecks.zones{padding-top:6px;border-top:1px dashed var(--line);color:#AEB4C2}
+.os-vchecks label{display:flex;align-items:center;gap:5px;cursor:pointer}
