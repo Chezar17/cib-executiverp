@@ -1,9 +1,9 @@
 // ============================================================
 //  OSINT · State of San Andreas — intro, satellite look, sound
-//  - Intro: the loading screen glitches out, the IDUS mark glitches in,
+//  - Intro: the loading screen glitches out, the ARGUS mark glitches in,
 //    a robot voice announces the system, then the map appears.
 //  - Satellite look: a see-through "live feed" screen over the 3D map.
-//  - Ambient sound that follows the camera (sky / city / hills / sea).
+//  - (Ambient background sound is built in but switched off: AMBIENT = false.)
 //  Sounds are built here in the page. To use real recordings instead,
 //  put files in public/osint/sounds/: wind.mp3, birds.mp3, city.mp3,
 //  forest.mp3, sea.mp3 and voice.mp3 (the intro voice). Each file found
@@ -13,7 +13,7 @@
   'use strict'
   var $ = function (id) { return document.getElementById(id) }
   var LS = { get: function (k) { try { return localStorage.getItem(k) } catch (e) { return null } }, set: function (k, v) { try { localStorage.setItem(k, v) } catch (e) {} } }
-  var VOICE_LINE = 'I. D. U. S. Intelligent Direction Unification System. Online. State of San Andreas.'
+  var VOICE_LINE = 'ARGUS online.'
   // The built-in sounds keep only the soft, natural-sounding beds (wind, sea, traffic hum, leaves).
   // Made-up chirps, gulls, horns, sirens and crickets sounded fake, so they only come from real recordings.
   var FAKE_EXTRAS = false
@@ -74,7 +74,10 @@
   function active (name) { return running() && A.layers[name] && A.layers[name].level > 0.04 && !A.files[name] }
 
   // ── The five sound layers ──────────────────────────────────
+  var AMBIENT = false        // background (ambient) sound switched off: only the intro voice and beeps play
   function buildLayers () {
+    fetch(SOUND_DIR + 'voice.mp3', { method: 'HEAD' }).then(function (r) { if (r.ok) A.voiceFile = SOUND_DIR + 'voice.mp3' }).catch(function () {})
+    if (!AMBIENT) return
     var L = A.layers
     function layer (name) { var g = gain(0); g.connect(A.master); L[name] = { out: g, level: 0, synth: gain(1) }; L[name].synth.connect(g); return L[name].synth }
 
@@ -158,7 +161,6 @@
         if (running()) el.play().catch(function () {})
       }).catch(function () {})
     })
-    fetch(SOUND_DIR + 'voice.mp3', { method: 'HEAD' }).then(function (r) { if (r.ok) A.voiceFile = SOUND_DIR + 'voice.mp3' }).catch(function () {})
   }
 
   function applyMix () {
@@ -265,13 +267,13 @@
     loader.classList.add('glitch')
     if (running()) staticBurst(0.5, 0.09)
     setTimeout(function () {
-      // 2. the IDUS mark glitches in
+      // 2. the ARGUS mark glitches in
       box.classList.remove('os-hidden'); void box.offsetWidth; box.classList.add('in')
       reveal()
       loader.classList.remove('glitch')
       speak()
       box.onclick = function () { finish() }          // click to skip
-      setTimeout(finish, window.__osSkipIntro ? 0 : reduced ? 1200 : 4300)
+      setTimeout(finish, window.__osSkipIntro ? 0 : reduced ? 1200 : 3400)
     }, reduced ? 50 : 520)
   }
 
@@ -297,7 +299,6 @@
     set('hud-grid', pad(r.x, 5) + ' / ' + pad(r.y, 5))
     set('hud-alt', pad(r.alt, 4) + ' M')
     set('hud-hdg', pad(((r.heading % 360) + 360) % 360, 3) + '°')
-    set('hud-zone', r.zone)
   }
   setInterval(function () {
     var e = $('hud-time'); if (!e) return

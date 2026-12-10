@@ -13,6 +13,9 @@
 //    POST category-delete&id=                                            [Manage]
 //    POST upload            → upload one photo, returns its link         [Contribute]
 //    POST setting           → { public?, view?, water?, zones? }         [Super Admin]
+//    POST area-save / area-delete&id=   → drawn zones (gang territory, jurisdiction)  [Contribute own · Manage any]
+//    GET  homicides         → homicide reports that can get a pin                [Reports View + Contribute]
+//    GET  incident-for&report=  /  POST incident-save / incident-delete  → used by the report form
 //
 //  Access (User Management → Access Control):
 //    "OSINT · State of San Andreas map" View = see the map · Contribute/Manage = add & edit
@@ -36,11 +39,16 @@ const T_PLACE = 'osint_places'
 const T_HISTORY = 'osint_history'
 const T_SETTINGS = 'site_settings'
 const T_GANGS = 'gangs'
+const T_AREA = 'osint_areas'
+const T_REPORTS = 'investigation_reports'
+const AREA_KINDS = ['gang', 'jurisdiction', 'other']
+const HOMICIDE_RE = /homicide|murder/i
+const REPORT_LINK = '/reports/form/report-form.html?id='
 const SECTION = 'osint'
 const SECTION_RESTRICTED = 'osint_restricted'
 const PHOTO_BUCKET = 'osint-photos'
 const PHOTO_MAX_BYTES = 2500000
-const ICONS = ['pin', 'gang', 'restaurant', 'gas', 'store', 'clothing', 'bar', 'hospital', 'police', 'mechanic', 'bank', 'house', 'car', 'weapon', 'drug', 'star']
+const ICONS = ['pin', 'skull', 'gang', 'restaurant', 'gas', 'store', 'clothing', 'bar', 'hospital', 'police', 'mechanic', 'bank', 'house', 'car', 'weapon', 'drug', 'star']
 const THREATS = ['critical', 'high', 'medium', 'low']
 
 export class OsintError extends Error {}
@@ -52,6 +60,7 @@ async function whoIs (req, deps) {
   try { return await get(req) } catch (_) { return null }
 }
 function levelOf (s) { return (s && s.access && s.access.sections && s.access.sections[SECTION]) || 0 }
+function reportsLevel (s) { return (s && s.access && s.access.sections && s.access.sections.reports) || 0 }
 function seesRestricted (s) {
   if (!s) return false
   const a = (s.access && s.access.sections) || {}
@@ -130,10 +139,36 @@ function placeOut (p, cats) {
   return {
     id: p.id, category_id: p.category_id, gang_id: p.gang_id || null, name: p.name, area: p.area || '',
     description: p.description || '', details: p.details || [], tags: p.tags || [], photos: p.photos || [],
-    pos: p.pos || null, eye: p.eye || null, pin_icon: p.pin_icon || '', visibility: p.visibility || 'public', verified_at: p.verified_at || null,
+    pos: p.pos || null, eye: p.eye || null, pin_icon: p.pin_icon || '', report_id: p.report_id || null, visibility: p.visibility || 'public', verified_at: p.verified_at || null,
     created_by: p.created_by || null, created_by_name: p.created_by_name || null, created_at: p.created_at,
-    updated_by_name: p.updated_by_name || null, updated_at: p.updated_at, is_gang: !!(c && c.is_gang)
+    updated_by_name: p.updated_by_name || null, updated_at: p.updated_at, is_gang: !!(c && c.is_gang), is_incident: !!(c && c.is_incident)
   }
+}
+
+// Homicide incident pins: people who can't see Investigation Reports only get "Homicide incident" + the date
+function incidentOut (p, report, canSeeReports) {
+  const date = report ? report.date_of_offense || null : null
+  if (canSeeReports && report) {
+    return { ...p, name: report.case_title || p.name, incident: { report_id: report.id, case_number: report.case_number || '', title: report.case_title || '', date, status: report.case_status || '', offense: report.offense_type || '', link: REPORT_LINK + encodeURIComponent(report.id) } }
+  }
+  return { ...p, name: 'Homicide incident', area: '', description: '', details: [], tags: [], photos: [], pin_icon: '', report_id: null, created_by: null, created_by_name: null, updated_by_name: null, incident: { date } }
+}
+
+function areaOut (a) {
+  return {
+    id: a.id, name: a.name, kind: a.kind || 'other', color: a.color || '#C9A84C', gang_id: a.gang_id || null, notes: a.notes || '',
+    points: Array.isArray(a.points) ? a.points : [], closed: a.closed !== false, visibility: a.visibility || 'public',
+    created_by: a.created_by || null, updated_by_name: a.updated_by_name || null, updated_at: a.updated_at
+  }
+}
+function cleanPoints (arr) {
+  if (!Array.isArray(arr) || arr.length < 2 || arr.length > 400) fail('A zone needs at least 2 points (and at most 400).')
+  return arr.map((q) => { if (!Array.isArray(q) || q.length !== 3) fail('Invalid zone point.'); return q.map(num) })
+}
+async function homicideReports (supabase) {
+  const { data, error } = await supabase.from(T_REPORTS).select('id,case_number,case_title,offense_type,date_of_offense,case_status,is_deleted').eq('is_deleted', false).limit(2000)
+  if (error) throw error
+  return (data || []).filter((r) => HOMICIDE_RE.test(r.offense_type || ''))
 }
 function gangOut (g) {
   return {
@@ -224,7 +259,24 @@ export async function handleOsint (req, res, deps = {}) {
       if (!restricted) q = q.eq('visibility', 'public')
       const { data: places, error: e2 } = await q
       if (e2) throw e2
-      const out = (places || []).map((p) => placeOut(p, cats || []))
+      let out = (places || []).map((p) => placeOut(p, cats || []))
+      // homicide incidents: add the report summary (or hide it)
+      const incIds = out.filter((p) => p.is_incident && p.report_id).map((p) => p.report_id)
+      if (out.some((p) => p.is_incident)) {
+        let reps = []
+        if (incIds.length) { const { data: r } = await supabase.from(T_REPORTS).select('id,case_number,case_title,offense_type,date_of_offense,case_status,is_deleted').in('id', incIds); reps = (r || []).filter((x) => !x.is_deleted) }
+        const seeRep = reportsLevel(session) >= 1
+        out = out.filter((p) => !p.is_incident || reps.some((r) => String(r.id) === String(p.report_id)))   // report deleted → pin hidden
+          .map((p) => p.is_incident ? incidentOut(p, reps.find((r) => String(r.id) === String(p.report_id)), seeRep) : p)
+      }
+      // drawn zones (gang territory, jurisdiction…)
+      let areas = []
+      try {
+        let qa = supabase.from(T_AREA).select('*').eq('is_deleted', false).order('name', { ascending: true })
+        if (!restricted) qa = qa.eq('visibility', 'public')
+        const { data: ar, error: ea } = await qa
+        if (!ea) areas = (ar || []).map(areaOut)
+      } catch (_) {}
       // Gang profiles for gang places (and gangs not pinned yet, for editors)
       let gangs = []
       const needIds = out.filter((p) => p.gang_id).map((p) => p.gang_id)
@@ -234,8 +286,10 @@ export async function handleOsint (req, res, deps = {}) {
       }
       const pinned = new Set(out.map((p) => String(p.gang_id || '')))
       return res.status(200).json({
-        categories: (cats || []).map((c) => ({ id: c.id, name: c.name, icon: c.icon, color: c.color, is_gang: !!c.is_gang, restricted: !!c.restricted, template: c.template || [], sort: c.sort })),
+        categories: (cats || []).map((c) => ({ id: c.id, name: c.name, icon: c.icon, color: c.color, is_gang: !!c.is_gang, is_incident: !!c.is_incident, restricted: !!c.restricted, template: c.template || [], sort: c.sort })),
         places: out,
+        areas,
+        seesReports: reportsLevel(session) >= 1,
         gangs,
         unpinned: level >= 2 ? gangs.filter((g) => !pinned.has(String(g.id))).map((g) => g.id) : []
       })
@@ -257,11 +311,98 @@ export async function handleOsint (req, res, deps = {}) {
 
     if (level < 2) return res.status(403).json({ error: levelMessage(SECTION, 2) })
 
+    // ── Homicide reports that can get a pin (Investigation Reports access needed) ──
+    if (req.method === 'GET' && action === 'homicides') {
+      if (reportsLevel(session) < 1) return res.status(403).json({ error: 'You need access to Investigation Reports.' })
+      const reps = await homicideReports(supabase)
+      const { data: pins } = await supabase.from(T_PLACE).select('id,report_id').eq('is_deleted', false)
+      return res.status(200).json({ reports: reps.map((r) => ({ id: r.id, case_number: r.case_number || '', title: r.case_title || '', date: r.date_of_offense || null, pinned: (pins || []).find((x) => String(x.report_id) === String(r.id))?.id || null })) })
+    }
+    if (req.method === 'GET' && action === 'incident-for') {
+      if (reportsLevel(session) < 1) return res.status(403).json({ error: 'You need access to Investigation Reports.' })
+      const rid = line(req.query.report, 40)
+      const { data } = await supabase.from(T_PLACE).select('*').eq('report_id', rid).eq('is_deleted', false).maybeSingle()
+      return res.status(200).json({ place: data ? { id: data.id, pos: data.pos, eye: data.eye, visibility: data.visibility } : null })
+    }
+    // used by the Investigation Report form: one pin per homicide report
+    if (req.method === 'POST' && (action === 'incident-save' || action === 'incident-delete')) {
+      if (reportsLevel(session) < 1) return res.status(403).json({ error: 'You need access to Investigation Reports.' })
+      const b = req.body || {}
+      const rid = line(b.report_id, 40)
+      const { data: rep } = await supabase.from(T_REPORTS).select('id,case_title,offense_type,is_deleted').eq('id', rid).maybeSingle()
+      if (!rep || rep.is_deleted) fail('That investigation report was not found.')
+      const { data: existing } = await supabase.from(T_PLACE).select('*').eq('report_id', rid).eq('is_deleted', false).maybeSingle()
+      const now = new Date().toISOString()
+      if (action === 'incident-delete') {
+        if (existing) {
+          if (!canModify(session, SECTION, existing.created_by)) return res.status(403).json({ error: OWN_ONLY_MSG })
+          await supabase.from(T_PLACE).update({ is_deleted: true, updated_by: session.badge, updated_by_name: session.name || null, updated_at: now }).eq('id', existing.id)
+          await recordHistory(supabase, String(existing.id), session, 'delete', ['Removed the homicide pin from the report'], T_HISTORY)
+        }
+        return res.status(200).json({ ok: true })
+      }
+      if (!HOMICIDE_RE.test(rep.offense_type || '')) fail('Only homicide reports can have a location pin for now.')
+      const pos = point(b.pos); if (!pos) fail('Pick the location on the map first.')
+      const { data: cats } = await supabase.from(T_CAT).select('*')
+      const cat = (cats || []).find((c) => c.is_incident)
+      if (!cat) fail('The Homicide category is missing. Run docs/sql/osint.sql in Supabase.')
+      const row = { category_id: cat.id, report_id: rep.id, name: rep.case_title || 'Homicide incident', pos, eye: point(b.eye), visibility: b.visibility === 'public' ? 'public' : 'restricted', gang_id: null }
+      let saved
+      if (existing) {
+        if (!canModify(session, SECTION, existing.created_by) && level < 2) return res.status(403).json({ error: OWN_ONLY_MSG })
+        saved = await writeResilient((x) => supabase.from(T_PLACE).update(x).eq('id', existing.id).select('*').single(), { ...row, updated_by: session.badge, updated_by_name: session.name || null, updated_at: now })
+        await recordHistory(supabase, String(saved.id), session, 'edit', ['Changed the homicide pin from the report'], T_HISTORY)
+      } else {
+        saved = await writeResilient((x) => supabase.from(T_PLACE).insert([x]).select('*').single(), { ...row, details: [], tags: [], photos: [], is_deleted: false, created_by: session.badge, created_by_name: session.name || null, created_at: now, updated_by: session.badge, updated_by_name: session.name || null, updated_at: now })
+        await recordHistory(supabase, String(saved.id), session, 'create', ['Added the homicide pin from the report'], T_HISTORY)
+      }
+      return res.status(200).json({ place: { id: saved.id, pos: saved.pos, visibility: saved.visibility } })
+    }
+
     if (req.method === 'GET' && action === 'history') {
       const id = line(req.query.id, 40)
       const { data, error } = await supabase.from(T_HISTORY).select('*').eq('report_id', id).order('id', { ascending: false }).limit(100)
       if (error) throw error
       return res.status(200).json({ history: data || [] })
+    }
+
+    // ── Drawn zones ──
+    if (req.method === 'POST' && action === 'area-save') {
+      const b = req.body || {}
+      const name = line(b.name, 120); if (!name) fail('The zone needs a name.')
+      const row = {
+        name, kind: AREA_KINDS.includes(b.kind) ? b.kind : 'other', color: cleanColor(b.color), notes: para(b.notes, 8000) || null,
+        gang_id: b.kind === 'gang' && b.gang_id ? b.gang_id : null, points: cleanPoints(b.points), closed: b.closed !== false,
+        visibility: b.visibility === 'restricted' ? 'restricted' : 'public'
+      }
+      if (row.closed && row.points.length < 3) fail('A shaded zone needs at least 3 points.')
+      const now = new Date().toISOString()
+      let saved
+      if (b.id) {
+        const { data: before } = await supabase.from(T_AREA).select('*').eq('id', b.id).eq('is_deleted', false).maybeSingle()
+        if (!before) fail('This zone no longer exists.')
+        if (!canModify(session, SECTION, before.created_by)) return res.status(403).json({ error: OWN_ONLY_MSG })
+        const { data, error } = await supabase.from(T_AREA).update({ ...row, updated_by: session.badge, updated_by_name: session.name || null, updated_at: now }).eq('id', b.id).select('*').single()
+        if (error) throw error
+        saved = data
+        await recordHistory(supabase, 'area-' + saved.id, session, 'edit', ['Changed zone "' + name + '"'], T_HISTORY)
+      } else {
+        const { data, error } = await supabase.from(T_AREA).insert([{ ...row, is_deleted: false, created_by: session.badge, created_by_name: session.name || null, created_at: now, updated_by: session.badge, updated_by_name: session.name || null, updated_at: now }]).select('*').single()
+        if (error) throw error
+        saved = data
+        await recordHistory(supabase, 'area-' + saved.id, session, 'create', ['Drew zone "' + name + '"'], T_HISTORY)
+      }
+      return res.status(200).json({ area: areaOut(saved) })
+    }
+    if (req.method === 'POST' && action === 'area-delete') {
+      const id = line(req.query.id, 40)
+      const { data } = await supabase.from(T_AREA).select('*').eq('id', id).eq('is_deleted', false).maybeSingle()
+      if (!data) fail('This zone no longer exists.')
+      if (!canModify(session, SECTION, data.created_by)) return res.status(403).json({ error: OWN_ONLY_MSG })
+      const { error } = await supabase.from(T_AREA).update({ is_deleted: true, updated_by: session.badge, updated_at: new Date().toISOString() }).eq('id', id)
+      if (error) throw error
+      await recordHistory(supabase, 'area-' + id, session, 'delete', ['Removed zone "' + data.name + '"'], T_HISTORY)
+      return res.status(200).json({ ok: true })
     }
 
     if (req.method === 'POST' && action === 'upload') {
@@ -306,6 +447,18 @@ export async function handleOsint (req, res, deps = {}) {
         if (!canModify(session, SECTION, data.created_by)) return res.status(403).json({ error: OWN_ONLY_MSG })
         before = data
       }
+      // Homicide incident: must point at a homicide report (one pin per report)
+      if (cat.is_incident) {
+        if (reportsLevel(session) < 1) return res.status(403).json({ error: 'You need access to Investigation Reports to pin a homicide.' })
+        const rid = line(b.report_id, 40)
+        const { data: rep } = await supabase.from(T_REPORTS).select('id,case_title,offense_type,is_deleted').eq('id', rid).maybeSingle()
+        if (!rep || rep.is_deleted) fail('Choose the investigation report for this homicide.')
+        if (!HOMICIDE_RE.test(rep.offense_type || '')) fail('Only homicide reports can be pinned for now.')
+        const { data: other } = await supabase.from(T_PLACE).select('id').eq('report_id', rep.id).eq('is_deleted', false).maybeSingle()
+        if (other && String(other.id) !== String(b.id || '')) fail('This report already has a pin on the map.')
+        row.report_id = rep.id
+        row.name = rep.case_title || 'Homicide incident'
+      } else row.report_id = null
       // Gang places keep their gang profile in the "gangs" table
       if (cat.is_gang) {
         const gangId = b.gang_id || (before && before.gang_id) || null
@@ -344,6 +497,7 @@ export async function handleOsint (req, res, deps = {}) {
       const row = {
         name, icon: ICONS.includes(b.icon) ? b.icon : 'pin', color: cleanColor(b.color),
         is_gang: b.is_gang === true, restricted: b.restricted === true,
+        ...(b.id ? {} : { is_incident: false }),
         template: cleanList(b.template).slice(0, 20), sort: Number.isFinite(Number(b.sort)) ? Math.round(Number(b.sort)) : 100,
         updated_at: new Date().toISOString()
       }
@@ -355,6 +509,8 @@ export async function handleOsint (req, res, deps = {}) {
 
     if (req.method === 'POST' && action === 'category-delete') {
       const id = line(req.query.id, 40)
+      const { data: cc } = await supabase.from(T_CAT).select('is_incident').eq('id', id).maybeSingle()
+      if (cc && cc.is_incident) fail('The Homicide category is needed for report pins and can’t be deleted.')
       const { data: used } = await supabase.from(T_PLACE).select('id').eq('category_id', id).eq('is_deleted', false).limit(1)
       if (used && used.length) fail('This category still has places. Move or remove them first.')
       const { error } = await supabase.from(T_CAT).delete().eq('id', id)

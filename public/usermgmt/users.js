@@ -329,7 +329,7 @@
     gang: 'Gang Intel', informant: 'Informant Registry', hvc: 'High Value Criminals',
     budget: 'Budget Ledger', announcements: 'Public Announcements', reports: 'Investigation Reports',
     caseboard: 'Case Board', autopsy: 'Medicolegal · Autopsy Reports', lab: 'Medicolegal · Lab Analysis Reports',
-    osint: 'I.D.U.S · State of San Andreas map', osint_restricted: 'I.D.U.S · Restricted places (who can see them)',
+    osint: 'ARGUS · State of San Andreas map', osint_restricted: 'ARGUS · Restricted places (who can see them)',
   }
   function sectionLabel (key) {
     const d = state.ac.data

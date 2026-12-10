@@ -14,6 +14,8 @@
 
   var ICONS = {
     pin: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z M12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+    skull: 'M12 3a7 7 0 0 0-7 7c0 2.4 1.2 4.1 2.5 5.2V18a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-2.8c1.3-1.1 2.5-2.8 2.5-5.2a7 7 0 0 0-7-7z M9.5 12.5a1 1 0 1 0 0-.01 M14.5 12.5a1 1 0 1 0 0-.01 M10.5 19v2 M13.5 19v2',
+    zone: 'M4 7l6-3 6 3 4-2v12l-4 2-6-3-6 3z M10 4v13 M16 7v12',
     gang: 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z M9 10l6 6 M15 10l-6 6',
     restaurant: 'M7 3v8 M5 3v5a2 2 0 0 0 4 0V3 M7 11v10 M16 3c-2 1-3 4-3 7h3v11 M16 3v18',
     gas: 'M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16 M3 21h12 M7 8h4 M14 10h2a2 2 0 0 1 2 2v4a1.5 1.5 0 0 0 3 0V8l-3-3',
@@ -36,6 +38,8 @@
     token: '', cfg: null, cats: [], places: [], gangs: [], unpinned: [],
     filters: { q: '', cats: new Set(), area: '', vis: '' },
     sel: null, editing: null, picking: false, api: null, ready: false,
+    zones: [], zoneSel: null, zoneEdit: null, drawing: null, showZones: (function () { try { return localStorage.getItem('os_show_zones') !== '0' } catch (e) { return true } })(),
+    homicides: null, seesReports: false, pickMode: new URLSearchParams(location.search).get('pick') === 'incident',
     pins: [], lb: { list: [], i: 0 }
   }
 
@@ -104,7 +108,6 @@
       $('os-vis').classList.toggle('os-hidden', !cfg.seesRestricted)
       $('os-vis-head').classList.toggle('os-hidden', !cfg.seesRestricted)
       setWater(cfg.water)
-      paintZones()
       if (cfg.superAdmin) {
         $('os-set-btn').classList.remove('os-hidden')
         $('os-water').value = cfg.water || WATER
@@ -121,6 +124,8 @@
   function load () {
     return api('GET', 'list').then(function (d) {
       S.cats = d.categories || []; S.places = d.places || []; S.gangs = d.gangs || []; S.unpinned = d.unpinned || []
+      S.zones = d.areas || []; S.seesReports = !!d.seesReports
+      drawZones(true)
       $('os-locked').classList.add('os-hidden')
       paintChips(); paintAreas(); paintActive(); paintList(); syncPins()
       if (!S.dataDone) { S.dataDone = true; maybeReveal() }
@@ -178,16 +183,33 @@
   }
 
   function itemHtml (p) {
-    var c = cat(p.category_id)
+    var c = cat(p.category_id), pic = pinPic(p), t = threatOf(p)
     return '<button type="button" class="os-item' + (S.sel === String(p.id) ? ' sel' : '') + '" data-id="' + esc(p.id) + '">' +
-      '<span class="os-ico" style="--c:' + esc(c.color) + '">' + icon(c.icon) + '</span>' +
+      '<span class="os-ico' + (pic ? ' pic' : '') + (t ? ' thr-' + t : '') + '" style="--c:' + esc(colorOf(p)) + '">' + (pic ? '<img src="' + esc(pic) + '" alt="" loading="lazy"/>' : icon(c.icon)) + threatBars(t) + '</span>' +
       '<span class="os-item-t"><b>' + esc(p.name) + '</b><span>' + esc([p.area, c.name].filter(Boolean).join(' · ')) + '</span></span>' +
       (p.visibility === 'restricted' ? '<span class="os-lock" title="Restricted: only people with access see it">RESTR</span>' : '') + '</button>'
   }
 
+  var ZONE_KIND = { gang: 'Gang territory', jurisdiction: 'Jurisdiction', other: 'Zone' }
+  function zoneShown (z) {
+    var q = S.filters.q
+    if (S.filters.vis && z.visibility !== S.filters.vis) return false
+    if (!q) return true
+    var g = z.gang_id ? gang(z.gang_id) : null
+    return (z.name + ' ' + (ZONE_KIND[z.kind] || '') + ' ' + (z.notes || '') + ' ' + (g ? g.name : '')).toLowerCase().indexOf(q) >= 0
+  }
   function paintList () {
     var list = shown(), html = ''
     $('os-count').textContent = list.length + (list.length === 1 ? ' place' : ' places')
+    var zl = S.showZones ? S.zones.filter(zoneShown) : []
+    if (zl.length) {
+      html += '<div class="os-group"><span>Zones</span><span>' + zl.length + '</span></div>' + zl.map(function (z) {
+        var g = z.gang_id ? gang(z.gang_id) : null
+        return '<button type="button" class="os-item' + (S.zoneSel === String(z.id) ? ' sel' : '') + '" data-zone="' + esc(z.id) + '"><span class="os-ico" style="--c:' + esc(z.color) + '">' + icon('zone') + '</span>' +
+          '<span class="os-item-t"><b>' + esc(z.name) + '</b><span>' + esc([ZONE_KIND[z.kind], g ? g.name : '', z.closed ? '' : 'border line'].filter(Boolean).join(' · ')) + '</span></span>' +
+          (z.visibility === 'restricted' ? '<span class="os-lock">RESTR</span>' : '') + '</button>'
+      }).join('')
+    }
     S.cats.forEach(function (c) {
       var items = list.filter(function (p) { return String(p.category_id) === String(c.id) })
       if (!items.length) return
@@ -322,7 +344,7 @@
               ;(S.cfgReady || Promise.resolve()).catch(function () {}).then(function () { setWater(S.cfg && S.cfg.water); setStartView(false, function () {
                 S.ready = true
                 a.addEventListener('click', onMapClick, { pick: 'slow' })
-                calibrate(function () { syncPins(); loopPins(); setTimeout(mapDone, 350) })
+                calibrate(function () { syncPins(); loopPins(); setTimeout(mapDone, 350); if (S.pickMode) startPickMode() })
                 var want = new URLSearchParams(location.search).get('place')
                 if (want) setTimeout(function () { flyTo(want) }, 600)
               }) })
@@ -370,11 +392,22 @@
     S.api.setCameraLookAt(eye, M.cam.target, 0.5, function () { setTimeout(function () { M.fixing = false }, 600) })
   }
 
+  function pinPic (p) { var g = p.gang_id ? gang(p.gang_id) : null; return p.pin_icon || (g && g.logo_url) || '' }
   function pinFace (p) {
-    var c = cat(p.category_id), g = p.gang_id ? gang(p.gang_id) : null
-    var pic = p.pin_icon || (g && g.logo_url) || ''
+    var c = cat(p.category_id), pic = pinPic(p)
     return pic ? '<img src="' + esc(pic) + '" alt="" loading="lazy"/>' : icon(c.icon)
   }
+  // threat level of a gang place (Low / Medium / High / Critical), or ''
+  var THREAT_COLOR = { low: '#5FAE5A', medium: '#D9A83A', high: '#E0762E', critical: '#E0453A' }
+  var THREAT_BARS = { low: 1, medium: 2, high: 3, critical: 4 }
+  function threatOf (p) { var g = p.gang_id ? gang(p.gang_id) : null; return g && THREAT_BARS[g.threat] ? g.threat : '' }
+  function threatBars (t) {
+    if (!t) return ''
+    var h = '<i class="os-thr" title="' + t + ' threat">'
+    for (var i = 1; i <= 4; i++) h += '<b class="' + (i <= THREAT_BARS[t] ? 'on' : '') + '"></b>'
+    return h + '</i>'
+  }
+  function colorOf (p) { var t = threatOf(p); return t ? THREAT_COLOR[t] : cat(p.category_id).color }
 
   // Rebuild our pins for what the filters show
   function syncPins () {
@@ -386,10 +419,13 @@
     want.forEach(function (p) {
       var id = String(p.id), c = cat(p.category_id), el = M.els[id]
       if (!el) { el = document.createElement('button'); el.type = 'button'; el.className = 'os-mpin off'; el.setAttribute('data-pin', id); layer.appendChild(el); M.els[id] = el }
-      el.style.setProperty('--c', c.color)
+      var t = threatOf(p)
+      el.style.setProperty('--c', colorOf(p))
       el.classList.toggle('restricted', p.visibility === 'restricted')
       el.classList.toggle('sel', S.sel === id)
-      el.innerHTML = pinFace(p) + '<span>' + esc(p.name) + '</span>'
+      el.className = el.className.replace(/\bthr-\w+/g, '').trim() + (t ? ' thr-' + t : '')
+      var html = pinFace(p) + threatBars(t) + '<span>' + esc(p.name) + '</span>'
+      if (el._html !== html) { el.innerHTML = html; el._html = html }      // only rebuild when something changed
       el.setAttribute('aria-label', p.name)
       el._pos = toShown(p.pos)
       keep[id] = 1
@@ -471,12 +507,18 @@
       var ds = project(M.draft._pos, W, H); if (ds) ds = [ds[0], ds[1] + offY]
       if (ds) { M.draft.style.transform = 'translate(' + ds[0].toFixed(1) + 'px,' + ds[1].toFixed(1) + 'px)'; M.draft.classList.remove('off') } else M.draft.classList.add('off')
     }
+    drawZones(false, W, H, offY)
     if (!M.cam || !ids.length) { placeBubble(); return }
     ids.forEach(function (id) {
       var el = M.els[id], s = project(el._pos, W, H)
       if (s) s = [s[0], s[1] + offY]
       var show = !!s && s[0] > -40 && s[1] > -40 && s[0] < W + 40 && s[1] < H + offY + 60
-      if (show) { el.style.transform = 'translate(' + s[0].toFixed(1) + 'px,' + s[1].toFixed(1) + 'px)'; el.classList.remove('off'); el._xy = s; shown++ } else { el.classList.add('off'); el._xy = null }
+      if (show) {
+        var tr = 'translate(' + s[0].toFixed(1) + 'px,' + s[1].toFixed(1) + 'px)'
+        if (el._tr !== tr) { el.style.transform = tr; el._tr = tr }            // only touch pins that moved
+        if (el._off !== false) { el.classList.remove('off'); el._off = false }
+        el._xy = s; shown++
+      } else { if (el._off !== true) { el.classList.add('off'); el._off = true } el._xy = null }
     })
     M.shownCount = shown
     placeBubble()
@@ -504,7 +546,10 @@
       if (document.hidden || !S.api || !S.ready) return
       var now = performance.now()
       if (CS.inflight >= 3 && now - (CS.lastReply || now) > 1000) CS.inflight = 0   // never get stuck
-      if (CS.inflight < 3) {
+      // when nothing has moved for a while, ask far less often (about 6 times a second)
+      CS.frame = (CS.frame || 0) + 1
+      var idle = CS.still > 20 && !M.fixing
+      if (CS.inflight < (idle ? 1 : 3) && (!idle || CS.frame % 10 === 0)) {
         var id = ++CS.seq, sent = now
         CS.inflight++
         S.api.getCameraLookAt(function (err, cam) {
@@ -525,52 +570,17 @@
     })()
   }
 
-  // ── What the camera is looking at → sound mix + satellite readouts ──
-  function smooth (a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
-  function zonesShown () {
-    var z = (S.cfg && S.cfg.zones) || []
-    return z.map(function (q) { var c = toShown([q.x, q.y, q.z]); return { type: q.type, c: c, r: q.r } })
-  }
+  // ── Satellite readouts (grid, altitude, heading) ──────────
   function soundTick () {
-    if (!M.cam) return
-    var tg = M.cam.target, pos = M.cam.position, d = len(sub(pos, tg))
-    var startD = M.start ? len(sub(M.start.position, M.start.target)) : d
-    var D0 = M.d0 || startD
-    var sky = smooth(D0 * 0.42, D0 * 0.85, d)
-    var w = { city: 0, forest: 0, sea: 0 }, hit = false
-    zonesShown().forEach(function (z) {
-      var dx = tg[0] - z.c[0], dy = tg[1] - z.c[1], dd = Math.sqrt(dx * dx + dy * dy)
-      var k = 1 - smooth(z.r * 0.6, z.r, dd)
-      if (k > 0) { hit = true; w[z.type] = Math.max(w[z.type], k) }
-    })
-    if (!hit) {
-      // No zone marked here: a rough built-in layout of San Andreas, measured from
-      // the middle of the map (north = up on the opening view):
-      //   Los Santos fills the south, Sandy Shores and Paleto Bay are small towns,
-      //   the rest of the island is hills and countryside, and around it is sea.
-      var C = M.home || tg, Rm = D0 * 0.36
-      var u = (tg[0] - C[0]) / Rm, vv = (tg[1] - C[1]) / Rm
-      var island = (u / 0.62) * (u / 0.62) + (vv / 1.05) * (vv / 1.05)
-      var inLS = smooth(0.18, 0.02, Math.max(u - 0.38, -0.5 - u, vv + 0.25, -1.0 - vv))       // Los Santos box
-      var inTown = Math.max(smooth(0.08, 0.0, Math.hypot(u - 0.18, vv - 0.18) - 0.12), smooth(0.08, 0.0, Math.hypot(u + 0.02, vv - 0.86) - 0.08))
-      var sea = smooth(0.85, 1.15, island)
-      // places on the map also count: several places close together feel like town
-      var R = D0 * 0.05, n = 0
-      S.places.forEach(function (p) { if (!p.pos) return; var c = toShown(p.pos), dx = tg[0] - c[0], dy = tg[1] - c[1]; if (dx * dx + dy * dy < R * R) n++ })
-      var city = Math.max(inLS, inTown * 0.7, Math.min(1, n / 3)) * (1 - sea)
-      w.city = city; w.sea = sea; w.forest = Math.max(0, 1 - city - sea)
-    }
-    var tot = w.city + w.forest + w.sea || 1, ground = 1 - sky * 0.75
-    var mix = { sky: sky, city: w.city / tot * ground, forest: w.forest / tot * ground, sea: w.sea / tot * ground }
-    var zone = sky > 0.6 ? 'Sky' : (mix.city >= mix.forest && mix.city >= mix.sea ? 'City' : mix.sea > mix.forest ? 'Sea' : 'Hills / forest')
-    var FX = window.OsintFX
-    if (FX) {
-      FX.mix(mix)
-      var v = sub(tg, pos), heading = Math.atan2(v[0], v[1]) * 180 / Math.PI
-      var scale = 2000 / (startD || 1)                    // rough units so numbers read like a game map
-      FX.hud({ x: tg[0] * scale, y: tg[1] * scale, alt: Math.max(0, (pos[2] - tg[2]) * M.side) * scale * 0.5, heading: heading, zone: zone })
-    }
-    M.zone = zone
+    if (!M.cam || !window.OsintFX || !window.OsintFX.hudOn) return
+    var key = M.cam.position.join() + M.cam.target.join()
+    if (key === M.hudKey) return                       // nothing moved: nothing to update
+    M.hudKey = key
+    var tg = M.cam.target, pos = M.cam.position
+    var startD = M.start ? len(sub(M.start.position, M.start.target)) : len(sub(pos, tg))
+    var v = sub(tg, pos), heading = Math.atan2(v[0], v[1]) * 180 / Math.PI
+    var scale = 2000 / (startD || 1)                    // rough units so numbers read like a game map
+    window.OsintFX.hud({ x: tg[0] * scale, y: tg[1] * scale, alt: Math.max(0, (pos[2] - tg[2]) * M.side) * scale * 0.5, heading: heading })
   }
   function startSoundTick () { if (!M.soundT) M.soundT = setInterval(soundTick, 300) }
 
@@ -587,13 +597,16 @@
   }
 
   function onMapClick (info) {
-    if (!S.picking || !info || !info.position3D) return
+    if (!info || !info.position3D) return
     var p = info.position3D
+    if (S.drawing) { S.drawing.pts.push(toStored([+p[0], +p[1], +p[2]])); paintDrawBar(); drawZones(true); return }
+    if (!S.picking) return
     var sp = toStored([+p[0], +p[1], +p[2]])
     var pos = { x: sp[0], y: sp[1], z: sp[2] }
     var se = M.cam ? toStored(M.cam.position) : null
     var eye = se ? { x: se[0], y: se[1], z: se[2] } : null
     stopPick()
+    if (S.pickMode) return sendPickBack(pos, eye)
     if (S.editing) { S.editing.pos = pos; S.editing.eye = eye; paintPinStatus(); paintDraft(true) }
     toast('Pin placed. Click “Move pin” if it isn’t right.')
   }
@@ -615,11 +628,6 @@
     var rgb = hexRgb(c)
     if (S.api && rgb && typeof S.api.setBackground === 'function') { try { S.api.setBackground({ color: rgb }) } catch (e) {} }
   }
-  function paintZones () {
-    var list = $('os-zone-list'); if (!list) return
-    var z = (S.cfg && S.cfg.zones) || [], names = { city: 'City', forest: 'Hills / forest', sea: 'Sea' }
-    list.innerHTML = z.length ? z.map(function (q, i) { return '<div><span>' + (names[q.type] || q.type) + ' zone ' + (i + 1) + '</span><button type="button" data-zrm="' + i + '" aria-label="Remove zone">×</button></div>' }).join('') : '<div style="justify-content:center;color:var(--dim2)">No zones yet: the sound guesses from the places on the map</div>'
-  }
   function saveSetting (body, msg, btn) {
     return busy(btn, api('POST', 'setting', { body: body })).then(function (d) { Object.keys(d).forEach(function (k) { S.cfg[k] = d[k] }); toast(msg) }).catch(function (e) { toast(e.message, true) })
   }
@@ -627,10 +635,15 @@
   // ── Place card ────────────────────────────────────────────
   function openCard (id, fly) {
     var p = place(id); if (!p) return
+    if (S.zoneSel) { S.zoneSel = null; drawZones(true) }
+    closeZoneEditor(true)
     S.sel = String(p.id); closeEditor(true)
     var c = cat(p.category_id), g = p.gang_id ? gang(p.gang_id) : null
     var photos = p.photos || []
-    var h = '<div class="os-p-head"><span class="os-ico" style="--c:' + esc(c.color) + '">' + icon(c.icon) + '</span>' +
+    var cpic = pinPic(p), ct = threatOf(p)
+    var h = '<div class="os-p-head">' + (cpic
+      ? '<button type="button" class="os-ico pic big" data-pinpic title="Show bigger" style="--c:' + esc(colorOf(p)) + '"><img src="' + esc(cpic) + '" alt=""/>' + threatBars(ct) + '</button>'
+      : '<span class="os-ico" style="--c:' + esc(colorOf(p)) + '">' + icon(c.icon) + threatBars(ct) + '</span>') +
       '<div class="os-p-title"><h2>' + esc(p.name) + '</h2><div>' + esc([c.name, p.area].filter(Boolean).join(' · ')) + '</div></div>' +
       '<button type="button" class="os-x" data-close="card" aria-label="Close">×</button></div><div class="os-p-body">'
     if (photos.length) {
@@ -645,6 +658,14 @@
         ((g.known_og || []).length ? '<div class="os-sec" style="margin-top:8px">Known OG</div><div class="os-tags">' + g.known_og.map(function (x) { return '<span>' + esc(x) + '</span>' }).join('') + '</div>' : '') +
         ((g.known_members || []).length ? '<div class="os-sec" style="margin-top:8px">Known members (' + g.known_members.length + ')</div><div class="os-tags">' + g.known_members.map(function (x) { return '<span>' + esc(x) + '</span>' }).join('') + '</div>' : '') +
         '</div>'
+    }
+    if (p.incident) {
+      var inc = p.incident
+      h += '<div class="os-incident"><div class="os-sec" style="margin-top:0">Homicide incident</div>' +
+        (inc.case_number ? '<dl class="os-kv"><dt>Case</dt><dd>' + esc(inc.case_number) + '</dd>' + (inc.title ? '<dt>Title</dt><dd>' + esc(inc.title) + '</dd>' : '') +
+          (inc.offense ? '<dt>Offense</dt><dd>' + esc(inc.offense) + '</dd>' : '') + (inc.status ? '<dt>Status</dt><dd>' + esc(inc.status) + '</dd>' : '') + '</dl>' : '') +
+        (inc.date ? '<div class="os-help">Date of incident: ' + esc(when(inc.date)) + '</div>' : '') +
+        (inc.link ? '<a class="os-btn" style="margin-top:8px" href="' + esc(inc.link) + '">Open the investigation report</a>' : '') + '</div>'
     }
     if (p.description) h += '<p class="os-desc">' + esc(p.description) + '</p>'
     if ((p.details || []).length) h += '<dl class="os-kv">' + p.details.map(function (d) { return '<dt>' + esc(d.k) + '</dt><dd>' + esc(d.v) + '</dd>' }).join('') + '</dl>'
@@ -728,7 +749,7 @@
       S.editing.verified_at = p.verified_at || ''
     } else {
       var gc = S.cats.find(function (c) { return c.is_gang })
-      var first = gangId && gc ? gc : (S.cats.find(function (c) { return !c.is_gang }) || S.cats[0])
+      var first = gangId && gc ? gc : (S.cats.find(function (c) { return !c.is_gang && !c.is_incident }) || S.cats[0])
       if (!first) { toast('Add a category first.', true); return }
       S.editing = blankFor(first.id)
       if (gangId) {
@@ -779,13 +800,24 @@
     h += '<div class="os-hero' + (heroPic ? '' : ' empty') + '">' + (heroPic ? '<img src="' + esc(heroPic) + '" alt=""/>' : '<div>No photos yet — add them below</div>') +
       '<span class="os-mpin os-hero-pin" style="--c:' + esc(c.color) + '">' + pinFace(e) + '</span></div>' +
       (e.photos.length > 1 ? '<div class="os-hero-thumbs">' + e.photos.map(function (ph, i) { return '<img src="' + esc(ph.url) + '" alt="" data-hero="' + i + '"' + (i === 0 ? ' class="on"' : '') + '/>' }).join('') + '</div>' : '')
-    h += '<div class="os-field"><label>Category</label><select id="ed-cat">' + S.cats.map(function (x) { return '<option value="' + esc(x.id) + '"' + (String(x.id) === String(e.category_id) ? ' selected' : '') + '>' + esc(x.name) + '</option>' }).join('') + '</select></div>'
+    h += '<div class="os-field"><label>Category</label><select id="ed-cat">' + S.cats.filter(function (x) { return !x.is_incident || S.seesReports }).map(function (x) { return '<option value="' + esc(x.id) + '"' + (String(x.id) === String(e.category_id) ? ' selected' : '') + '>' + esc(x.name) + '</option>' }).join('') + '</select></div>'
     if (c.is_gang) {
       var choices = S.gangs.filter(function (g) { return S.unpinned.some(function (u) { return String(u) === String(g.id) }) || String(g.id) === String(e.gang_id) })
       h += '<div class="os-field"><label>Gang profile</label><select id="ed-gang"><option value="">+ New gang</option>' + choices.map(function (g) {
         return '<option value="' + esc(g.id) + '"' + (String(g.id) === String(e.gang_id) ? ' selected' : '') + '>' + esc(g.name) + '</option>'
       }).join('') + '</select><div class="os-help">Pick an existing gang from the old Gang Intel list, or make a new one.</div></div>'
     }
+    if (c.is_incident) {
+      var hs = S.homicides
+      h += '<div class="os-field"><label>Investigation report (homicide)</label>' + (hs === null
+        ? '<div class="os-help">Loading homicide reports…</div>'
+        : !hs.length ? '<div class="os-help">No homicide reports found. A report’s “Highest Type of Offense” must say homicide or murder.</div>'
+        : '<select id="ed-report"><option value="">— Choose a report —</option>' + hs.map(function (r) {
+          var taken = r.pinned && String(r.pinned) !== String(e.id || '')
+          return '<option value="' + esc(r.id) + '"' + (String(r.id) === String(e.report_id || '') ? ' selected' : '') + (taken ? ' disabled' : '') + '>' + esc((r.case_number ? r.case_number + ' · ' : '') + (r.title || 'Untitled') + (taken ? ' (already pinned)' : '')) + '</option>'
+        }).join('') + '</select>') + '<div class="os-help">The pin shows the report’s case details only to people who can see Investigation Reports.</div></div>'
+      if (hs === null) loadHomicides()
+    } else
     h += '<div class="os-field"><label>Name</label><input id="ed-name" maxlength="120" value="' + esc(e.name) + '" placeholder="e.g. Bean Machine Coffee"/></div>'
     h += '<div class="os-field"><label>Location on map</label><div id="os-pin-status"></div><div class="os-help">Click “Place pin”, then click the exact spot on the 3D map.</div></div>'
     h += '<div class="os-row"><div class="os-field"><label>Area</label><input id="ed-area" list="ed-areas" maxlength="120" value="' + esc(e.area) + '" placeholder="e.g. Vinewood"/>' +
@@ -794,7 +826,7 @@
     h += '<div class="os-field"><label>Who can see it</label><div class="os-seg" id="ed-vis">' +
       '<button type="button" data-v="public" class="' + (e.visibility === 'public' ? 'on' : '') + '">Everyone</button>' +
       '<button type="button" data-v="restricted" class="' + (e.visibility === 'restricted' ? 'on' : '') + '">Restricted</button></div>' +
-      '<div class="os-help">Restricted places are only shown to people allowed in User Management → Access Control (“I.D.U.S · Restricted places”).</div></div>'
+      '<div class="os-help">Restricted places are only shown to people allowed in User Management → Access Control (“ARGUS · Restricted places”).</div></div>'
     if (c.is_gang) {
       var g = e.gang || {}
       h += '<div class="os-gang-box"><div class="os-lab" style="color:#D98A80;margin-bottom:8px">Gang profile</div>' +
@@ -836,7 +868,8 @@
   function readEditor () {
     var e = S.editing; if (!e) return
     var v = function (id) { var el = $(id); return el ? el.value : '' }
-    e.name = v('ed-name'); e.area = v('ed-area'); e.verified_at = v('ed-ver'); e.description = v('ed-desc')
+    if ($('ed-report')) { e.report_id = v('ed-report'); var hr = (S.homicides || []).find(function (r) { return String(r.id) === String(e.report_id) }); e.name = hr ? (hr.title || 'Homicide incident') : '' }
+    else e.name = v('ed-name'); e.area = v('ed-area'); e.verified_at = v('ed-ver'); e.description = v('ed-desc')
     e.tags = v('ed-tags').split(',').map(function (t) { return t.trim() }).filter(Boolean)
     e.details = e.details.map(function (d, i) { var k = document.querySelector('[data-dk="' + i + '"]'), vv = document.querySelector('[data-dv="' + i + '"]'); return { k: k ? k.value : d.k, v: vv ? vv.value : d.v } })
     if ($('ed-threat')) {
@@ -895,11 +928,12 @@
   function save () {
     readEditor()
     var e = S.editing
+    if (cat(e.category_id).is_incident && !e.report_id) { toast('Choose the investigation report for this homicide.', true); return }
     if (!e.name.trim()) { toast('The place needs a name.', true); return }
     if (!e.pos) { toast('Place the pin on the map first.', true); return }
     var btn = document.querySelector('[data-ed="save"]')
     var body = { id: e.id, category_id: e.category_id, name: e.name.trim(), area: e.area, description: e.description, details: e.details.filter(function (d) { return d.k.trim() && d.v.trim() }),
-      tags: e.tags, photos: e.photos, pos: e.pos, eye: e.eye, pin_icon: e.pin_icon || null, visibility: e.visibility, verified_at: e.verified_at || null, gang_id: e.gang_id || null, gang: cat(e.category_id).is_gang ? e.gang : undefined }
+      tags: e.tags, photos: e.photos, pos: e.pos, eye: e.eye, pin_icon: e.pin_icon || null, visibility: e.visibility, verified_at: e.verified_at || null, gang_id: e.gang_id || null, gang: cat(e.category_id).is_gang ? e.gang : undefined, report_id: e.report_id || null }
     var id
     busy(btn, api('POST', 'save', { body: body })
       .then(function (d) { id = d.place.id; return load() })
@@ -912,6 +946,192 @@
     }).catch(function (er) {
       toast(er.message, true)
     })
+  }
+
+  // ── Homicide reports (for incident pins) ──────────────────
+  function loadHomicides () {
+    if (S.loadingHom) return
+    S.loadingHom = true
+    api('GET', 'homicides').then(function (d) { S.homicides = d.reports || [] }).catch(function (e) { S.homicides = []; toast(e.message, true) })
+      .then(function () { S.loadingHom = false; if (S.editing) { readEditor(); paintEditor() } })
+  }
+
+  // ── Map picked from the Investigation Report form (opened in a small window) ──
+  function sendPickBack (pos, eye) {
+    try {
+      if (window.opener && !window.opener.closed) {
+        window.opener.postMessage({ type: 'argus-pick', pos: pos, eye: eye }, location.origin)
+        $('os-pick').classList.remove('os-hidden'); $('os-pick-text').innerHTML = '<b>Location sent to the report ✓</b>'; $('os-pick-cancel').classList.add('os-hidden')
+        setTimeout(function () { window.close() }, 900)
+        return
+      }
+    } catch (e) {}
+    toast('The report form is no longer open. Keep this window and pin from the form again.', true)
+  }
+  function startPickMode () {
+    document.body.classList.add('os-pickmode')
+    S.picking = true; document.body.classList.add('os-picking')
+    $('os-pick').classList.remove('os-hidden'); $('os-pick-text').innerHTML = 'Click the <b>location of death</b> on the map'
+  }
+
+  // ── Drawn zones ───────────────────────────────────────────
+  // Zones are drawn as shapes over the map and follow it like the pins.
+  // You draw one by clicking its corners on the map, then Finish.
+  var SVGNS = 'http://www.w3.org/2000/svg'
+  function zonePath (pts, closed, W, H, offY) {
+    var d = '', out = []
+    for (var i = 0; i < pts.length; i++) {
+      var s2 = project(toShown(pts[i]), W, H); if (!s2) return null           // part of it is behind the camera: hide
+      s2 = [s2[0], s2[1] + offY]; out.push(s2)
+      d += (i ? 'L' : 'M') + s2[0].toFixed(1) + ' ' + s2[1].toFixed(1)
+    }
+    return { d: d + (closed && pts.length > 2 ? 'Z' : ''), pts: out }
+  }
+  function drawZones (rebuild, W, H, offY) {
+    var svg = $('os-zones'); if (!svg) return
+    var frame = $('os-map')
+    if (W === undefined) { W = frame.clientWidth; H = frame.clientHeight; offY = frame.offsetTop || 0 }
+    var list = S.showZones ? S.zones.filter(zoneShown) : []
+    if (S.zoneEdit && S.zoneEdit.id) list = list.filter(function (z) { return String(z.id) !== String(S.zoneEdit.id) })
+    if (rebuild || svg._n !== list.length) {
+      svg.innerHTML = ''
+      list.forEach(function (z) {
+        var g = document.createElementNS(SVGNS, 'g'); g.setAttribute('data-z', z.id)
+        var path = document.createElementNS(SVGNS, 'path')
+        path.setAttribute('class', 'os-zp' + (z.closed ? '' : ' line') + (z.visibility === 'restricted' ? ' restr' : '') + (S.zoneSel === String(z.id) ? ' sel' : ''))
+        path.style.setProperty('--zc', z.color)
+        var lab = document.createElementNS(SVGNS, 'text'); lab.setAttribute('class', 'os-zl'); lab.textContent = z.name
+        g.appendChild(path); g.appendChild(lab); svg.appendChild(g); g._z = z
+      })
+      var dr = document.createElementNS(SVGNS, 'g'); dr.setAttribute('id', 'os-zdraw'); svg.appendChild(dr)
+      svg._n = list.length
+    }
+    if (!M.cam) return
+    Array.prototype.forEach.call(svg.querySelectorAll('g[data-z]'), function (g) {
+      var z = g._z, r = zonePath(z.points, z.closed, W, H, offY), path = g.firstChild, lab = g.lastChild
+      if (!r) { g.style.display = 'none'; return }
+      g.style.display = ''
+      if (path._d !== r.d) { path.setAttribute('d', r.d); path._d = r.d }
+      var cx = 0, cy = 0; r.pts.forEach(function (q) { cx += q[0]; cy += q[1] }); cx /= r.pts.length; cy /= r.pts.length
+      lab.setAttribute('x', cx.toFixed(0)); lab.setAttribute('y', cy.toFixed(0))
+    })
+    // the zone being drawn or edited
+    var dr2 = $('os-zdraw'); if (!dr2) return
+    var pts = S.drawing ? S.drawing.pts : (S.zoneEdit ? S.zoneEdit.points : null)
+    if (!pts || !pts.length) { dr2.innerHTML = ''; return }
+    var closed = S.drawing ? S.drawing.closed : S.zoneEdit.closed
+    var color = S.zoneEdit ? S.zoneEdit.color : '#E8C97A'
+    var rr = zonePath(pts, closed, W, H, offY)
+    if (!rr) { dr2.innerHTML = ''; return }
+    var html = '<path class="os-zp draft' + (closed ? '' : ' line') + '" style="--zc:' + esc(color) + '" d="' + rr.d + '"/>'
+    rr.pts.forEach(function (q, i) { html += '<circle class="os-zdot' + (i === rr.pts.length - 1 && S.drawing ? ' last' : '') + '" cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="4"/>' })
+    dr2.innerHTML = html
+  }
+  function zoneById (id) { return S.zones.find(function (z) { return String(z.id) === String(id) }) || null }
+  function zoneCenter (z) { var c = [0, 0, 0]; z.points.forEach(function (q) { c[0] += q[0]; c[1] += q[1]; c[2] += q[2] }); return c.map(function (v) { return v / (z.points.length || 1) }) }
+  function flyToPoint (stored, spread) {
+    if (!S.api || !S.ready) return
+    var target = toShown(stored), v = M.cam ? sub(M.cam.position, M.cam.target) : [0, -1, 1]
+    var tilt = Math.max(Math.atan2(v[2] * M.side, Math.sqrt(v[0] * v[0] + v[1] * v[1])), 45 * Math.PI / 180)
+    var d = Math.max(spread * 2.2, (M.start ? len(sub(M.start.position, M.start.target)) : 100) * 0.15)
+    S.api.setCameraLookAt(eyeAt(target, M.cam ? add(target, v) : add(target, [0, -1, 1]), d, tilt, M.side), target, 1.2)
+  }
+  function openZone (id, fly) {
+    var z = zoneById(id); if (!z) return
+    closeEditor(true); closeZoneEditor(true)
+    S.sel = null; S.zoneSel = String(z.id); markPin()
+    var g = z.gang_id ? gang(z.gang_id) : null, mine = canEdit() && (canManage() || z.created_by === S.cfg.badge)
+    var h = '<div class="os-p-head"><span class="os-ico" style="--c:' + esc(z.color) + '">' + icon('zone') + '</span>' +
+      '<div class="os-p-title"><h2>' + esc(z.name) + '</h2><div>' + esc(ZONE_KIND[z.kind] || 'Zone') + (z.closed ? '' : ' · border line') + '</div></div>' +
+      '<button type="button" class="os-x" data-zclose aria-label="Close">×</button></div><div class="os-p-body">'
+    if (g) h += '<div class="os-gang"><div class="os-gang-top">' + (g.logo_url ? '<img src="' + esc(g.logo_url) + '" alt=""/>' : '') + '<div><b>' + esc(g.name) + '</b><div><span class="os-threat ' + esc(g.threat) + '">' + esc(g.threat) + ' threat</span></div></div></div></div>'
+    if (z.notes) h += '<p class="os-desc">' + esc(z.notes) + '</p>'
+    if (S.cfg && S.cfg.seesRestricted) h += '<span class="os-vis ' + esc(z.visibility) + '">' + (z.visibility === 'restricted' ? 'Restricted' : 'Public') + '</span>'
+    h += '<div class="os-meta">Updated ' + esc(when(z.updated_at)) + (canEdit() && z.updated_by_name ? ' by ' + esc(z.updated_by_name) : '') + '</div></div><div class="os-p-foot">' +
+      '<button type="button" class="os-btn" data-zact="fly">Show on map</button>' +
+      (mine ? '<button type="button" class="os-btn" data-zact="edit">Edit</button><button type="button" class="os-btn os-btn-red" data-zact="delete">Delete</button>' : '') + '</div>'
+    var card = $('os-card'); card.innerHTML = h; card.classList.add('open')
+    paintList(); drawZones(true)
+    if (fly) flyToPoint(zoneCenter(z), zoneSpread(z))
+  }
+  function zoneSpread (z) { var c = zoneCenter(z), m = 0; z.points.forEach(function (q) { m = Math.max(m, Math.hypot(q[0] - c[0], q[1] - c[1])) }); return m }
+  function closeZone () { if (S.zoneSel) { S.zoneSel = null; $('os-card').classList.remove('open'); paintList(); drawZones(true) } }
+
+  // drawing
+  function startDraw (closed, keep) {
+    if (!S.api || !S.ready) { toast('The map is still loading. Try again in a moment.', true); return }
+    closeCard(); closeZone(); closeEditor(true)
+    S.drawing = { pts: keep ? keep.slice() : [], closed: closed !== false }
+    document.body.classList.add('os-drawing')
+    $('os-editor').classList.remove('open')
+    paintDrawBar(); drawZones(true)
+  }
+  function paintDrawBar () {
+    var d = S.drawing, bar = $('os-draw'); if (!d) { bar.classList.add('os-hidden'); return }
+    bar.classList.remove('os-hidden')
+    var need = d.closed ? 3 : 2
+    $('os-draw-text').innerHTML = d.pts.length ? '<b>' + d.pts.length + '</b> point' + (d.pts.length === 1 ? '' : 's') + ' · keep clicking around the ' + (d.closed ? 'zone' : 'line') : 'Click the map to place the first corner of the ' + (d.closed ? 'zone' : 'line')
+    $('os-draw-finish').disabled = d.pts.length < need
+    $('os-draw-undo').disabled = !d.pts.length
+    $('os-draw-shape').textContent = d.closed ? 'Make it a line' : 'Make it a zone'
+  }
+  function endDraw () { S.drawing = null; document.body.classList.remove('os-drawing'); paintDrawBar(); drawZones(true) }
+  function finishDraw () {
+    var d = S.drawing; if (!d) return
+    var pts = d.pts, closed = d.closed
+    endDraw()
+    if (S.zoneEdit) { S.zoneEdit.points = pts; S.zoneEdit.closed = closed; paintZoneEditor(); $('os-editor').classList.add('open'); drawZones(true); return }
+    openZoneEditor({ id: null, name: '', kind: 'gang', color: '#B5443A', gang_id: null, notes: '', points: pts, closed: closed, visibility: 'restricted' })
+  }
+
+  // zone editor
+  function openZoneEditor (z) {
+    closeCard(); S.zoneSel = null
+    S.zoneEdit = JSON.parse(JSON.stringify(z))
+    paintZoneEditor(); $('os-editor').classList.add('open'); drawZones(true)
+  }
+  function closeZoneEditor (quiet) {
+    if (!S.zoneEdit) return
+    S.zoneEdit = null; if (!S.editing) $('os-editor').classList.remove('open'); drawZones(true); if (!quiet) paintList()
+  }
+  function paintZoneEditor () {
+    var z = S.zoneEdit
+    var h = '<div class="os-p-head"><span class="os-ico" style="--c:' + esc(z.color) + '">' + icon('zone') + '</span>' +
+      '<div class="os-p-title"><h2>' + (z.id ? 'Edit zone' : 'New zone') + '</h2><div>' + esc(ZONE_KIND[z.kind] || 'Zone') + '</div></div>' +
+      '<button type="button" class="os-x" data-zed="close" aria-label="Close">×</button></div><div class="os-p-body">' +
+      '<div class="os-field"><label>Name</label><input id="zd-name" maxlength="120" value="' + esc(z.name) + '" placeholder="e.g. Ballas territory — Davis"/></div>' +
+      '<div class="os-row"><div class="os-field"><label>Type</label><select id="zd-kind">' + Object.keys(ZONE_KIND).map(function (k) { return '<option value="' + k + '"' + (z.kind === k ? ' selected' : '') + '>' + ZONE_KIND[k] + '</option>' }).join('') + '</select></div>' +
+      '<div class="os-field" style="flex:none;width:80px"><label>Colour</label><input id="zd-color" type="color" value="' + esc(z.color) + '" style="height:36px;padding:2px"/></div></div>' +
+      (z.kind === 'gang' ? '<div class="os-field"><label>Gang</label><select id="zd-gang"><option value="">— None —</option>' + S.gangs.map(function (g) { return '<option value="' + esc(g.id) + '"' + (String(g.id) === String(z.gang_id || '') ? ' selected' : '') + '>' + esc(g.name) + '</option>' }).join('') + '</select></div>' : '') +
+      '<div class="os-field"><label>Shape</label><div class="os-seg" id="zd-shape"><button type="button" data-v="1" class="' + (z.closed ? 'on' : '') + '">Shaded zone</button><button type="button" data-v="0" class="' + (!z.closed ? 'on' : '') + '">Border line</button></div></div>' +
+      '<div class="os-field"><label>On the map</label><div class="os-pin-status ' + (z.points.length >= (z.closed ? 3 : 2) ? 'ok' : 'no') + '"><span>' + z.points.length + ' points</span><button type="button" class="os-btn" data-zed="redraw">Redraw</button></div></div>' +
+      '<div class="os-field"><label>Who can see it</label><div class="os-seg" id="zd-vis"><button type="button" data-v="public" class="' + (z.visibility === 'public' ? 'on' : '') + '">Everyone</button><button type="button" data-v="restricted" class="' + (z.visibility === 'restricted' ? 'on' : '') + '">Restricted</button></div></div>' +
+      '<div class="os-field"><label>Notes</label><textarea id="zd-notes" rows="3" maxlength="8000">' + esc(z.notes) + '</textarea></div>' +
+      '</div><div class="os-p-foot"><button type="button" class="os-btn os-btn-gold" data-zed="save">' + (z.id ? 'Save changes' : 'Save zone') + '</button><button type="button" class="os-btn" data-zed="close">Cancel</button></div>'
+    $('os-editor').innerHTML = h
+  }
+  function readZoneEditor () {
+    var z = S.zoneEdit; if (!z) return
+    var v = function (id) { var el = $(id); return el ? el.value : null }
+    if (v('zd-name') !== null) z.name = v('zd-name')
+    if (v('zd-color')) z.color = v('zd-color')
+    if (v('zd-notes') !== null) z.notes = v('zd-notes')
+    if (v('zd-gang') !== null) z.gang_id = v('zd-gang') || null
+  }
+  function saveZone (btn) {
+    readZoneEditor()
+    var z = S.zoneEdit
+    if (!z.name.trim()) return toast('The zone needs a name.', true)
+    if (z.points.length < (z.closed ? 3 : 2)) return toast('Draw the zone on the map first.', true)
+    busy(btn, api('POST', 'area-save', { body: { id: z.id, name: z.name.trim(), kind: z.kind, color: z.color, gang_id: z.kind === 'gang' ? z.gang_id : null, notes: z.notes, points: z.points, closed: z.closed, visibility: z.visibility } })
+      .then(function (d) { return load().then(function () { return d }) })
+    ).then(function (d) { closeZoneEditor(true); toast(z.id ? 'Zone saved.' : 'Zone added to the map.'); openZone(d.area.id, false) }).catch(function (e) { toast(e.message, true) })
+  }
+  function deleteZone (id, btn) {
+    var z = zoneById(id); if (!z) return
+    if (!window.confirm('Delete the zone "' + z.name + '"?')) return
+    busy(btn, api('POST', 'area-delete', { query: '&id=' + encodeURIComponent(id) }).then(function () { return load() }))
+      .then(function () { closeZone(); toast('Zone deleted.') }).catch(function (e) { toast(e.message, true) })
   }
 
   // resolves once the place's pin exists on the map (or after 2.5 s at most)
@@ -988,10 +1208,41 @@
       refresh()
     })
     $('os-list').addEventListener('click', function (ev) {
+      var zb = ev.target.closest('[data-zone]'); if (zb) return openZone(zb.getAttribute('data-zone'), true)
       var b = ev.target.closest('[data-id]'); if (b) return openCard(b.getAttribute('data-id'), true)
       var g = ev.target.closest('[data-gang]'); if (g) openEditor(null, g.getAttribute('data-gang'))
     })
-    $('os-add').addEventListener('click', function () { openEditor(null) })
+    $('os-add').addEventListener('click', function () { closeZone(); closeZoneEditor(true); openEditor(null) })
+    $('os-draw-btn').addEventListener('click', function () { startDraw(true) })
+    $('os-draw-undo').addEventListener('click', function () { if (S.drawing) { S.drawing.pts.pop(); paintDrawBar(); drawZones(true) } })
+    $('os-draw-finish').addEventListener('click', finishDraw)
+    $('os-draw-shape').addEventListener('click', function () { if (S.drawing) { S.drawing.closed = !S.drawing.closed; paintDrawBar(); drawZones(true) } })
+    $('os-draw-cancel').addEventListener('click', function () { endDraw(); if (S.zoneEdit) $('os-editor').classList.add('open') })
+    $('os-show-zones').checked = S.showZones
+    $('os-show-zones').addEventListener('change', function () { S.showZones = this.checked; try { localStorage.setItem('os_show_zones', this.checked ? '1' : '0') } catch (e) {} paintList(); drawZones(true) })
+    $('os-card').addEventListener('click', function (ev) {
+      if (ev.target.closest('[data-zclose]')) return closeZone()
+      var a = ev.target.closest('[data-zact]'), z = S.zoneSel ? zoneById(S.zoneSel) : null; if (!a || !z) return
+      var k = a.getAttribute('data-zact')
+      if (k === 'fly') flyToPoint(zoneCenter(z), zoneSpread(z))
+      else if (k === 'edit') openZoneEditor(z)
+      else if (k === 'delete') deleteZone(z.id, a)
+    })
+    $('os-editor').addEventListener('click', function (ev) {
+      var z = S.zoneEdit; if (!z) return
+      var seg = ev.target.closest('#zd-shape [data-v], #zd-vis [data-v]')
+      if (seg) { readZoneEditor(); if (seg.closest('#zd-shape')) z.closed = seg.getAttribute('data-v') === '1'; else z.visibility = seg.getAttribute('data-v'); paintZoneEditor(); drawZones(true); return }
+      var b = ev.target.closest('[data-zed]'); if (!b) return
+      var k = b.getAttribute('data-zed')
+      if (k === 'close') closeZoneEditor()
+      else if (k === 'redraw') { readZoneEditor(); startDraw(z.closed) }
+      else if (k === 'save') saveZone(b)
+    })
+    $('os-editor').addEventListener('change', function (ev) {
+      var z = S.zoneEdit; if (!z) return
+      if (ev.target.id === 'zd-kind') { readZoneEditor(); z.kind = ev.target.value; paintZoneEditor() }
+      if (ev.target.id === 'zd-color') { readZoneEditor(); drawZones(true) }
+    })
     $('os-cats-btn').addEventListener('click', openCats)
     try { if (localStorage.getItem('os_side_hidden') === '1') document.body.classList.add('os-side-hidden') } catch (e) {}
     $('os-side-toggle').addEventListener('click', function () {
@@ -1038,17 +1289,6 @@
     })
     var hb = $('os-hud-box'); hb.checked = !window.OsintFX || window.OsintFX.hudOn
     hb.addEventListener('change', function () { if (window.OsintFX) window.OsintFX.setHud(this.checked) })
-    $('os-zone-add').addEventListener('click', function () {
-      if (!S.ready || !M.cam) return toast('The map is still loading.', true)
-      var c = toStored(M.cam.target), r = len(sub(M.cam.position, M.cam.target)) * 0.35
-      var z = ((S.cfg && S.cfg.zones) || []).concat([{ type: $('os-zone-type').value, x: c[0], y: c[1], z: c[2], r: r }])
-      saveSetting({ zones: z }, 'Sound zone added.', this).then(paintZones)
-    })
-    $('os-zone-list').addEventListener('click', function (ev) {
-      var b = ev.target.closest('[data-zrm]'); if (!b) return
-      var z = ((S.cfg && S.cfg.zones) || []).slice(); z.splice(+b.getAttribute('data-zrm'), 1)
-      saveSetting({ zones: z }, 'Sound zone removed.', b).then(paintZones)
-    })
     $('os-water').addEventListener('input', function () { setWater(this.value) })
     $('os-water-save').addEventListener('click', function () { saveSetting({ water: $('os-water').value }, 'Water colour saved.', $('os-water-save')) })
     $('os-water-reset').addEventListener('click', function () { saveSetting({ water: null }, 'Water colour back to the map’s ocean blue.', $('os-water-reset')).then(function () { $('os-water').value = WATER; setWater(WATER) }) })
@@ -1057,6 +1297,7 @@
     $('os-card').addEventListener('click', function (ev) {
       if (ev.target.closest('[data-close="card"]')) return closeCard()
       var ph = ev.target.closest('[data-photo]'); if (ph) { var p0 = place(S.sel); return openLb(p0.photos, +ph.getAttribute('data-photo')) }
+      if (ev.target.closest('[data-pinpic]')) { var p1 = place(S.sel); return openLb([{ url: pinPic(p1), caption: p1.name }], 0) }
       var a = ev.target.closest('[data-act]'); if (!a) return
       var act = a.getAttribute('data-act'), p = place(S.sel); if (!p) return
       if (act === 'fly') flyTo(p.id)
@@ -1176,7 +1417,10 @@
       }
       if (ev.key === 'Escape') {
         if (!$('os-guide-cover').classList.contains('os-hidden')) hideGuide()
+        else if (S.drawing) { endDraw(); if (S.zoneEdit) $('os-editor').classList.add('open') }
         else if (S.picking) stopPick()
+        else if (S.zoneEdit) closeZoneEditor()
+        else if (S.zoneSel) closeZone()
         else if (!$('os-cats').classList.contains('os-hidden')) $('os-cats').classList.add('os-hidden')
         else if (S.editing) closeEditor()
         else if (S.sel) closeCard()
@@ -1186,6 +1430,7 @@
 
   // ── Guide that follows the cursor (first visit, or the ? button) ──
   function showGuide (force) {
+    if (S.pickMode && !force) return
     try { if (!force && localStorage.getItem('os_guide_seen') === '1') return } catch (e) {}
     var cover = $('os-guide-cover'), tip = $('os-guide')
     cover.classList.remove('os-hidden')

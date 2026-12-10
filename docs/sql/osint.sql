@@ -101,3 +101,39 @@ where not exists (select 1 from osint_categories);
 insert into storage.buckets (id, name, public)
 values ('osint-photos', 'osint-photos', true)
 on conflict (id) do nothing;
+
+
+-- ============================================================
+--  v12 additions: drawn zones + homicide incident pins
+-- ============================================================
+
+-- Homicide incident pins point at an Investigation Report
+alter table osint_places     add column if not exists report_id bigint;
+alter table osint_categories add column if not exists is_incident boolean not null default false;
+create index if not exists osint_places_report on osint_places(report_id) where is_deleted = false;
+
+-- The Homicide category (only added once)
+insert into osint_categories (name, icon, color, is_gang, is_incident, restricted, template, sort)
+select 'Homicide', 'skull', '#9E2B3A', false, true, true, '[]'::jsonb, 15
+where not exists (select 1 from osint_categories where is_incident = true);
+
+-- Drawn zones: gang territory, jurisdiction, other
+create table if not exists osint_areas (
+  id              bigserial primary key,
+  name            text not null,
+  kind            text not null default 'other',      -- 'gang' | 'jurisdiction' | 'other'
+  color           text not null default '#C9A84C',
+  gang_id         bigint,                              -- gangs.id for gang territory
+  notes           text,
+  points          jsonb not null default '[]'::jsonb,  -- corners on the map [[x,y,z], …]
+  closed          boolean not null default true,       -- true = shaded zone, false = border line
+  visibility      text not null default 'public',      -- 'public' | 'restricted'
+  is_deleted      boolean not null default false,
+  created_by      text,
+  created_by_name text,
+  created_at      timestamptz not null default now(),
+  updated_by      text,
+  updated_by_name text,
+  updated_at      timestamptz not null default now()
+);
+alter table osint_areas enable row level security;
