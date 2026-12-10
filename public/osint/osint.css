@@ -166,7 +166,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-l
 .os-locked-box img{width:64px;opacity:.85}
 .os-locked-title{margin:12px 0 6px;font:400 18px Oswald,sans-serif;letter-spacing:6px;color:var(--brass);text-transform:uppercase}
 .os-locked-box p{color:var(--dim);margin:0 0 18px}
-.os-toast{position:fixed;left:50%;bottom:36px;z-index:80;transform:translate(-50%,20px);opacity:0;padding:9px 16px;border-radius:8px;border:1px solid rgba(201,168,76,.3);background:#0B1122;color:#E6E3DA;font-size:12.5px;transition:all .25s;pointer-events:none;max-width:90vw}
+.os-toast{position:fixed;left:50%;bottom:124px;z-index:80;transform:translate(-50%,20px);opacity:0;padding:9px 16px;border-radius:8px;border:1px solid rgba(201,168,76,.3);background:#0B1122;color:#E6E3DA;font-size:12.5px;transition:all .25s;pointer-events:none;max-width:90vw}
 .os-toast.show{opacity:1;transform:translate(-50%,0)}
 .os-toast.bad{border-color:rgba(181,68,58,.55);color:#F0C0B9}
 
@@ -465,3 +465,30 @@ body.os-picking .os-views,body.os-drawing .os-views,body.os-pickmode .os-views{d
 .os-vchecks{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:11.5px;color:#C8CDD8}
 .os-vchecks.zones{padding-top:6px;border-top:1px dashed var(--line);color:#AEB4C2}
 .os-vchecks label{display:flex;align-items:center;gap:5px;cursor:pointer}
+
+/* ── INCIDENT switch (above the view buttons) ── */
+.os-inc-btn{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:7px;padding:6px 12px 6px 10px;border:1px solid rgba(158,43,58,.55);border-radius:18px;background:rgba(5,9,19,.92);color:#E08A95;cursor:pointer;font:500 10.5px "Roboto Mono",monospace;letter-spacing:2px;text-transform:uppercase;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.os-inc-btn svg{width:14px;height:14px}
+.os-inc-btn b{min-width:18px;height:17px;padding:0 5px;border-radius:9px;background:rgba(158,43,58,.35);color:#F2D0D4;font:600 10px Roboto,sans-serif;display:flex;align-items:center;justify-content:center;letter-spacing:0}
+.os-inc-btn:hover{border-color:#C9505E}
+.os-inc-btn.on{background:#9E2B3A;color:#FFF;border-color:#C9505E}
+.os-inc-btn.on b{background:rgba(0,0,0,.3);color:#fff}
+body.os-picking .os-inc-btn,body.os-drawing .os-inc-btn,body.os-pickmode .os-inc-btn{display:none}
+@media (max-width:760px){.os-inc-btn{bottom:72px}}
+
+/* ── Homicide details (card + form preview) ── */
+.os-inc-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.os-inc-case{font:500 10.5px "Roboto Mono",monospace;letter-spacing:1px;color:#E8C97A}
+.os-inc-title{font:500 14px Oswald,sans-serif;letter-spacing:.5px;color:#F2EFE6;margin-bottom:8px}
+.os-inc-status{padding:1px 7px;border-radius:4px;font:500 10px "Roboto Mono",monospace;letter-spacing:1px;background:rgba(201,168,76,.15);color:#E8C97A}
+.os-inc-status.closed{background:rgba(110,154,106,.2);color:#A9D0A4}
+.os-inc-status.cold{background:rgba(95,143,181,.2);color:#9FC3E0}
+.os-person{display:flex;align-items:center;gap:10px;padding:6px 0}
+.os-person b{display:block;font-weight:500;color:#E6E3DA;font-size:12.5px}
+.os-person span{display:block;font-size:11.5px;color:var(--dim)}
+.os-person-pic{flex:none;width:42px;height:42px;padding:0;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#060B17;cursor:zoom-in}
+.os-person-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.os-person-pic.none{display:flex;align-items:center;justify-content:center;color:var(--dim2);cursor:default;font-size:14px}
+.os-inc-report{max-height:140px;overflow:auto;white-space:pre-wrap;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:rgba(2,4,9,.5);font-size:12px;line-height:1.55;color:#C8CDD8;scrollbar-width:thin}
+.os-inc-report.open{max-height:none}
+.os-inc-prev{border:1px solid rgba(158,43,58,.35);border-radius:9px;padding:10px 12px;background:rgba(158,43,58,.05)}

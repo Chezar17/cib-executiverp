@@ -147,13 +147,38 @@ function placeOut (p, cats) {
   }
 }
 
-// Homicide incident pins: people who can't see Investigation Reports only get "Homicide incident" + the date
-function incidentOut (p, report, canSeeReports) {
-  const date = report ? report.date_of_offense || null : null
-  if (canSeeReports && report) {
-    return { ...p, name: report.case_title || p.name, incident: { report_id: report.id, case_number: report.case_number || '', title: report.case_title || '', date, status: report.case_status || '', offense: report.offense_type || '', link: REPORT_LINK + encodeURIComponent(report.id) } }
+// Homicide incident pins: everything shown comes from the Investigation Report.
+// Visibility decides who gets the pin at all (Everyone = anyone, Restricted = restricted-places access).
+const REPORT_COLS = 'id,case_number,case_title,offense_type,date_of_offense,time_of_offense,case_status,lead_investigators,incident_report_optional,is_deleted'
+function cleanPic (u) { return cleanUrl(u) || '' }
+async function reportDetails (supabase, ids) {
+  const out = new Map()
+  if (!ids.length) return out
+  const { data: reps } = await supabase.from(T_REPORTS).select(REPORT_COLS).in('id', ids)
+  const live = (reps || []).filter((r) => !r.is_deleted)
+  if (!live.length) return out
+  const liveIds = live.map((r) => r.id)
+  const [v, su, w] = await Promise.all([
+    supabase.from('ir_victims').select('report_id,full_name,welfare_occupation,photo_url,sort_order,is_deleted').in('report_id', liveIds),
+    supabase.from('ir_suspects').select('report_id,full_name,welfare_occupation,mugshot_url,sort_order,is_deleted').in('report_id', liveIds),
+    supabase.from('ir_witnesses').select('report_id,full_name,occupation,expertise,is_expert,sort_order,is_deleted').in('report_id', liveIds)
+  ])
+  const rows = (res, rid) => ((res && res.data) || []).filter((x) => String(x.report_id) === String(rid) && !x.is_deleted).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
+  for (const r of live) {
+    out.set(String(r.id), {
+      report_id: r.id, case_number: r.case_number || '', title: r.case_title || '',
+      date: r.date_of_offense || null, time: r.time_of_offense || '', offense: r.offense_type || '', status: r.case_status || '',
+      lead: Array.isArray(r.lead_investigators) ? r.lead_investigators.join(', ') : (r.lead_investigators || ''),
+      report: r.incident_report_optional || '',
+      victims: rows(v, r.id).map((x) => ({ name: x.full_name || '', occupation: x.welfare_occupation || '', photo: cleanPic(x.photo_url) })),
+      suspects: rows(su, r.id).map((x) => ({ name: x.full_name || '', occupation: x.welfare_occupation || '', photo: cleanPic(x.mugshot_url) })),
+      experts: rows(w, r.id).filter((x) => x.is_expert).map((x) => ({ name: x.full_name || '', expertise: x.expertise || '', occupation: x.occupation || '' }))
+    })
   }
-  return { ...p, name: 'Homicide incident', area: '', description: '', details: [], tags: [], photos: [], pin_icon: '', report_id: null, created_by: null, created_by_name: null, updated_by_name: null, incident: { date } }
+  return out
+}
+function incidentOut (p, detail, canSeeReports) {
+  return { ...p, name: detail.title || 'Homicide', incident: { ...detail, link: canSeeReports ? REPORT_LINK + encodeURIComponent(detail.report_id) : '' } }
 }
 
 function areaOut (a) {
@@ -295,11 +320,10 @@ export async function handleOsint (req, res, deps = {}) {
       // homicide incidents: add the report summary (or hide it)
       const incIds = out.filter((p) => p.is_incident && p.report_id).map((p) => p.report_id)
       if (out.some((p) => p.is_incident)) {
-        let reps = []
-        if (incIds.length) { const { data: r } = await supabase.from(T_REPORTS).select('id,case_number,case_title,offense_type,date_of_offense,case_status,is_deleted').in('id', incIds); reps = (r || []).filter((x) => !x.is_deleted) }
+        const det = await reportDetails(supabase, incIds)
         const seeRep = reportsLevel(session) >= 1
-        out = out.filter((p) => !p.is_incident || reps.some((r) => String(r.id) === String(p.report_id)))   // report deleted → pin hidden
-          .map((p) => p.is_incident ? incidentOut(p, reps.find((r) => String(r.id) === String(p.report_id)), seeRep) : p)
+        out = out.filter((p) => !p.is_incident || det.has(String(p.report_id)))   // report deleted → pin hidden
+          .map((p) => p.is_incident ? incidentOut(p, det.get(String(p.report_id)), seeRep) : p)
       }
       // drawn zones (gang territory, jurisdiction…)
       let areas = []
@@ -349,6 +373,13 @@ export async function handleOsint (req, res, deps = {}) {
       const reps = await homicideReports(supabase)
       const { data: pins } = await supabase.from(T_PLACE).select('id,report_id').eq('is_deleted', false)
       return res.status(200).json({ reports: reps.map((r) => ({ id: r.id, case_number: r.case_number || '', title: r.case_title || '', date: r.date_of_offense || null, pinned: (pins || []).find((x) => String(x.report_id) === String(r.id))?.id || null })) })
+    }
+    if (req.method === 'GET' && action === 'incident-preview') {
+      if (reportsLevel(session) < 1) return res.status(403).json({ error: 'You need access to Investigation Reports.' })
+      const det = await reportDetails(supabase, [line(req.query.report, 40)])
+      const d = [...det.values()][0]
+      if (!d) fail('That investigation report was not found.')
+      return res.status(200).json({ detail: d })
     }
     if (req.method === 'GET' && action === 'incident-for') {
       if (reportsLevel(session) < 1) return res.status(403).json({ error: 'You need access to Investigation Reports.' })

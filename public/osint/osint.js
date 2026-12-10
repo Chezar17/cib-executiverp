@@ -38,7 +38,7 @@
     token: '', cfg: null, cats: [], places: [], gangs: [], unpinned: [],
     filters: { q: '', cats: new Set(), area: '', vis: '' },
     sel: null, editing: null, picking: false, api: null, ready: false,
-    zones: [], zoneSel: null, zoneEdit: null, drawing: null, showZones: (function () { try { return localStorage.getItem('os_show_zones') !== '0' } catch (e) { return true } })(),
+    showIncidents: false, zones: [], zoneSel: null, zoneEdit: null, drawing: null, showZones: (function () { try { return localStorage.getItem('os_show_zones') !== '0' } catch (e) { return true } })(),
     homicides: null, seesReports: false, pickMode: new URLSearchParams(location.search).get('pick') === 'incident',
     pins: [], lb: { list: [], i: 0 }
   }
@@ -132,6 +132,7 @@
       paintChips(); paintAreas(); paintActive(); paintList(); syncPins()
       if (!S.dataDone) { S.dataDone = true; maybeReveal() }
       var want = new URLSearchParams(location.search).get('place')
+      if (want && place(want) && place(want).is_incident && !S.showIncidents) { S.showIncidents = true; paintViews(); refresh() }
       if (want && place(want) && !S.sel) openCard(want, true)
     }).catch(function (e) {
       if (e.code === 'LOGIN_REQUIRED') return lock('The State of San Andreas map is open to staff only right now. Please log in to see it.')
@@ -143,6 +144,7 @@
   // ── Filters + list ────────────────────────────────────────
   function matches (p) {
     var f = S.filters
+    if (p.is_incident && !S.showIncidents) return false            // homicides only show with the INCIDENT switch on
     if (S.viewCats && !S.viewCats.has(String(p.category_id))) return false
     if (f.cats.size && !f.cats.has(String(p.category_id))) return false
     if (f.area && (p.area || '') !== f.area) return false
@@ -663,14 +665,7 @@
         ((g.known_members || []).length ? '<div class="os-sec" style="margin-top:8px">Known members (' + g.known_members.length + ')</div><div class="os-tags">' + g.known_members.map(function (x) { return '<span>' + esc(x) + '</span>' }).join('') + '</div>' : '') +
         '</div>'
     }
-    if (p.incident) {
-      var inc = p.incident
-      h += '<div class="os-incident"><div class="os-sec" style="margin-top:0">Homicide incident</div>' +
-        (inc.case_number ? '<dl class="os-kv"><dt>Case</dt><dd>' + esc(inc.case_number) + '</dd>' + (inc.title ? '<dt>Title</dt><dd>' + esc(inc.title) + '</dd>' : '') +
-          (inc.offense ? '<dt>Offense</dt><dd>' + esc(inc.offense) + '</dd>' : '') + (inc.status ? '<dt>Status</dt><dd>' + esc(inc.status) + '</dd>' : '') + '</dl>' : '') +
-        (inc.date ? '<div class="os-help">Date of incident: ' + esc(when(inc.date)) + '</div>' : '') +
-        (inc.link ? '<a class="os-btn" style="margin-top:8px" href="' + esc(inc.link) + '">Open the investigation report</a>' : '') + '</div>'
-    }
+    if (p.incident) h += '<div class="os-incident">' + incidentHtml(p.incident, true) + '</div>'
     if (p.description) h += '<p class="os-desc">' + esc(p.description) + '</p>'
     if ((p.details || []).length) h += '<dl class="os-kv">' + p.details.map(function (d) { return '<dt>' + esc(d.k) + '</dt><dd>' + esc(d.v) + '</dd>' }).join('') + '</dl>'
     if ((p.tags || []).length) h += '<div class="os-tags">' + p.tags.map(function (t) { return '<span>#' + esc(t) + '</span>' }).join('') + '</div>'
@@ -799,9 +794,9 @@
     var h = '<div class="os-p-head"><span class="os-ico" style="--c:' + esc(c.color) + '">' + icon(c.icon) + '</span>' +
       '<div class="os-p-title"><h2>' + (e.id ? 'Edit place' : 'Add a place') + '</h2><div>' + esc(c.name) + '</div></div>' +
       '<button type="button" class="os-x" data-close="editor" aria-label="Close">×</button></div><div class="os-p-body">'
-    // big preview of the pictures at the top
+    // big preview of the pictures at the top (not for homicides: their details come from the report)
     var heroPic = (e.photos[0] && e.photos[0].url) || ''
-    h += '<div class="os-hero' + (heroPic ? '' : ' empty') + '">' + (heroPic ? '<img src="' + esc(heroPic) + '" alt=""/>' : '<div>No photos yet — add them below</div>') +
+    if (!c.is_incident) h += '<div class="os-hero' + (heroPic ? '' : ' empty') + '">' + (heroPic ? '<img src="' + esc(heroPic) + '" alt=""/>' : '<div>No photos yet — add them below</div>') +
       '<span class="os-mpin os-hero-pin" style="--c:' + esc(c.color) + '">' + pinFace(e) + '</span></div>' +
       (e.photos.length > 1 ? '<div class="os-hero-thumbs">' + e.photos.map(function (ph, i) { return '<img src="' + esc(ph.url) + '" alt="" data-hero="' + i + '"' + (i === 0 ? ' class="on"' : '') + '/>' }).join('') + '</div>' : '')
     h += '<div class="os-field"><label>Category</label><select id="ed-cat">' + S.cats.filter(function (x) { return !x.is_incident || S.seesReports }).map(function (x) { return '<option value="' + esc(x.id) + '"' + (String(x.id) === String(e.category_id) ? ' selected' : '') + '>' + esc(x.name) + '</option>' }).join('') + '</select></div>'
@@ -819,18 +814,30 @@
         : '<select id="ed-report"><option value="">— Choose a report —</option>' + hs.map(function (r) {
           var taken = r.pinned && String(r.pinned) !== String(e.id || '')
           return '<option value="' + esc(r.id) + '"' + (String(r.id) === String(e.report_id || '') ? ' selected' : '') + (taken ? ' disabled' : '') + '>' + esc((r.case_number ? r.case_number + ' · ' : '') + (r.title || 'Untitled') + (taken ? ' (already pinned)' : '')) + '</option>'
-        }).join('') + '</select>') + '<div class="os-help">The pin shows the report’s case details only to people who can see Investigation Reports.</div></div>'
+        }).join('') + '</select>') + '<div class="os-help">Everything else (victims, suspects, offense, status, lead investigator, incident report, expert witnesses) is taken from the report.</div></div>'
       if (hs === null) loadHomicides()
     } else
     h += '<div class="os-field"><label>Name</label><input id="ed-name" maxlength="120" value="' + esc(e.name) + '" placeholder="e.g. Bean Machine Coffee"/></div>'
     h += '<div class="os-field"><label>Location on map</label><div id="os-pin-status"></div><div class="os-help">Click “Place pin”, then click the exact spot on the 3D map.</div></div>'
-    h += '<div class="os-row"><div class="os-field"><label>Area</label><input id="ed-area" list="ed-areas" maxlength="120" value="' + esc(e.area) + '" placeholder="e.g. Vinewood"/>' +
+    if (!c.is_incident) h += '<div class="os-row"><div class="os-field"><label>Area</label><input id="ed-area" list="ed-areas" maxlength="120" value="' + esc(e.area) + '" placeholder="e.g. Vinewood"/>' +
       '<datalist id="ed-areas">' + Array.from(new Set(S.places.map(function (p) { return p.area }).filter(Boolean))).map(function (a) { return '<option value="' + esc(a) + '">' }).join('') + '</datalist></div>' +
       '<div class="os-field"><label>Last checked</label><input id="ed-ver" type="date" value="' + esc(e.verified_at || '') + '"/></div></div>'
     h += '<div class="os-field"><label>Who can see it</label><div class="os-seg" id="ed-vis">' +
       '<button type="button" data-v="public" class="' + (e.visibility === 'public' ? 'on' : '') + '">Everyone</button>' +
       '<button type="button" data-v="restricted" class="' + (e.visibility === 'restricted' ? 'on' : '') + '">Restricted</button></div>' +
-      '<div class="os-help">Restricted places are only shown to people allowed in User Management → Access Control (“ARGUS · Restricted places”).</div></div>'
+      '<div class="os-help">' + (c.is_incident ? 'Everyone: anyone who opens the map sees all the report details below (including the public, if the map is public). Restricted: only people allowed “ARGUS · Restricted places” see it; for everyone else it doesn’t exist.' : 'Restricted places are only shown to people allowed in User Management → Access Control (“ARGUS · Restricted places”).') + '</div></div>'
+    if (c.is_incident) {
+      // preview of what the pin will show, straight from the report
+      var det = e.report_id && S.incPreview && String(S.incPreview.id) === String(e.report_id) ? S.incPreview.detail : null
+      h += '<div class="os-field"><span class="os-lab">From the report</span>' + (!e.report_id ? '<div class="os-help">Choose a report to see what the pin will show.</div>'
+        : det ? '<div class="os-inc-prev">' + incidentHtml(det, false) + '</div>' : '<div class="os-help">Loading the report…</div>') + '</div>'
+      if (e.report_id && !det) loadIncidentPreview(e.report_id)
+      h += '</div><div class="os-p-foot"><button type="button" class="os-btn os-btn-gold" data-ed="save">' + (e.id ? 'Save changes' : 'Add to map') + '</button><button type="button" class="os-btn" data-close="editor">Cancel</button></div>'
+      $('os-editor').innerHTML = h
+      var nb0 = document.querySelector('#os-editor .os-p-body'); if (nb0) nb0.scrollTop = keepScroll
+      paintDraft(false); paintPinStatus()
+      return
+    }
     if (c.is_gang) {
       var g = e.gang || {}
       h += '<div class="os-gang-box"><div class="os-lab" style="color:#D98A80;margin-bottom:8px">Gang profile</div>' +
@@ -939,6 +946,7 @@
     var body = { id: e.id, category_id: e.category_id, name: e.name.trim(), area: e.area, description: e.description, details: e.details.filter(function (d) { return d.k.trim() && d.v.trim() }),
       tags: e.tags, photos: e.photos, pos: e.pos, eye: e.eye, pin_icon: e.pin_icon || null, visibility: e.visibility, verified_at: e.verified_at || null, gang_id: e.gang_id || null, gang: cat(e.category_id).is_gang ? e.gang : undefined, report_id: e.report_id || null }
     var id
+    if (cat(e.category_id).is_incident) S.showIncidents = true       // so the new homicide pin is visible straight away
     var logoUrl = body.gang && body.gang.logo_url
     busy(btn, (logoUrl && /^https:/i.test(logoUrl) ? copyLink(logoUrl).then(function (u) { body.gang.logo_url = u }) : Promise.resolve())
       .then(function () { return api('POST', 'save', { body: body }) })
@@ -963,9 +971,9 @@
     return [
       { id: 'gangs', name: 'Gangs', icon: 'gang', cats: by(function (c) { return c.is_gang }), zones: ['gang'] },
       { id: 'law', name: 'Law enforcement', icon: 'police', cats: by(function (c) { return plain(c) && /police|sheriff|law|ranger|fib|swat|state patrol|cib|lspd|lscs|sasp/i.test(c.name) }), zones: ['jurisdiction'] },
-      { id: 'homicides', name: 'Homicides', icon: 'skull', cats: by(function (c) { return c.is_incident }), zones: [] },
       { id: 'business', name: 'Businesses', icon: 'store', cats: by(function (c) { return plain(c) && /restaurant|store|shop|gas|clothing|bar|night ?club|mechanic|bank|caf|diner|dealer/i.test(c.name) && !/motorcycle|police/i.test(c.name) }), zones: [] },
-      { id: 'medical', name: 'Medical', icon: 'hospital', cats: by(function (c) { return plain(c) && /hospital|medical|clinic|ems|health|pharmac/i.test(c.name) }), zones: [] }
+      { id: 'medical', name: 'Medical', icon: 'hospital', cats: by(function (c) { return plain(c) && /hospital|medical|clinic|ems|health|pharmac/i.test(c.name) }), zones: [] },
+      { id: 'sectors', name: 'Sectors', icon: 'zone', cats: [], zones: ['jurisdiction', 'other'] }
     ]
   }
   function viewVisible (v) {
@@ -978,6 +986,13 @@
     bar.innerHTML = '<button type="button" class="os-view' + (!S.view ? ' on' : '') + '" data-view="">' + viewIcon('all') + '<span>All</span></button>' +
       vs.map(function (v) { return '<button type="button" class="os-view' + (S.view === v.id ? ' on' : '') + '" data-view="' + esc(v.id) + '">' + viewIcon(v.icon) + '<span>' + esc(v.name) + '</span></button>' }).join('')
     bar.classList.toggle('os-hidden', !vs.length)
+    var ib = $('os-inc-btn')
+    if (ib) {
+      ib.classList.toggle('os-hidden', !S.places.some(function (p) { return p.is_incident }))
+      ib.classList.toggle('on', !!S.showIncidents)
+      ib.setAttribute('aria-pressed', S.showIncidents ? 'true' : 'false')
+      $('os-inc-n').textContent = S.places.filter(function (p) { return p.is_incident }).length
+    }
   }
   function applyView (id) {
     var v = id ? (S.views || []).find(function (x) { return x.id === id }) : null
@@ -994,6 +1009,35 @@
   function copyLink (u) {
     if (isOurPhoto(u)) return Promise.resolve(u)
     return api('POST', 'upload-link', { body: { url: u } }).then(function (d) { return d.url })
+  }
+
+  // ── What a homicide pin shows (all from the Investigation Report) ──
+  function personHtml (x, picKey, sub) {
+    var pic = x[picKey]
+    return '<div class="os-person">' + (pic ? '<button type="button" class="os-person-pic" data-pic="' + esc(pic) + '" data-cap="' + esc(x.name || '') + '"><img src="' + esc(pic) + '" alt="" loading="lazy"/></button>' : '<span class="os-person-pic none">?</span>') +
+      '<div><b>' + esc(x.name || 'Unknown') + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</div></div>'
+  }
+  function incidentHtml (d, withLink) {
+    var h = '<div class="os-inc-head"><span class="os-sec" style="margin:0">Homicide</span>' + (d.case_number ? '<span class="os-inc-case">' + esc(d.case_number) + '</span>' : '') + '</div>'
+    if (d.title) h += '<div class="os-inc-title">' + esc(d.title) + '</div>'
+    h += '<dl class="os-kv">' +
+      (d.date || d.time ? '<dt>When</dt><dd>' + esc([d.date ? when(d.date) : '', d.time || ''].filter(Boolean).join(' · ')) + '</dd>' : '') +
+      (d.offense ? '<dt>Offense</dt><dd>' + esc(d.offense) + '</dd>' : '') +
+      (d.status ? '<dt>Status</dt><dd><span class="os-inc-status ' + esc(String(d.status).toLowerCase()) + '">' + esc(d.status) + '</span></dd>' : '') +
+      (d.lead ? '<dt>Lead investigator</dt><dd>' + esc(d.lead) + '</dd>' : '') + '</dl>'
+    if ((d.victims || []).length) h += '<div class="os-sec">Victim' + (d.victims.length > 1 ? 's' : '') + '</div>' + d.victims.map(function (v) { return personHtml(v, 'photo', v.occupation) }).join('')
+    if ((d.suspects || []).length) h += '<div class="os-sec">Suspect' + (d.suspects.length > 1 ? 's' : '') + '</div>' + d.suspects.map(function (v) { return personHtml(v, 'photo', v.occupation) }).join('')
+    if ((d.experts || []).length) h += '<div class="os-sec">Expert witness' + (d.experts.length > 1 ? 'es' : '') + '</div>' + d.experts.map(function (v) { return personHtml(v, '', v.expertise || v.occupation) }).join('')
+    if (d.report) h += '<div class="os-sec">Incident report</div><div class="os-inc-report" data-increp>' + esc(d.report) + '</div><button type="button" class="os-linkbtn" data-increp-more>Read more</button>'
+    if (withLink && d.link) h += '<a class="os-btn" style="margin-top:10px;text-decoration:none" href="' + esc(d.link) + '">Open the investigation report</a>'
+    return h
+  }
+  function loadIncidentPreview (rid) {
+    if (S.incLoading === String(rid)) return
+    S.incLoading = String(rid)
+    api('GET', 'incident-preview', { query: '&report=' + encodeURIComponent(rid) }).then(function (d) { S.incPreview = { id: rid, detail: d.detail } })
+      .catch(function (e) { S.incPreview = { id: rid, detail: { title: e.message } } })
+      .then(function () { S.incLoading = null; if (S.editing && String(S.editing.report_id) === String(rid)) { readEditor(); paintEditor() } })
   }
 
   // ── Homicide reports (for incident pins) ──────────────────
@@ -1288,6 +1332,11 @@
     })
     $('os-add').addEventListener('click', function () { closeZone(); closeZoneEditor(true); openEditor(null) })
     $('os-draw-btn').addEventListener('click', function () { startDraw(true) })
+    $('os-inc-btn').addEventListener('click', function () {
+      S.showIncidents = !S.showIncidents; paintViews(); refresh()
+      if (!S.showIncidents && S.sel && place(S.sel) && place(S.sel).is_incident) closeCard()
+      toast(S.showIncidents ? 'Homicide incidents shown.' : 'Homicide incidents hidden.')
+    })
     $('os-views').addEventListener('click', function (ev) { var b = ev.target.closest('[data-view]'); if (b) applyView(b.getAttribute('data-view')) })
     $('os-draw-undo').addEventListener('click', function () { if (S.drawing) { S.drawing.pts.pop(); paintDrawBar(); drawZones(true) } })
     $('os-draw-finish').addEventListener('click', finishDraw)
@@ -1372,6 +1421,9 @@
     $('os-card').addEventListener('click', function (ev) {
       if (ev.target.closest('[data-close="card"]')) return closeCard()
       var ph = ev.target.closest('[data-photo]'); if (ph) { var p0 = place(S.sel); return openLb(p0.photos, +ph.getAttribute('data-photo')) }
+      var pp = ev.target.closest('[data-pic]'); if (pp) return openLb([{ url: pp.getAttribute('data-pic'), caption: pp.getAttribute('data-cap') }], 0)
+      var rm = ev.target.closest('[data-increp-more]')
+      if (rm) { var box = rm.previousElementSibling; var open = box.classList.toggle('open'); rm.textContent = open ? 'Show less' : 'Read more'; return }
       if (ev.target.closest('[data-pinpic]')) { var p1 = place(S.sel); return openLb([{ url: pinPic(p1), caption: p1.name }], 0) }
       var a = ev.target.closest('[data-act]'); if (!a) return
       var act = a.getAttribute('data-act'), p = place(S.sel); if (!p) return
@@ -1444,7 +1496,8 @@
         e.gang = g ? JSON.parse(JSON.stringify(g)) : { threat: 'medium' }
         if (g) { e.name = g.name; if (!e.area) e.area = g.location || '' }
         paintEditor()
-      } else if (ev.target.id === 'ed-file') uploadFiles(ev.target.files)
+      } else if (ev.target.id === 'ed-report') { readEditor(); paintEditor() }
+      else if (ev.target.id === 'ed-file') uploadFiles(ev.target.files)
       else if (ev.target.id === 'ed-pinfile' && ev.target.files[0]) {
         readEditor(); toast('Uploading pin picture…')
         busy(ev.target.closest('label'), shrinkImage(ev.target.files[0], 160, true).then(function (data) { return api('POST', 'upload', { body: { data: data } }) }))

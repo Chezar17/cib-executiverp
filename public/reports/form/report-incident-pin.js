@@ -42,7 +42,7 @@
           '<label class="check-item"><input type="radio" name="irPinVis" value="public"/> <span>EVERYONE</span></label>' +
         '</span>' +
       '</div>' +
-      '<div class="ir-pin-note">The pin is saved when you save the report. People who can’t see Investigation Reports only see “Homicide incident” and the date.</div>'
+      '<div class="ir-pin-note">The pin is saved when you save the report. EVERYONE: anyone who opens the map sees the case details (victims, suspects, status, incident report…). RESTRICTED: only people with restricted-places access see it.</div>'
     host.after(box)
     var st = document.createElement('style')
     st.textContent = '.ir-pin-box{margin:-4px 0 14px;padding:10px 12px;border:1px solid rgba(158,43,58,.45);border-radius:6px;background:rgba(158,43,58,.07)}' +
