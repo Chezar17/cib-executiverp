@@ -15,6 +15,7 @@
 //    POST setting           → { public?, view?, water?, zones? }         [Super Admin]
 //    POST area-save / area-delete&id=   → drawn zones (gang territory, jurisdiction)  [Contribute own · Manage any]
 //    POST upload-link       → copies a pasted picture link into our storage   [Contribute]
+//    *    brief-…            → Intelligence Briefings (api/_lib/briefing.js)
 //    POST views-save        → the view buttons at the bottom of the map        [Manage]
 //    GET  homicides         → homicide reports that can get a pin                [Reports View + Contribute]
 //    GET  incident-for&report=  /  POST incident-save / incident-delete  → used by the report form
@@ -35,6 +36,7 @@ import { getSessionFromToken, getSessionToken } from './session.js'
 import { canModify, levelMessage, OWN_ONLY_MSG } from './access.js'
 import { jsonApiError } from './api-error.js'
 import { line, para, cleanUrl, cleanDate, recordHistory, InputError } from './autopsy.js'
+import { handleBriefing } from './briefing.js'
 
 const T_CAT = 'osint_categories'
 const T_PLACE = 'osint_places'
@@ -304,6 +306,7 @@ export async function handleOsint (req, res, deps = {}) {
   try {
     const session = await whoIs(req, deps)
     const level = levelOf(session)
+    if (action.startsWith('brief-')) return await handleBriefing(action, req, res, { supabase, session })
     const pub = await isPublic(supabase)
 
     // ── Anyone ─────────────────────────────────────────────
@@ -312,6 +315,7 @@ export async function handleOsint (req, res, deps = {}) {
         public: pub, loggedIn: !!session, name: session ? session.name : null,
         level, canEdit: level >= 2, canManage: level >= 3, seesRestricted: seesRestricted(session),
         superAdmin: !!(session && session.superAdmin),
+        briefLevel: (session && session.access && session.access.sections && session.access.sections.briefing) || 0,
         view: (await readSetting(supabase, 'osint_view')) || null,
         water: (await readSetting(supabase, 'osint_water')) || null,
         zones: (await readSetting(supabase, 'osint_zones')) || [],
@@ -380,7 +384,8 @@ export async function handleOsint (req, res, deps = {}) {
       return res.status(200).json(out)
     }
 
-    if (level < 2) return res.status(403).json({ error: levelMessage(SECTION, 2) })
+    const briefMaker = ((session && session.access && session.access.sections && session.access.sections.briefing) || 0) >= 2
+    if (level < 2 && !(briefMaker && req.method === 'POST' && (action === 'upload' || action === 'upload-link'))) return res.status(403).json({ error: levelMessage(SECTION, 2) })
 
     // ── Homicide reports that can get a pin (Investigation Reports access needed) ──
     if (req.method === 'GET' && action === 'homicides') {

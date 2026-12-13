@@ -151,3 +151,30 @@ alter table osint_places     add column if not exists lore_seen_at timestamptz; 
 insert into osint_categories (name, icon, color, is_gang, is_incident, is_lore, restricted, template, sort)
 select 'Lore & Sightings', 'eye', '#9B6BFF', false, false, true, false, '[]'::jsonb, 16
 where not exists (select 1 from osint_categories where is_lore = true);
+
+
+-- ── Intelligence Briefings ─────────────────────────────────────
+create table if not exists osint_briefs (
+  id          bigserial primary key,
+  code        text not null unique,
+  title       text not null,
+  data        jsonb not null default '{}'::jsonb,
+  pass_hash   text,
+  expires_at  timestamptz,
+  closed      boolean not null default false,
+  open_count  integer not null default 0,
+  created_by  text,
+  updated_by  text,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  is_deleted  boolean not null default false
+);
+create index if not exists osint_briefs_live on osint_briefs (is_deleted, updated_at desc);
+create table if not exists osint_brief_tries (
+  key         text primary key,
+  count       integer not null default 0,
+  until       timestamptz,
+  updated_at  timestamptz not null default now()
+);
+alter table osint_briefs enable row level security;
+alter table osint_brief_tries enable row level security;

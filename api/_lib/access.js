@@ -61,6 +61,8 @@ export const SECTIONS = [
   { key: 'osint',         label: 'ARGUS · State of San Andreas map', kind: 'data',
     contribute: 'Add places to the map; edit / delete places they added', manage: 'Edit / delete any place; manage categories' },
   { key: 'osint_restricted', label: 'ARGUS · Restricted places (who can see them)', kind: 'doc' },
+  { key: 'briefing',      label: 'ARGUS · Intelligence Briefings', kind: 'data',
+    contribute: 'Create briefings; edit / delete / close briefings they made', manage: 'Edit / delete / close any briefing' },
 ]
 const SECTION_KEYS = SECTIONS.map((s) => s.key)
 
@@ -118,6 +120,7 @@ export function defaultRules() {
       set('autopsy', 3)
       set('lab', 3)
       set('osint', 1)            // everyone may look at the State of San Andreas map
+      set('briefing', 0)
       continue
     }
     const cib = side === 'cib'
@@ -142,6 +145,8 @@ export function defaultRules() {
     // OSINT State of San Andreas map: CIB add / edit everything and see restricted places; everyone else views
     set('osint',            cib ? 3 : 1)
     set('osint_restricted', cib ? 1 : 0)
+    // Intelligence Briefings: CIB make them (Secret / Top Secret CIB manage all); viewers only need the access code
+    set('briefing',         cib ? (high ? 3 : 2) : 0)
   }
   return r
 }

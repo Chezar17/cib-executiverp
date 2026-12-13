@@ -46,6 +46,8 @@
     { "src": "/autopsy/?",                  "dest": "/public/autopsy.html" },
     { "src": "/autopsy/([A-Fa-f0-9]+)/?",   "dest": "/public/autopsy.html" },
 
+    { "src": "/brief/([A-Za-z0-9]+)/?",     "dest": "/public/osint/index.html" },
+
     { "src": "/(.*)", "dest": "/public/$1" }
   ],
 
@@ -61,6 +63,13 @@
     },
     {
       "source": "/autopsy/(.*)",
+      "headers": [
+        { "key": "X-Robots-Tag",  "value": "noindex, nofollow" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
+    {
+      "source": "/brief/(.*)",
       "headers": [
         { "key": "X-Robots-Tag",  "value": "noindex, nofollow" },
         { "key": "Cache-Control", "value": "no-store" }

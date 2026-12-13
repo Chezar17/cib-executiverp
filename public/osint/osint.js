@@ -34,8 +34,10 @@
     sel: null, editing: null, picking: false, api: null, ready: false,
     showIncidents: false, showLore: false, zones: [], zoneSel: null, zoneEdit: null, drawing: null, showZones: (function () { try { return localStorage.getItem('os_show_zones') !== '0' } catch (e) { return true } })(),
     homicides: null, seesReports: false, pickMode: new URLSearchParams(location.search).get('pick') === 'incident',
-    pins: [], lb: { list: [], i: 0 }
+    pins: [], lb: { list: [], i: 0 },
+    briefCode: (function () { var m = /^\/brief\/([A-Za-z0-9]{6,20})\/?$/.exec(location.pathname); return m ? m[1].toUpperCase() : '' })()
   }
+  var HOOK = { draw: null, click: null }
 
   function esc (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] }) }
   function icon (k) { return '<svg viewBox="0 0 24 24"><path d="' + (ICONS[k] || ICONS.pin) + '"/></svg>' }
@@ -90,6 +92,13 @@
   function start () {
     try { var lt = sessionStorage.getItem('cib_loading_title'); if (lt) { $('os-ld-title').textContent = lt; $('os-ld-sub').textContent = 'Opening'; sessionStorage.removeItem('cib_loading_title') } } catch (e) {}
     S.token = readToken()
+    if (S.briefCode) {
+      document.body.classList.add('os-brief')
+      S.cfgReady = new Promise(function (ok) { S.cfgOk = ok })
+      startMap(); bind()
+      if (window.ArgusBrief) window.ArgusBrief.boot(S.briefCode)
+      return
+    }
     S.cfgReady = api('GET', 'config').then(function (cfg) {
       S.cfg = cfg; cfg.badge = badge()
       $('os-login').classList.toggle('os-hidden', cfg.loggedIn)
@@ -101,6 +110,7 @@
       setWater(cfg.water)
       loadFlat(cfg.flat)
       $('os-cal-start').classList.toggle('os-hidden', !cfg.superAdmin)
+      $('os-brief-btn').classList.toggle('os-hidden', !(cfg.briefLevel >= 1))
       if (cfg.superAdmin) {
         $('os-set-btn').classList.remove('os-hidden')
         $('os-water').value = cfg.water || WATER
@@ -302,6 +312,7 @@
     if (M.done && S.dataDone && !M.revealed) {
       M.revealed = true
       document.body.classList.add('os-map-ready')
+      if (S.briefCode) { document.body.classList.remove('os-loading'); if (window.ArgusBrief) window.ArgusBrief.revealed(); return }
       var FX = window.OsintFX
       if (FX && document.getElementById('os-idus')) FX.intro(function () { document.body.classList.remove('os-loading') }, function () { setTimeout(function () { showGuide(false) }, 300) })
       else setTimeout(function () { document.body.classList.remove('os-loading') }, 150)
@@ -499,6 +510,7 @@
       if (ds) { M.draft.style.transform = 'translate(' + ds[0].toFixed(1) + 'px,' + ds[1].toFixed(1) + 'px)'; M.draft.classList.remove('off') } else M.draft.classList.add('off')
     }
     drawZones(false, W, H, offY)
+    if (HOOK.draw) HOOK.draw(W, H, offY)
     if (!viewReady() || !ids.length) { placeBubble(); return }
     ids.forEach(function (id) {
       var el = M.els[id], s = screenOf(el._sp, W, H, offY)
@@ -588,6 +600,7 @@
     mapClickStored(sp, M.cam ? toStored(M.cam.position) : null)
   }
   function mapClickStored (sp, se) {
+    if (HOOK.click && sp && HOOK.click(sp, se)) return
     if (S.drawing) { S.drawing.pts.push(sp); paintDrawBar(); drawZones(true); return }
     if (!S.picking) return
     var pos = { x: sp[0], y: sp[1], z: sp[2] }
@@ -1179,7 +1192,7 @@
   function flatClick (u, v) {
     if (S.cal) return calClick2d(u, v)
     if (!FL.m) return
-    if (S.drawing || S.picking) mapClickStored(fromFlat(u, v), null)
+    if (S.drawing || S.picking || HOOK.click) mapClickStored(fromFlat(u, v), null)
   }
   function setMode (mode) {
     if (mode === '2d' && !FL.m) {
@@ -1257,6 +1270,56 @@
       (p.lore_seen_at ? '<div class="os-help">Last sighted: ' + esc(new Date(p.lore_seen_at).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })) + '</div>' : '') + '</div>'
   }
   function localDT (iso) { if (!iso) return ''; var d = new Date(iso); if (isNaN(d)) return ''; d = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16) }
+  function flatGlide (sp, scale, ms) {
+    var q = toFlat(sp); if (!q) return
+    var sz = flatSize(), s1 = Math.max(flatMin(), Math.min(1.5, scale || FL.s))
+    var a = { s: FL.s, tx: FL.tx, ty: FL.ty }, b = { s: s1, tx: sz[0] / 2 - q[0] * s1, ty: sz[1] / 2 - q[1] * s1 }
+    var t0 = performance.now(), id = (FL.glide = (FL.glide || 0) + 1)
+    ms = ms || 1200
+    ;(function step (now) {
+      if (id !== FL.glide || M.mode !== '2d') return
+      var k = Math.min(1, (now - t0) / ms), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2
+      var ls = Math.log(a.s) + (Math.log(b.s) - Math.log(a.s)) * e
+      FL.s = Math.exp(ls)
+      var cx = (sz[0] / 2 - a.tx) / a.s + ((sz[0] / 2 - b.tx) / b.s - (sz[0] / 2 - a.tx) / a.s) * e
+      var cy = (sz[1] / 2 - a.ty) / a.s + ((sz[1] / 2 - b.ty) / b.s - (sz[1] / 2 - a.ty) / a.s) * e
+      FL.tx = sz[0] / 2 - cx * FL.s; FL.ty = sz[1] / 2 - cy * FL.s
+      renderFlat()
+      if (k < 1) requestAnimationFrame(step)
+    })(t0)
+  }
+  function camNow () {
+    if (M.mode === '2d' && FL.m) { var sz = flatSize(); return { t: fromFlat((sz[0] / 2 - FL.tx) / FL.s, (sz[1] / 2 - FL.ty) / FL.s), e: null, s: FL.s } }
+    if (!M.cam) return null
+    return { t: toStored(M.cam.target), e: toStored(M.cam.position), s: null }
+  }
+  function flyFocus (f, ms) {
+    if (!f || !f.t) return
+    if (M.mode === '2d') return flatGlide(f.t, f.s || 0.5, ms)
+    if (!S.api || !S.ready) return
+    if (f.e) S.api.setCameraLookAt(toShown(f.e), toShown(f.t), (ms || 1600) / 1000)
+    else flyToPoint(f.t, 40)
+  }
+  function flyFit (pts, ms) {
+    if (!pts || !pts.length) return
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, zs = 0
+    pts.forEach(function (p) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); zs += p[2] })
+    var c = [(x0 + x1) / 2, (y0 + y1) / 2, zs / pts.length], spread = Math.max(x1 - x0, y1 - y0, 20) / 2
+    if (M.mode === '2d') {
+      var a = toFlat([x0, y0, 0]), b = toFlat([x1, y1, 0]); if (!a || !b) return
+      var sz = flatSize(), w = Math.max(Math.abs(b[0] - a[0]), 60), h = Math.max(Math.abs(b[1] - a[1]), 60)
+      return flatGlide(c, Math.min((sz[0] * 0.55) / w, (sz[1] * 0.6) / h, 1.2), ms)
+    }
+    flyToPoint(c, spread * 1.25)
+  }
+  window.ARGUS = {
+    S: S, M: M, FL: FL, HOOK: HOOK, $: $, esc: esc, icon: icon, api: api, toast: toast, busy: busy, askConfirm: askConfirm,
+    shrinkImage: shrinkImage, copyLink: copyLink, screenOf: screenOf, viewReady: viewReady, setMode: setMode, setWater: setWater,
+    loadFlat: loadFlat, mapUsable: mapUsable, updatePins: updatePins, camNow: camNow, flyFocus: flyFocus, flyFit: flyFit, cat: cat,
+    redraw: function () { if (M.mode === '2d') renderFlat(); else updatePins() },
+    dataReady: function (cfg) { S.cfg = cfg; if (S.cfgOk) S.cfgOk(cfg); setWater(cfg.water); loadFlat(cfg.flat); if (!S.dataDone) { S.dataDone = true; maybeReveal() } }
+  }
+
   function loadHomicides () {
     if (S.loadingHom) return
     S.loadingHom = true

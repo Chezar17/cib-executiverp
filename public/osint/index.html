@@ -35,6 +35,9 @@
   </div>
   <div class="os-h-mid"><span class="os-tag">State of San Andreas</span></div>
   <div class="os-h-right">
+    <button class="os-link os-brief-btn os-hidden" id="os-brief-btn" type="button" title="Intelligence Briefings">
+      <svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 16h7"/></svg><span>Briefings</span>
+    </button>
     <button class="os-ib os-hidden" id="os-set-btn" type="button" aria-label="Map settings" title="Map settings (Super Admin)">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
@@ -73,6 +76,15 @@
   </div>
   <svg id="os-zones" aria-hidden="true"></svg>
   <div id="os-pins" aria-label="Places on the map"></div>
+  <svg id="br-svg" aria-hidden="true"></svg>
+  <div id="br-pins" aria-label="Briefing markings"></div>
+  <div id="br-info" class="br-info os-hidden"></div>
+  <div id="br-tool" class="os-pick br-tool os-hidden">
+    <span id="br-tool-text"></span>
+    <button type="button" id="br-tool-undo">Undo</button>
+    <button type="button" id="br-tool-done" class="gold">Finish</button>
+    <button type="button" id="br-tool-cancel">Cancel</button>
+  </div>
   <div id="os-bubble" class="os-bubble os-hidden"></div>
   <div id="os-guide-cover" class="os-hidden" aria-hidden="true">
     <div id="os-guide" class="os-guide">
@@ -189,10 +201,32 @@
     <div class="os-row" style="gap:8px;justify-content:flex-end"><button type="button" class="os-btn" id="os-confirm-no">Cancel</button><button type="button" class="os-btn os-btn-red" id="os-confirm-ok">Delete</button></div>
   </div>
 </div>
+<div id="br-list" class="os-modal os-hidden"><div class="br-list-box" id="br-list-box"></div></div>
+<aside id="br-edit" class="br-edit os-hidden"></aside>
+<div id="br-lock" class="br-lock os-hidden">
+  <div class="br-lock-box" id="br-lock-box">
+    <img src="/images/idus-logo.png" alt=""/>
+    <div class="br-lock-k">ARGUS · Intelligence Briefing</div>
+    <div class="br-lock-t">Classified material</div>
+    <div class="br-lock-c">Ref. <span id="br-lock-code"></span></div>
+    <form id="br-lock-form" class="br-lock-form os-hidden" autocomplete="off">
+      <input type="password" id="br-lock-pw" placeholder="Access code" maxlength="64" aria-label="Access code"/>
+      <button type="submit" class="os-btn os-btn-gold" id="br-lock-go">Unlock</button>
+    </form>
+    <div class="br-lock-msg" id="br-lock-msg">Connecting…</div>
+    <small>Authorised personnel only. Do not share this link or code.</small>
+  </div>
+</div>
+<div id="br-intro" class="br-intro os-hidden"></div>
+<div id="br-top" class="br-top"></div>
+<div id="br-panel" class="br-panel"></div>
+<div id="br-bar" class="br-bar"></div>
+<div id="br-zoom" class="br-zoom os-hidden"><img id="br-zoom-img" alt=""/></div>
 <div id="os-toast" class="os-toast"></div>
 <script src="https://static.sketchfab.com/api/sketchfab-viewer-1.12.1.js" onerror="window.__osNoViewer=true"></script>
-<script>if (/[?&]pick=incident/.test(location.search)) window.__osSkipIntro = true</script>
+<script>if (/[?&]pick=incident/.test(location.search) || /^\/brief\//.test(location.pathname)) window.__osSkipIntro = true</script>
 <script src="/osint/osint-fx.js"></script>
 <script src="/osint/osint.js"></script>
+<script src="/osint/brief.js"></script>
 </body>
 </html>
