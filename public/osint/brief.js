@@ -46,6 +46,7 @@
 
   var B = { mode: '', brief: null, cur: -1, steps: [], playing: false, voice: false, vol: 0.8, sel: null, tool: null, dirty: false, els: {}, tab: 'overview', list: null, owner: false, run: 0 }
   try { var v0 = parseFloat(localStorage.getItem('argus_brief_vol')); if (v0 >= 0 && v0 <= 1) B.vol = v0 } catch (e) {}
+  try { B.voice = localStorage.getItem('argus_brief_voice') !== '0' } catch (e) { B.voice = true }
 
   function svg (p) { return '<svg viewBox="0 0 24 24"><path d="' + p + '"/></svg>' }
   function uid (p) { return p + Math.random().toString(36).slice(2, 9) }
@@ -637,10 +638,12 @@
       '<button type="button" data-bc="next" title="Next (→)" aria-label="Next">' + svg('M6 6v12 M9 6l9 6-9 6z') + '</button>' +
       '<div class="br-steps" id="br-steps">' + B.steps.map(function (s, i) { return '<button type="button" data-bc="go" data-i="' + i + '" title="' + esc(s.title) + '">' + (s.kind === 'overview' ? 'S' : s.kind === 'summary' ? 'O' : (s.pi + 1)) + '</button>' }).join('') + '</div>' +
       '<div class="br-voice"><button type="button" data-bc="voice" id="br-voice" title="Narrator voice" aria-pressed="false">' + svg(vm) + '<span>Voice off</span></button>' +
-      '<input type="range" min="0" max="100" value="' + Math.round(B.vol * 100) + '" id="br-vol" aria-label="Voice volume"/></div>' +
+      '<input type="range" min="0" max="100" value="' + Math.round(B.vol * 100) + '" id="br-vol" aria-label="Voice volume"/>' +
+      '<select id="br-vname" aria-label="Narrator voice" title="Narrator voice and accent"></select></div>' +
       '<button type="button" data-bc="panel" class="br-intel-btn" title="Show the intel panel">Intel</button></div>'
     B.vs = vs; B.vm = vm
-    paintVoice()
+    paintVoice(); paintVoiceList()
+    if (window.speechSynthesis) try { speechSynthesis.onvoiceschanged = paintVoiceList } catch (e) {}
   }
   function paintVoice () {
     var b = $('br-voice'); if (!b) return
@@ -660,7 +663,25 @@
     document.body.classList.add('br-on')
     attach()
     A.HOOK.click = null
-    intro(function () { document.body.classList.add('br-ui'); B.playing = true; go(0) })
+    var ua = navigator.userActivation, active = B.typed || !!(ua && ua.hasBeenActive)
+    var startAll = function () { intro(function () { document.body.classList.add('br-ui'); B.playing = true; go(0) }) }
+    if (B.voice && !active && window.speechSynthesis) gate(startAll)
+    else startAll()
+  }
+  function gate (go2) {
+    var b = B.brief, c = CLASS[b.classification] || CLASS.restricted, el = $('br-intro')
+    el.innerHTML = '<div class="br-gate"><img src="/images/idus-logo.png" alt=""/><div class="br-i-kicker">Intelligence briefing</div>' +
+      '<div class="br-i-band in">' + esc(c.n) + (b.caveat ? ' // ' + esc(b.caveat) : '') + '</div>' +
+      '<div class="br-gate-op">OPERATION: <b>' + esc(b.title) + '</b></div>' +
+      '<button type="button" id="br-gate-go" class="br-gate-go">' + svg('M7 5v14l11-7z') + 'Begin briefing</button><small>Sound on · you can turn the voice off at the bottom</small></div>'
+    el.classList.remove('os-hidden', 'out')
+    el.onclick = null
+    $('br-gate-go').onclick = function (ev) {
+      ev.stopPropagation()
+      try { var w = new SpeechSynthesisUtterance(' '); w.volume = 0; speechSynthesis.speak(w) } catch (e) {}
+      go2()
+    }
+    setTimeout(function () { var g = $('br-gate-go'); if (g) g.focus() }, 50)
   }
   function intro (done) {
     var b = B.brief, c = CLASS[b.classification] || CLASS.restricted, el = $('br-intro'), run = ++B.run, fin = false
@@ -672,6 +693,7 @@
       '<div class="br-i-thr" data-l="5" style="--t:' + (THREAT[b.threat] || THREAT.medium).c + '">Threat level: <b>' + (THREAT[b.threat] || THREAT.medium).n + '</b></div>' +
       ((b.units || []).length ? '<div class="br-i-line" data-l="6">Briefed units: ' + b.units.map(esc).join(' · ') + '</div>' : '') + '</div><small class="br-i-skip">Click to skip</small>'
     el.classList.remove('os-hidden', 'out')
+    if (B.voice) speak('Intelligence briefing. Operation ' + b.title.toLowerCase() + '. Threat level, ' + (THREAT[b.threat] || THREAT.medium).n.toLowerCase() + '.', run, function () {})
     var lines = el.querySelectorAll('[data-l]')
     Array.prototype.forEach.call(lines, function (l, i) { setTimeout(function () { if (run === B.run) l.classList.add('in') }, 250 + i * 650) })
     var end = function () {
@@ -714,20 +736,65 @@
       if (i >= full.length) { clearInterval(typeT); done() }
     }, speed)
   }
+  var LANGS = { 'en-GB': 'British', 'en-US': 'American', 'en-AU': 'Australian', 'en-IE': 'Irish', 'en-IN': 'Indian', 'en-ZA': 'South African', 'en-CA': 'Canadian', 'en-NZ': 'New Zealand', 'en-SG': 'Singapore', 'en-PH': 'Philippines', 'en-NG': 'Nigerian', 'en-KE': 'Kenyan' }
+  function voiceScore (v) {
+    var n = v.name, l = String(v.lang || '').replace('_', '-'), sc = 0
+    if (/natural|neural|online/i.test(n)) sc += 60
+    if (/premium|enhanced|siri/i.test(n)) sc += 45
+    if (/google/i.test(n)) sc += 35
+    if (/en-GB/i.test(l)) sc += 12; else if (/en-US/i.test(l)) sc += 8; else if (/^en/i.test(l)) sc += 5
+    if (/ryan|thomas|sonia|libby|maisie|andrew|brian|guy|davis|christopher|eric|daniel|arthur|oliver|william|natasha|william/i.test(n)) sc += 8
+    if (/male/i.test(n) && !/female/i.test(n)) sc += 3
+    if (/espeak|robot|novelty|whisper|bad news|bells|boing|bubbles|cellos|zarvox|trinoids|organ|jester|superstar|albert|fred|junior|ralph|kathy|wobble/i.test(n)) sc -= 80
+    if (/microsoft (david|zira|mark|hazel|george|susan)\b/i.test(n) && !/natural|online/i.test(n)) sc -= 15
+    return sc
+  }
+  function englishVoices () {
+    var ss = window.speechSynthesis
+    var vs = (ss && ss.getVoices()) || []
+    return vs.filter(function (v) { return /^en/i.test(v.lang) && voiceScore(v) > -50 }).sort(function (a, b) { return voiceScore(b) - voiceScore(a) || a.name.localeCompare(b.name) })
+  }
+  function chosenVoice () {
+    var list = englishVoices(), want = ''
+    try { want = localStorage.getItem('argus_brief_voicename') || '' } catch (e) {}
+    return list.find(function (v) { return v.name === want }) || list[0] || null
+  }
+  function voiceLabel (v) {
+    var l = String(v.lang || '').replace('_', '-'), acc = LANGS[l] || l
+    var name = v.name.replace(/^(Microsoft|Google|Apple)\s+/i, '').replace(/\s*-\s*English.*$/i, '').replace(/\s*\(.*?\)\s*/g, ' ').replace(/Online|Natural/gi, '').trim()
+    return (name || v.name) + ' · ' + acc + (/natural|neural|online|premium|enhanced/i.test(v.name) ? ' · natural' : '')
+  }
+  function paintVoiceList () {
+    var sel = $('br-vname'); if (!sel) return
+    var list = englishVoices(), cur = chosenVoice()
+    if (!list.length) { sel.innerHTML = '<option>Device voice</option>'; sel.disabled = true; return }
+    sel.disabled = false
+    sel.innerHTML = list.map(function (v) { return '<option value="' + esc(v.name) + '"' + (cur && cur.name === v.name ? ' selected' : '') + '>' + esc(voiceLabel(v)) + '</option>' }).join('')
+  }
   function speak (text, run, done) {
     var ss = window.speechSynthesis
     if (!ss || !text) return done()
     try {
-      var u = new SpeechSynthesisUtterance(String(text).replace(/\s+/g, ' '))
-      var vs = ss.getVoices() || [], pickV = vs.find(function (v) { return /en[-_](GB|US)/i.test(v.lang) && /male|daniel|george|david|guy|ryan/i.test(v.name) }) || vs.find(function (v) { return /^en/i.test(v.lang) })
-      if (pickV) u.voice = pickV
-      u.rate = 0.98; u.pitch = 0.75; u.volume = B.vol
-      var fin = false, end = function () { if (!fin) { fin = true; if (run === B.run) done() } }
-      u.onend = end; u.onerror = end
-      ss.cancel(); ss.speak(u)
-      setTimeout(end, 4000 + text.length * 110)
+      var parts = String(text).replace(/\s+/g, ' ').match(/[^.!?;:]+[.!?;:]*\s*/g) || [String(text)]
+      var voice = chosenVoice(), i = 0, fin = false
+      var end = function () { if (!fin) { fin = true; if (run === B.run) done() } }
+      var next = function () {
+        if (run !== B.run) return
+        if (i >= parts.length) return end()
+        var u = new SpeechSynthesisUtterance(parts[i++].trim())
+        if (voice) { u.voice = voice; u.lang = voice.lang }
+        u.rate = /google/i.test(voice ? voice.name : '') ? 0.95 : 1
+        u.pitch = 1; u.volume = B.vol
+        u.onend = function () { setTimeout(next, 180) }
+        u.onerror = function () { setTimeout(next, 60) }
+        ss.speak(u)
+      }
+      ss.cancel()
+      setTimeout(next, 120)
+      setTimeout(end, 5000 + text.length * 120)
     } catch (e) { done() }
   }
+
   function camFor (st) {
     if (st.focus) return A.flyFocus(st.focus, 1800)
     var list = (B.brief.marks || []).filter(function (m) { return st.kind === 'phase' ? m.phase === st.id : visible(m) })
@@ -745,6 +812,7 @@
     if (k === 'go') { B.playing = false; return go(parseInt(b.getAttribute('data-i'), 10)) }
     if (k === 'voice') {
       B.voice = !B.voice; paintVoice()
+      try { localStorage.setItem('argus_brief_voice', B.voice ? '1' : '0') } catch (e) {}
       if (!B.voice) { if (window.speechSynthesis) try { speechSynthesis.cancel() } catch (e) {} }
       else if (step()) { stopNarration(); go(B.cur) }
       return
@@ -797,9 +865,16 @@
       ev.preventDefault()
       var v = $('br-lock-pw').value
       if (!v) return lockMsg('Enter the access code.', true)
+      B.typed = true
       lockMsg('Checking…'); unlock({ password: v }, false)
     })
     $('br-bar').addEventListener('click', onBar)
+    $('br-bar').addEventListener('change', function (ev) {
+      if (ev.target.id !== 'br-vname') return
+      try { localStorage.setItem('argus_brief_voicename', ev.target.value) } catch (e) {}
+      if (!B.voice) { B.voice = true; paintVoice() }
+      if (step()) { var keep = B.playing; stopNarration(); B.playing = keep; go(B.cur) }
+    })
     $('br-bar').addEventListener('input', function (ev) {
       if (ev.target.id !== 'br-vol') return
       B.vol = ev.target.value / 100

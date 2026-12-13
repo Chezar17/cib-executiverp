@@ -763,3 +763,15 @@ body.os-brief .os-credit{left:auto;right:12px;bottom:4px;transform:none;z-index:
 .br-p-tabs{display:grid;grid-template-columns:repeat(4,1fr);overflow:visible}
 .br-p-tabs button{padding:9px 2px;text-align:center}
 .br-p-tabs .br-p-hide{position:static;margin:0;width:auto;background:none}
+.br-voice select{max-width:190px;height:30px;padding:0 6px;border:1px solid var(--line);background:#060B17;color:#C8CDD8;font:400 11px Roboto,sans-serif}
+@media (max-width:760px){.br-voice select{max-width:120px}}
+.br-gate{position:relative;text-align:center;padding:20px;cursor:default}
+.br-gate img{width:72px;height:72px;object-fit:contain;margin-bottom:12px;filter:drop-shadow(0 0 14px rgba(201,168,76,.4))}
+.br-gate .br-i-band{opacity:1;transform:none}
+.br-gate-op{margin:4px 0 28px;font:300 22px Oswald,sans-serif;letter-spacing:8px;color:#C8CDD8;text-transform:uppercase}
+.br-gate-op b{display:block;font:600 clamp(40px,8vw,84px)/1.1 Oswald,sans-serif;letter-spacing:6px;color:#F2EFE6}
+.br-gate-go{display:inline-flex;align-items:center;gap:10px;padding:14px 30px;border:1px solid var(--cls);background:color-mix(in srgb,var(--cls) 14%,transparent);color:#F2EFE6;cursor:pointer;font:600 14px "Roboto Mono",monospace;letter-spacing:4px;text-transform:uppercase;animation:brGlow 1.8s ease-in-out infinite}
+.br-gate-go svg{width:18px;height:18px;fill:currentColor}
+.br-gate-go:hover{background:color-mix(in srgb,var(--cls) 28%,transparent)}
+.br-gate small{display:block;margin-top:14px;color:var(--dim2);font:400 10px "Roboto Mono",monospace;letter-spacing:1.5px;text-transform:uppercase}
+@keyframes brGlow{0%,100%{box-shadow:0 0 0 rgba(0,0,0,0)}50%{box-shadow:0 0 24px color-mix(in srgb,var(--cls) 50%,transparent)}}
