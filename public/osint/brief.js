@@ -6,23 +6,21 @@
   var NS = 'http://www.w3.org/2000/svg'
 
   var PIN = {
-    target: { n: 'Target', c: '#E5484D', p: 'M12 2v5 M12 17v5 M2 12h5 M17 12h5 M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z M12 11.4v1.2' },
-    entry: { n: 'Entry point', c: '#F2C94C', p: 'M11 4h8v16h-8 M3 12h11 M10 8l4 4-4 4' },
-    staging: { n: 'Staging area', c: '#4FA3D9', p: 'M6 21V4 M6 4h12l-2.5 4 2.5 4H6' },
-    overwatch: { n: 'Overwatch / sniper', c: '#9B6BFF', p: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z' },
-    roadblock: { n: 'Roadblock', c: '#F28C28', p: 'M3 8h18v6H3z M8 8l-3 6 M13 8l-3 6 M18 8l-3 6 M6 14v6 M18 14v6' },
-    hostile: { n: 'Hostile', c: '#E5484D', p: 'M12 3l9 9-9 9-9-9z M9.5 9.5l5 5 M14.5 9.5l-5 5' },
+    target: { n: 'Target location', c: '#E5484D', p: 'M12 2v5 M12 17v5 M2 12h5 M17 12h5 M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z M12 11.4v1.2' },
+    lastseen: { n: 'Last seen', c: '#F2C94C', p: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3.5 2' },
+    sighting: { n: 'Sighting', c: '#4FA3D9', p: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z' },
+    hideout: { n: 'Safehouse / hideout', c: '#F28C28', p: 'M4 11l8-7 8 7 M6 9.5V20h12V9.5 M10 20v-6h4v6' },
+    associate: { n: 'Associate’s address', c: '#C98BDB', p: 'M9 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6z M3 20v-2a6 6 0 0 1 12 0v2 M16 4.5a3 3 0 0 1 0 5.6 M18 14a5 5 0 0 1 3 4.5V20' },
+    vehicle: { n: 'Vehicle sighting', c: '#8FA3BF', p: 'M5 16V12l2-5h10l2 5v4 M3 16h18v3H3z M7 19v2 M17 19v2 M7 12h10' },
+    cctv: { n: 'CCTV / camera', c: '#2EC4B6', p: 'M3 6l13 4-2.2 5L1 11z M14 12.5l3.5 1.2 M18.5 11v7 M16 18h5' },
+    threat: { n: 'Weapons / threat', c: '#E5484D', p: 'M12 3l10 18H2z M12 10v4.5 M12 17.6v.4' },
     hostage: { n: 'Hostage / civilian', c: '#FFD166', p: 'M12 3a3.2 3.2 0 1 1 0 6.4A3.2 3.2 0 0 1 12 3z M5.5 21v-3.5a6.5 6.5 0 0 1 13 0V21' },
-    medical: { n: 'Medical', c: '#3FB97F', p: 'M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z' },
-    exit: { n: 'Exit / extraction', c: '#2EC4B6', p: 'M13 4H5v16h8 M9 12h12 M17 8l4 4-4 4' },
-    intel: { n: 'Intel', c: '#C9A84C', p: 'M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 16h7' },
-    vehicle: { n: 'Vehicle', c: '#8FA3BF', p: 'M5 16V12l2-5h10l2 5v4 M3 16h18v3H3z M7 19v2 M17 19v2 M7 12h10' },
-    rally: { n: 'Rally point', c: '#4FA3D9', p: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z M9 9.5h6 M12 6.5v6' },
+    poi: { n: 'Point of interest', c: '#C9A84C', p: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z M12 6.6l1 2.1 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z' },
     place: { n: 'ARGUS place', c: '#C9A84C', p: '' }
   }
-  var AREA = { operation: { n: 'Operation area', c: '#4FA3D9' }, nogo: { n: 'No-go zone', c: '#E5484D' }, search: { n: 'Search area', c: '#F2C94C' }, cordon: { n: 'Cordon', c: '#F28C28' }, hostile: { n: 'Hostile area', c: '#E5484D' }, other: { n: 'Other area', c: '#C9A84C' } }
-  var ROUTE = { approach: { n: 'Approach route', c: '#3FB97F' }, escape: { n: 'Escape route', c: '#E5484D' }, patrol: { n: 'Patrol route', c: '#4FA3D9' }, other: { n: 'Other route', c: '#C9A84C' } }
-  var RING = { perimeter: { n: 'Perimeter', c: '#F28C28' }, overwatch: { n: 'Overwatch range', c: '#9B6BFF' }, danger: { n: 'Danger zone', c: '#E5484D' }, other: { n: 'Other range', c: '#C9A84C' } }
+  var AREA = { interest: { n: 'Area of interest', c: '#4FA3D9' }, territory: { n: 'Known territory', c: '#F28C28' }, hostile: { n: 'Hostile area', c: '#E5484D' }, search: { n: 'Search area', c: '#F2C94C' } }
+  var ROUTE = { movement: { n: 'Known movement', c: '#3FB97F' }, escape: { n: 'Possible escape route', c: '#E5484D' } }
+  var RING = { possible: { n: 'Possible location', c: '#F2C94C' }, danger: { n: 'Danger zone', c: '#E5484D' } }
   var KIND = { pin: PIN, area: AREA, route: ROUTE, ring: RING }
   var KIND_ICON = {
     area: 'M4 7l6-3 6 3 4-2v12l-4 2-6-3-6 3z M10 4v13 M16 7v12',
@@ -33,7 +31,18 @@
     unclassified: { n: 'Unclassified', c: '#3FB97F' }, restricted: { n: 'Restricted', c: '#8FA3BF' },
     confidential: { n: 'Confidential', c: '#4FA3D9' }, secret: { n: 'Secret', c: '#E5484D' }, top_secret: { n: 'Top Secret', c: '#F2A33A' }
   }
-  var ROLES = { suspect: 'Suspect', hostage: 'Hostage', vip: 'VIP', informant: 'Informant', officer: 'Officer', other: 'Other' }
+  var ROLES = { suspect: 'Suspect', associate: 'Associate', hostage: 'Hostage', witness: 'Witness', vip: 'VIP', other: 'Other' }
+  var CONF = { confirmed: { n: 'Confirmed', c: '#3FB97F' }, likely: { n: 'Likely', c: '#F2C94C' }, unconfirmed: { n: 'Unconfirmed', c: '#8FA3BF' } }
+  var SRC = { cctv: 'CCTV', informant: 'Informant', witness: 'Witness', patrol: 'Patrol report', surveillance: 'Surveillance', records: 'Records / database', other: 'Other' }
+  var THREAT = { low: { n: 'Low', c: '#3FB97F' }, medium: { n: 'Medium', c: '#F2C94C' }, high: { n: 'High', c: '#F28C28' }, extreme: { n: 'Extreme', c: '#E5484D' } }
+  var CMD = 'Tactical decisions rest with the operation commander.'
+  function confHtml (o, withTime) {
+    var bits = []
+    if (o.conf && CONF[o.conf]) bits.push('<b style="--k:' + CONF[o.conf].c + '">' + CONF[o.conf].n + '</b>')
+    if (o.source && SRC[o.source]) bits.push(esc(SRC[o.source]))
+    if (withTime && o.as_of) bits.push('as of ' + esc(fmtDate(o.as_of)))
+    return bits.length ? '<div class="br-conf">' + bits.join(' · ') + '</div>' : ''
+  }
 
   var B = { mode: '', brief: null, cur: -1, steps: [], playing: false, voice: false, vol: 0.8, sel: null, tool: null, dirty: false, els: {}, tab: 'overview', list: null, owner: false, run: 0 }
   try { var v0 = parseFloat(localStorage.getItem('argus_brief_vol')); if (v0 >= 0 && v0 <= 1) B.vol = v0 } catch (e) {}
@@ -115,8 +124,8 @@
     if (e.g) e.g.style.setProperty('--c', col)
     if (m.kind === 'pin') e.el.innerHTML = '<i>' + iconOf(m) + '</i>' + (m.label ? '<span>' + esc(m.label) + '</span>' : '')
     else e.el.innerHTML = '<span>' + esc(nameOf(m)) + '</span>'
-    e.el.classList.toggle('br-dash', m.kind === 'area' && (m.type === 'nogo' || m.type === 'hostile'))
-    if (e.g) e.g.classList.toggle('br-hatch', m.kind === 'area' && (m.type === 'nogo' || m.type === 'hostile'))
+    e.el.classList.toggle('br-unconf', m.conf === 'unconfirmed')
+    if (e.g) { e.g.classList.toggle('br-hatch', m.kind === 'area' && m.type === 'hostile'); e.g.classList.toggle('br-unconf', m.conf === 'unconfirmed') }
   }
   function show (e, on) { e.el.style.display = on ? '' : 'none'; if (e.g) e.g.style.display = on ? '' : 'none' }
   function restart (node) { node.classList.remove('in'); void (node.getBoundingClientRect && node.getBoundingClientRect()); node.classList.add('in') }
@@ -126,7 +135,7 @@
     marks().forEach(function (m) {
       seen[m.id] = 1
       var e = ensure(m), col = colorOf(m)
-      var sig = m.type + '|' + m.label + '|' + col + '|' + (m.icon || '')
+      var sig = m.type + '|' + m.label + '|' + col + '|' + (m.icon || '') + '|' + (m.conf || '')
       if (e.sig !== sig) { e.sig = sig; paintEl(e, m, col) }
       if (!ok || !visible(m)) { e.on = false; show(e, false); return }
       var pts = allPts(m), sp = [], bad = false
@@ -216,7 +225,8 @@
 
   function blank () {
     return { id: null, code: '', title: '', classification: 'restricted', caveat: '', op_at: null, location: '', situation: '', radio: '',
-      objectives: [{ text: '', main: true }], rules: [], photos: [], people: [], teams: [], phases: [], marks: [], expires_at: null, closed: false, password: '', has_password: false }
+      threat: 'medium', units: [], timeline: [], risks: [], vehicles: [],
+      objectives: [{ text: '', main: true }], photos: [], people: [], phases: [], marks: [], expires_at: null, closed: false, password: '', has_password: false }
   }
   function openEditor (data) {
     var b = blank()
@@ -236,18 +246,18 @@
     if (B.dirty && !force) return A.askConfirm('Leave without saving?', 'Your changes to this briefing will be lost.', 'Leave').then(function (y) { if (y) go() })
     go()
   }
-  var TABS = [['overview', 'Overview'], ['people', 'People'], ['map', 'Map'], ['phases', 'Phases'], ['access', 'Access']]
+  var TABS = [['overview', 'Overview'], ['people', 'People'], ['map', 'Map'], ['phases', 'Intel points'], ['access', 'Access']]
   function f (path, val, attrs, type) { return '<input ' + (type ? 'type="' + type + '" ' : '') + 'data-f="' + path + '" value="' + esc(val == null ? '' : val) + '" ' + (attrs || '') + '/>' }
   function ta (path, val, attrs) { return '<textarea data-f="' + path + '" ' + (attrs || '') + '>' + esc(val || '') + '</textarea>' }
   function sel (path, map, val, attrs) { return '<select data-f="' + path + '" ' + (attrs || '') + '>' + Object.keys(map).map(function (k) { return '<option value="' + k + '"' + (k === val ? ' selected' : '') + '>' + esc(typeof map[k] === 'string' ? map[k] : map[k].n) + '</option>' }).join('') + '</select>' }
   function fld (label, inner, help) { return '<div class="os-field"><label>' + label + '</label>' + inner + (help ? '<div class="os-help">' + help + '</div>' : '') + '</div>' }
-  function phaseOpts () { var o = { '': 'Start of briefing' }; (B.brief.phases || []).forEach(function (p, i) { o[p.id] = 'Phase ' + (i + 1) + (p.title ? ' · ' + p.title : '') }); return o }
+  function phaseOpts () { var o = { '': 'Start of briefing' }; (B.brief.phases || []).forEach(function (p, i) { o[p.id] = 'Intel point ' + (i + 1) + (p.title ? ' · ' + p.title : '') }); return o }
 
   function paintEditor () {
     var b = B.brief, keep = $('br-e-body') ? $('br-e-body').scrollTop : 0
     var h = '<div class="br-e-head"><div><div class="br-l-kicker">Intelligence briefing</div><div class="br-e-title">OPERATION: ' + esc(b.title || 'UNNAMED') + '</div></div><button type="button" class="os-x" data-be="close" aria-label="Close">×</button></div>'
     h += '<div class="br-tabs">' + TABS.map(function (t) {
-      var n = t[0] === 'map' ? b.marks.length : t[0] === 'phases' ? b.phases.length : t[0] === 'people' ? b.people.length + b.teams.length : 0
+      var n = t[0] === 'map' ? b.marks.length : t[0] === 'phases' ? b.phases.length : t[0] === 'people' ? b.people.length + b.vehicles.length : 0
       return '<button type="button" data-be="tab" data-t="' + t[0] + '" class="' + (B.tab === t[0] ? 'on' : '') + '">' + t[1] + (n ? '<b>' + n + '</b>' : '') + '</button>'
     }).join('') + '</div><div class="br-e-body" id="br-e-body">'
     h += ({ overview: tabOverview, people: tabPeople, map: tabMap, phases: tabPhases, access: tabAccess })[B.tab]()
@@ -257,25 +267,36 @@
     $('br-edit').innerHTML = h
     $('br-e-body').scrollTop = keep
   }
+  function optMap (map, none) { var o = { '': none || 'Not set' }; Object.keys(map).forEach(function (k) { o[k] = map[k] }); return o }
+  function confRow (path, o) { return '<div class="os-row">' + fld('How sure', sel(path + '.conf', optMap(CONF), o.conf || '')) + fld('Source', sel(path + '.source', optMap(SRC), o.source || '')) + '</div>' }
   function tabOverview () {
     var b = B.brief, h = ''
     h += fld('Operation name', f('title', b.title, 'maxlength="80" placeholder="e.g. NIGHTFALL" style="text-transform:uppercase"'), 'Shown as “OPERATION: NIGHTFALL”.')
     h += '<div class="os-row">' + fld('Classification', sel('classification', CLASS, b.classification)) + fld('Handling note', f('caveat', b.caveat, 'maxlength="60" placeholder="e.g. SWAT EYES ONLY" style="text-transform:uppercase"')) + '</div>'
-    h += '<div class="os-row">' + fld('Operation date & time', f('op_at', localDT(b.op_at), 'data-dt="1"', 'datetime-local')) + fld('Radio channel', f('radio', b.radio, 'maxlength="60" placeholder="e.g. TAC-2 · 154.80"')) + '</div>'
-    h += fld('Location', f('location', b.location, 'maxlength="120" placeholder="e.g. Grove Street, Davis"'))
-    h += fld('Situation', ta('situation', b.situation, 'rows="6" maxlength="4000" placeholder="What is going on, what we know, why we are going in."'), 'This is read first when the briefing starts.')
-    h += '<div class="os-sec">Objectives</div>'
+    h += '<div class="os-row">' + fld('Threat level', sel('threat', THREAT, b.threat || 'medium')) + fld('Operation date & time', f('op_at', localDT(b.op_at), 'data-dt="1"', 'datetime-local')) + '</div>'
+    h += '<div class="os-row">' + fld('Location', f('location', b.location, 'maxlength="120" placeholder="e.g. Grove Street, Davis"')) + fld('Radio channel', f('radio', b.radio, 'maxlength="60" placeholder="e.g. TAC-2"')) + '</div>'
+    h += '<div class="os-sec">Briefed units</div><div class="os-help" style="margin:-2px 0 6px">Who this briefing is for.</div><div class="br-units">'
+    b.units.forEach(function (u, i) { h += '<div class="br-li"><input data-f="units.' + i + '" value="' + esc(u) + '" maxlength="60" placeholder="e.g. SWAT"/><button type="button" class="br-del" data-be="del" data-list="units" data-i="' + i + '" aria-label="Remove">×</button></div>' })
+    h += '</div><button type="button" class="os-linkbtn" data-be="add" data-list="units">+ Add unit</button>'
+    h += '<div class="os-sec">Situation</div>' + fld('', ta('situation', b.situation, 'rows="6" maxlength="4000" placeholder="What is going on and what we know so far."'), 'This is read first when the briefing starts.')
+    h += '<div class="os-sec">Objectives</div><div class="os-help" style="margin:-2px 0 6px">The outcome CIB needs. How to get there is up to the operation commander.</div>'
     b.objectives.forEach(function (o, i) {
-      h += '<div class="br-li"><input data-f="objectives.' + i + '.text" value="' + esc(o.text) + '" maxlength="200" placeholder="e.g. Arrest Mike Ross alive"/>' +
+      h += '<div class="br-li"><input data-f="objectives.' + i + '.text" value="' + esc(o.text) + '" maxlength="200" placeholder="e.g. Mike Ross arrested alive"/>' +
         '<label class="br-chk" title="Main objective"><input type="checkbox" data-f="objectives.' + i + '.main"' + (o.main ? ' checked' : '') + '/> Main</label>' +
         '<button type="button" class="br-del" data-be="del" data-list="objectives" data-i="' + i + '" aria-label="Remove">×</button></div>'
     })
     h += '<button type="button" class="os-linkbtn" data-be="add" data-list="objectives">+ Add objective</button>'
-    h += '<div class="os-sec">Rules & warnings</div>'
-    b.rules.forEach(function (r, i) {
-      h += '<div class="br-li"><input data-f="rules.' + i + '" value="' + esc(r) + '" maxlength="200" placeholder="e.g. Hostages inside — no flashbangs"/><button type="button" class="br-del" data-be="del" data-list="rules" data-i="' + i + '" aria-label="Remove">×</button></div>'
+    h += '<div class="os-sec">Timeline of events</div>'
+    b.timeline.forEach(function (t, i) {
+      h += '<div class="br-card br-tl-ed"><div class="os-row">' + fld('When', f('timeline.' + i + '.at', localDT(t.at), 'data-dt="1"', 'datetime-local')) + fld('Source', sel('timeline.' + i + '.source', optMap(SRC), t.source || '')) + '</div>' +
+        '<div class="br-li"><input data-f="timeline.' + i + '.text" value="' + esc(t.text) + '" maxlength="300" placeholder="e.g. Store owner calls 911, two armed men inside"/><button type="button" class="br-del" data-be="del" data-list="timeline" data-i="' + i + '" aria-label="Remove">×</button></div></div>'
     })
-    h += '<button type="button" class="os-linkbtn" data-be="add" data-list="rules">+ Add rule or warning</button>'
+    h += '<button type="button" class="os-linkbtn" data-be="add" data-list="timeline">+ Add event</button>'
+    h += '<div class="os-sec">Known risks</div><div class="os-help" style="margin:-2px 0 6px">Facts the units should know, e.g. weapons, dogs, booby traps.</div>'
+    b.risks.forEach(function (r, i) {
+      h += '<div class="br-li"><input data-f="risks.' + i + '" value="' + esc(r) + '" maxlength="200" placeholder="e.g. Suspect known to carry a rifle"/><button type="button" class="br-del" data-be="del" data-list="risks" data-i="' + i + '" aria-label="Remove">×</button></div>'
+    })
+    h += '<button type="button" class="os-linkbtn" data-be="add" data-list="risks">+ Add risk</button>'
     h += '<div class="os-sec">Photos & intel pictures</div><div class="br-photos">'
     b.photos.forEach(function (p, i) {
       h += '<div class="br-ph"><img src="' + esc(p.url) + '" alt=""/><input data-f="photos.' + i + '.caption" value="' + esc(p.caption) + '" maxlength="120" placeholder="Caption"/><button type="button" class="br-del" data-be="del" data-list="photos" data-i="' + i + '" aria-label="Remove">×</button></div>'
@@ -288,34 +309,42 @@
       '<input class="br-link-in" placeholder="…or paste a picture link (https://)" data-link-in="' + target + '"/><button type="button" class="os-btn" data-be="link" data-target="' + target + '">Add</button></div>'
   }
   function tabPeople () {
-    var b = B.brief, h = '<div class="os-sec" style="margin-top:0">Targets & people</div>'
-    if (!b.people.length) h += '<div class="os-help">Suspects, hostages, VIPs — anyone SWAT must recognise.</div>'
+    var b = B.brief, h = '<div class="os-sec" style="margin-top:0">People</div>'
+    if (!b.people.length) h += '<div class="os-help">Suspects, associates, hostages, witnesses — anyone the units must recognise.</div>'
     b.people.forEach(function (p, i) {
+      var k = 'people.' + i
       h += '<div class="br-card"><div class="br-person">' +
         '<div class="br-face">' + (p.photo ? '<img src="' + esc(p.photo) + '" alt=""/>' : '<span>No photo</span>') +
-        '<label class="br-face-up">Photo<input type="file" accept="image/*" data-up="people.' + i + '.photo" hidden/></label></div>' +
-        '<div class="br-person-f"><div class="os-row">' + fld('Name', f('people.' + i + '.name', p.name, 'maxlength="80"')) + fld('Role', sel('people.' + i + '.role', ROLES, p.role)) + '</div>' +
-        '<div class="os-row">' + fld('Alias', f('people.' + i + '.alias', p.alias, 'maxlength="80"')) +
-        '<div class="os-field"><label>&nbsp;</label><label class="br-chk br-armed"><input type="checkbox" data-f="people.' + i + '.armed"' + (p.armed ? ' checked' : '') + '/> Armed / dangerous</label></div></div></div></div>' +
-        fld('Notes', ta('people.' + i + '.note', p.note, 'rows="2" maxlength="600" placeholder="Description, vehicle, last seen…"')) +
-        '<div class="br-up"><input class="br-link-in" placeholder="Paste a photo link (https://)" data-link-in="people.' + i + '.photo"/><button type="button" class="os-btn" data-be="link" data-target="people.' + i + '.photo">Use link</button>' +
+        '<label class="br-face-up">Photo<input type="file" accept="image/*" data-up="' + k + '.photo" hidden/></label></div>' +
+        '<div class="br-person-f"><div class="os-row">' + fld('Name', f(k + '.name', p.name, 'maxlength="80"')) + fld('Role', sel(k + '.role', ROLES, p.role)) + '</div>' +
+        '<div class="os-row">' + fld('Alias', f(k + '.alias', p.alias, 'maxlength="80"')) +
+        '<div class="os-field"><label>&nbsp;</label><label class="br-chk br-armed"><input type="checkbox" data-f="' + k + '.armed"' + (p.armed ? ' checked' : '') + '/> Armed / dangerous</label></div></div></div></div>' +
+        '<div class="os-row">' + fld('Known weapons', f(k + '.weapons', p.weapons, 'maxlength="160" placeholder="e.g. AK rifle, pistol"')) + fld('Vehicle', f(k + '.vehicle', p.vehicle, 'maxlength="120" placeholder="e.g. Black Buffalo, 46ABC123"')) + '</div>' +
+        fld('Last seen', f(k + '.last_seen', p.last_seen, 'maxlength="160" placeholder="e.g. Grove Street store, 13 Dec 21:40"')) + confRow(k, p) +
+        fld('Notes', ta(k + '.note', p.note, 'rows="2" maxlength="600" placeholder="Description, habits, record…"')) +
+        '<div class="br-up"><input class="br-link-in" placeholder="Paste a photo link (https://)" data-link-in="' + k + '.photo"/><button type="button" class="os-btn" data-be="link" data-target="' + k + '.photo">Use link</button>' +
         '<button type="button" class="os-btn os-btn-red" data-be="del" data-list="people" data-i="' + i + '">Remove</button></div></div>'
     })
     h += '<button type="button" class="os-linkbtn" data-be="add" data-list="people">+ Add person</button>'
-    h += '<div class="os-sec">Teams</div>'
-    if (!b.teams.length) h += '<div class="os-help">Who does what: Alpha (breach), Bravo (perimeter), Sniper, Negotiator…</div>'
-    b.teams.forEach(function (t, i) {
-      h += '<div class="br-card"><div class="os-row">' + fld('Call sign', f('teams.' + i + '.name', t.name, 'maxlength="40" placeholder="e.g. ALPHA"')) +
-        fld('Colour', '<input type="color" data-f="teams.' + i + '.color" value="' + esc(t.color || '#4FA3D9') + '" class="br-color"/>') + '</div>' +
-        fld('Job', f('teams.' + i + '.role', t.role, 'maxlength="100" placeholder="e.g. Breach the front door"')) +
-        fld('Members', f('teams.' + i + '.members', t.members, 'maxlength="240" placeholder="e.g. Hawkes, Ross, Grey"')) +
-        '<button type="button" class="os-linkbtn br-red" data-be="del" data-list="teams" data-i="' + i + '">Remove team</button></div>'
+    h += '<div class="os-sec">Vehicles</div>'
+    if (!b.vehicles.length) h += '<div class="os-help">Cars, bikes, vans linked to the case.</div>'
+    b.vehicles.forEach(function (v, i) {
+      var k = 'vehicles.' + i
+      h += '<div class="br-card"><div class="br-person">' +
+        '<div class="br-face br-face-car">' + (v.photo ? '<img src="' + esc(v.photo) + '" alt=""/>' : '<span>No photo</span>') +
+        '<label class="br-face-up">Photo<input type="file" accept="image/*" data-up="' + k + '.photo" hidden/></label></div>' +
+        '<div class="br-person-f"><div class="os-row">' + fld('Model', f(k + '.model', v.model, 'maxlength="80" placeholder="e.g. Bravado Buffalo"')) + fld('Colour', f(k + '.colour', v.colour, 'maxlength="40"')) + '</div>' +
+        '<div class="os-row">' + fld('Plate', f(k + '.plate', v.plate, 'maxlength="20" style="text-transform:uppercase"')) + fld('Owner', f(k + '.owner', v.owner, 'maxlength="80"')) + '</div></div></div>' +
+        fld('Last seen', f(k + '.last_seen', v.last_seen, 'maxlength="160" placeholder="e.g. Parked behind the store, 21:30"')) + confRow(k, v) +
+        fld('Notes', ta(k + '.note', v.note, 'rows="2" maxlength="400"')) +
+        '<div class="br-up"><input class="br-link-in" placeholder="Paste a photo link (https://)" data-link-in="' + k + '.photo"/><button type="button" class="os-btn" data-be="link" data-target="' + k + '.photo">Use link</button>' +
+        '<button type="button" class="os-btn os-btn-red" data-be="del" data-list="vehicles" data-i="' + i + '">Remove</button></div></div>'
     })
-    h += '<button type="button" class="os-linkbtn" data-be="add" data-list="teams">+ Add team</button>'
+    h += '<button type="button" class="os-linkbtn" data-be="add" data-list="vehicles">+ Add vehicle</button>'
     return h
   }
   function tabMap () {
-    var b = B.brief, h = '<p class="os-help" style="margin:0 0 10px">Everything here only shows inside this briefing, never on the normal map. Works on the 3D and the Satellite view.</p>'
+    var b = B.brief, h = '<p class="os-help" style="margin:0 0 10px">Show what we know and where: locations, sightings, risks. Only shows inside this briefing, never on the normal map. Works on the 3D and the Satellite view.</p>'
     h += '<div class="br-tools">' +
       '<div class="br-tool-row"><select id="br-new-pin">' + Object.keys(PIN).filter(function (k) { return k !== 'place' }).map(function (k) { return '<option value="' + k + '">' + PIN[k].n + '</option>' }).join('') + '</select><button type="button" class="os-btn os-btn-gold" data-be="tool" data-k="pin">+ Marker</button></div>' +
       '<div class="br-tool-row"><select id="br-new-area">' + Object.keys(AREA).map(function (k) { return '<option value="' + k + '">' + AREA[k].n + '</option>' }).join('') + '</select><button type="button" class="os-btn" data-be="tool" data-k="area">+ Area</button></div>' +
@@ -334,7 +363,8 @@
         h += '<div class="br-mk-body"><div class="os-row">' +
           (m.type === 'place' ? fld('Type', '<input value="ARGUS place" disabled/>') : fld('Type', sel('marks.' + i + '.type', KIND[m.kind], m.type))) +
           fld('Shows from', sel('marks.' + i + '.phase', po, m.phase || '')) + '</div>' +
-          fld('Label', f('marks.' + i + '.label', m.label, 'maxlength="80" placeholder="e.g. Front door"')) +
+          fld('Label', f('marks.' + i + '.label', m.label, 'maxlength="80" placeholder="e.g. Grove Street store"')) + confRow('marks.' + i, m) +
+          fld('As of', f('marks.' + i + '.as_of', localDT(m.as_of), 'data-dt="1"', 'datetime-local'), 'When this was true or seen.') +
           fld('Note', ta('marks.' + i + '.note', m.note, 'rows="2" maxlength="400" placeholder="Shown when someone clicks it"')) +
           '<div class="br-mk-act"><button type="button" class="os-btn" data-be="go" data-id="' + esc(m.id) + '">Go to</button>' +
           '<button type="button" class="os-btn" data-be="redo" data-id="' + esc(m.id) + '">' + (m.kind === 'pin' ? 'Move' : 'Redraw') + '</button>' +
@@ -345,17 +375,17 @@
     return h
   }
   function tabPhases () {
-    var b = B.brief, h = '<p class="os-help" style="margin:0 0 10px">Phases play one after the other. For each one, move the map to the spot to show and click “Use this map view”. Markings set to “Shows from” a phase appear when it starts.</p>'
+    var b = B.brief, h = '<p class="os-help" style="margin:0 0 10px">Intel points play one after another, like chapters: background, the suspect, last known location, associates… For each one, move the map to the spot to show and click “Use this map view”. Markings set to “Shows from” an intel point appear when it starts.</p>'
     b.phases.forEach(function (p, i) {
       var n = b.marks.filter(function (m) { return m.phase === p.id }).length
-      h += '<div class="br-card br-phase"><div class="br-ph-head"><span class="br-ph-n">' + (i + 1) + '</span>' + f('phases.' + i + '.title', p.title, 'maxlength="80" placeholder="e.g. Set up the perimeter"') +
+      h += '<div class="br-card br-phase"><div class="br-ph-head"><span class="br-ph-n">' + (i + 1) + '</span>' + f('phases.' + i + '.title', p.title, 'maxlength="80" placeholder="e.g. Last known location"') +
         '<button type="button" class="br-mini" data-be="up" data-i="' + i + '"' + (i ? '' : ' disabled') + ' aria-label="Move up">↑</button><button type="button" class="br-mini" data-be="down" data-i="' + i + '"' + (i < b.phases.length - 1 ? '' : ' disabled') + ' aria-label="Move down">↓</button></div>' +
-        fld('What the narrator says', ta('phases.' + i + '.text', p.text, 'rows="4" maxlength="1500" placeholder="Bravo seals Grove Street at both ends. Nobody in or out."')) +
+        fld('What the narrator says', ta('phases.' + i + '.text', p.text, 'rows="4" maxlength="1500" placeholder="Mike Ross was last seen leaving the Grove Street store at 21:40, heading north in a black Buffalo."')) +
         '<div class="br-cam"><span class="' + (p.focus ? 'ok' : 'no') + '">' + (p.focus ? '✓ Map view set' : 'Map view: shows its markings') + '</span>' +
         '<button type="button" class="os-btn" data-be="cam" data-i="' + i + '">Use this map view</button>' + (p.focus ? '<button type="button" class="os-btn" data-be="camgo" data-i="' + i + '">Go there</button><button type="button" class="br-mini" data-be="camdel" data-i="' + i + '" title="Clear">×</button>' : '') + '</div>' +
-        '<div class="br-ph-foot"><small>' + n + ' marking' + (n === 1 ? '' : 's') + ' appear in this phase</small><button type="button" class="os-linkbtn br-red" data-be="del" data-list="phases" data-i="' + i + '">Delete phase</button></div></div>'
+        '<div class="br-ph-foot"><small>' + n + ' marking' + (n === 1 ? '' : 's') + ' appear with this point</small><button type="button" class="os-linkbtn br-red" data-be="del" data-list="phases" data-i="' + i + '">Delete</button></div></div>'
     })
-    h += '<button type="button" class="os-btn os-btn-gold" data-be="add" data-list="phases">+ Add phase</button>'
+    h += '<button type="button" class="os-btn os-btn-gold" data-be="add" data-list="phases">+ Add intel point</button>'
     return h
   }
   function tabAccess () {
@@ -411,7 +441,9 @@
     if (k === 'pwshow') { var pw = $('br-pw'); pw.type = pw.type === 'password' ? 'text' : 'password'; b.textContent = pw.type === 'password' ? 'Show' : 'Hide'; return }
     if (k === 'add') {
       var list = b.getAttribute('data-list')
-      var item = { objectives: { text: '', main: false }, rules: '', people: { name: '', alias: '', role: 'suspect', photo: '', note: '', armed: false }, teams: { name: '', role: '', members: '', color: '#4FA3D9' }, phases: { id: uid('p'), title: '', text: '', focus: null } }[list]
+      var item = { objectives: { text: '', main: false }, risks: '', units: '', timeline: { at: null, text: '', source: '' },
+        people: { name: '', alias: '', role: 'suspect', photo: '', note: '', armed: false, weapons: '', vehicle: '', last_seen: '', conf: '', source: '' },
+        vehicles: { model: '', colour: '', plate: '', owner: '', last_seen: '', note: '', photo: '', conf: '', source: '' }, phases: { id: uid('p'), title: '', text: '', focus: null } }[list]
       br[list].push(item); dirty(); return paintEditor()
     }
     if (k === 'del') {
@@ -424,7 +456,7 @@
       var j = k === 'up' ? i - 1 : i + 1, ps = br.phases; if (j < 0 || j >= ps.length) return
       var t = ps[i]; ps[i] = ps[j]; ps[j] = t; dirty(); return paintEditor()
     }
-    if (k === 'cam') { var c = A.camNow(); if (!c || !c.t) return A.toast('Wait for the map to load.', true); br.phases[i].focus = c; dirty(); A.toast('Map view saved for phase ' + (i + 1) + '.'); return paintEditor() }
+    if (k === 'cam') { var c = A.camNow(); if (!c || !c.t) return A.toast('Wait for the map to load.', true); br.phases[i].focus = c; dirty(); A.toast('Map view saved for intel point ' + (i + 1) + '.'); return paintEditor() }
     if (k === 'camgo') return A.flyFocus(br.phases[i].focus)
     if (k === 'camdel') { br.phases[i].focus = null; dirty(); return paintEditor() }
     if (k === 'link') {
@@ -539,9 +571,9 @@
   function buildSteps () {
     var b = B.brief, st = []
     st.push({ kind: 'overview', pi: -1, title: 'Situation', text: b.situation || 'No situation summary was given.' })
-    ;(b.phases || []).forEach(function (p, i) { st.push({ kind: 'phase', id: p.id, pi: i, title: p.title || 'Phase ' + (i + 1), text: p.text || '', focus: p.focus }) })
+    ;(b.phases || []).forEach(function (p, i) { st.push({ kind: 'phase', id: p.id, pi: i, title: p.title || 'Intel point ' + (i + 1), text: p.text || '', focus: p.focus }) })
     var main = (b.objectives || []).filter(function (o) { return o.main }), obj = main.length ? main : (b.objectives || [])
-    st.push({ kind: 'summary', pi: 999, title: 'Objectives', text: obj.length ? obj.map(function (o, i) { return (i + 1) + '. ' + o.text }).join('  ') : 'Stay safe. Good luck.' })
+    st.push({ kind: 'summary', pi: 999, title: 'Objectives', text: (obj.length ? obj.map(function (o, i) { return (i + 1) + '. ' + o.text }).join('  ') + '  ' : '') + CMD })
     B.steps = st
   }
   function buildView () {
@@ -549,7 +581,7 @@
     document.body.style.setProperty('--cls', c.c)
     buildSteps()
     $('br-top').innerHTML = '<div class="br-t-l"><img src="/images/idus-logo.png" alt=""/><div><b>ARGUS</b><span>Intelligence Briefing</span></div></div>' +
-      '<div class="br-t-mid"><div class="br-band">' + esc(c.n) + (b.caveat ? ' // ' + esc(b.caveat) : '') + '</div><div class="br-op">OPERATION: <b>' + esc(b.title) + '</b></div></div>' +
+      '<div class="br-t-mid"><div class="br-bandrow"><div class="br-band">' + esc(c.n) + (b.caveat ? ' // ' + esc(b.caveat) : '') + '</div><div class="br-thr" style="--t:' + (THREAT[b.threat] || THREAT.medium).c + '">Threat: ' + (THREAT[b.threat] || THREAT.medium).n + '</div></div><div class="br-op">OPERATION: <b>' + esc(b.title) + '</b></div></div>' +
       '<div class="br-t-r"><div class="br-t-lab">' + (b.op_at ? 'Operation time' : 'Local time') + '</div><div class="br-t-val" id="br-clock">—</div><div class="br-t-sub" id="br-count"></div></div>'
     if (B.owner && B.status !== 'open') $('br-top').insertAdjacentHTML('beforeend', '<div class="br-owner">This briefing is ' + (B.status === 'closed' ? 'closed' : 'expired') + ' — only you can still open it.</div>')
     paintPanel('situation')
@@ -567,23 +599,33 @@
       else { cnt.textContent = d > -6 * 3600e3 ? 'IN PROGRESS' : 'CONCLUDED'; cnt.className = 'br-t-sub live' }
     } else { el.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }); cnt.textContent = b.location || '' }
   }
-  var PTABS = [['situation', 'Situation'], ['objectives', 'Objectives'], ['people', 'Targets'], ['teams', 'Teams'], ['rules', 'Rules'], ['photos', 'Intel']]
+  var PTABS = [['situation', 'Situation'], ['objectives', 'Objectives'], ['people', 'People'], ['vehicles', 'Vehicles'], ['timeline', 'Timeline'], ['risks', 'Risks'], ['photos', 'Photos']]
   function paintPanel (tab) {
-    var b = B.brief, has = { situation: true, objectives: b.objectives.length, people: b.people.length, teams: b.teams.length, rules: b.rules.length, photos: b.photos.length }
+    var b = B.brief, has = { situation: true, objectives: b.objectives.length, people: b.people.length, vehicles: (b.vehicles || []).length, timeline: (b.timeline || []).length, risks: (b.risks || []).length, photos: b.photos.length }
     B.ptab = has[tab] ? tab : 'situation'
     var h = '<div class="br-p-tabs">' + PTABS.filter(function (t) { return has[t[0]] }).map(function (t) { return '<button type="button" data-pt="' + t[0] + '" class="' + (B.ptab === t[0] ? 'on' : '') + '">' + t[1] + '</button>' }).join('') +
       '<button type="button" class="br-p-hide" data-pt="hide" title="Hide panel" aria-label="Hide panel">‹</button></div><div class="br-p-body">'
     if (B.ptab === 'situation') {
-      h += '<div class="br-kv">' + (b.location ? '<div><span>Location</span><b>' + esc(b.location) + '</b></div>' : '') + (b.op_at ? '<div><span>Date / time</span><b>' + esc(fmtDate(b.op_at)) + '</b></div>' : '') + (b.radio ? '<div><span>Radio</span><b>' + esc(b.radio) + '</b></div>' : '') + '</div>'
-      h += '<div class="br-text">' + esc(b.situation || 'No situation summary was given.') + '</div>'
+      var th = THREAT[b.threat] || THREAT.medium
+      h += '<div class="br-kv"><div><span>Threat level</span><b class="br-thr-t" style="--t:' + th.c + '">' + th.n + '</b></div>' + ((b.units || []).length ? '<div><span>Briefed units</span><b>' + b.units.map(esc).join(' · ') + '</b></div>' : '') + (b.location ? '<div><span>Location</span><b>' + esc(b.location) + '</b></div>' : '') + (b.op_at ? '<div><span>Date / time</span><b>' + esc(fmtDate(b.op_at)) + '</b></div>' : '') + (b.radio ? '<div><span>Radio</span><b>' + esc(b.radio) + '</b></div>' : '') + '</div>'
+      h += '<div class="br-text">' + esc(b.situation || 'No situation summary was given.') + '</div><div class="br-cmd">' + CMD + '</div>'
     }
-    if (B.ptab === 'objectives') h += '<ol class="br-obj">' + b.objectives.map(function (o) { return '<li class="' + (o.main ? 'main' : '') + '"><span>' + (o.main ? 'Main' : 'Extra') + '</span>' + esc(o.text) + '</li>' }).join('') + '</ol>'
+    if (B.ptab === 'objectives') h += '<div class="br-cmd" style="margin:0 0 10px">The outcome CIB needs. ' + CMD + '</div><ol class="br-obj">' + b.objectives.map(function (o) { return '<li class="' + (o.main ? 'main' : '') + '"><span>' + (o.main ? 'Main' : 'Extra') + '</span>' + esc(o.text) + '</li>' }).join('') + '</ol>'
     if (B.ptab === 'people') h += b.people.map(function (p) {
       return '<div class="br-dossier ' + esc(p.role) + '"><div class="br-d-pic">' + (p.photo ? '<img src="' + esc(p.photo) + '" alt="" data-zoom="' + esc(p.photo) + '" onerror="this.parentNode.classList.add(\'gone\');this.remove()"/>' : '') + '<span>NO PHOTO</span></div>' +
-        '<div class="br-d-info"><div class="br-d-role">' + esc(ROLES[p.role] || 'Other') + (p.armed ? ' <em>Armed</em>' : '') + '</div><div class="br-d-name">' + esc(p.name) + '</div>' + (p.alias ? '<div class="br-d-alias">“' + esc(p.alias) + '”</div>' : '') + (p.note ? '<div class="br-d-note">' + esc(p.note) + '</div>' : '') + '</div></div>'
+        '<div class="br-d-info"><div class="br-d-role">' + esc(ROLES[p.role] || 'Other') + (p.armed ? ' <em>Armed</em>' : '') + '</div><div class="br-d-name">' + esc(p.name) + '</div>' + (p.alias ? '<div class="br-d-alias">“' + esc(p.alias) + '”</div>' : '') + (p.weapons ? '<div class="br-d-line"><span>Weapons</span>' + esc(p.weapons) + '</div>' : '') + (p.vehicle ? '<div class="br-d-line"><span>Vehicle</span>' + esc(p.vehicle) + '</div>' : '') +
+        (p.last_seen ? '<div class="br-d-line"><span>Last seen</span>' + esc(p.last_seen) + '</div>' : '') + confHtml(p) + (p.note ? '<div class="br-d-note">' + esc(p.note) + '</div>' : '') + '</div></div>'
     }).join('')
-    if (B.ptab === 'teams') h += b.teams.map(function (t) { return '<div class="br-team" style="--c:' + esc(t.color) + '"><b>' + esc(t.name) + '</b>' + (t.role ? '<div>' + esc(t.role) + '</div>' : '') + (t.members ? '<small>' + esc(t.members) + '</small>' : '') + '</div>' }).join('')
-    if (B.ptab === 'rules') h += '<ul class="br-rules">' + b.rules.map(function (r) { return '<li>' + esc(r) + '</li>' }).join('') + '</ul>'
+    if (B.ptab === 'vehicles') h += b.vehicles.map(function (v) {
+      return '<div class="br-dossier br-veh">' + (v.photo ? '<div class="br-d-pic br-d-car"><img src="' + esc(v.photo) + '" alt="" data-zoom="' + esc(v.photo) + '" onerror="this.parentNode.remove()"/></div>' : '') +
+        '<div class="br-d-info">' + (v.plate ? '<div class="br-plate">' + esc(v.plate) + '</div>' : '') + '<div class="br-d-name">' + esc([v.colour, v.model].filter(Boolean).join(' ') || 'Vehicle') + '</div>' +
+        (v.owner ? '<div class="br-d-line"><span>Owner</span>' + esc(v.owner) + '</div>' : '') + (v.last_seen ? '<div class="br-d-line"><span>Last seen</span>' + esc(v.last_seen) + '</div>' : '') + confHtml(v) +
+        (v.note ? '<div class="br-d-note">' + esc(v.note) + '</div>' : '') + '</div></div>'
+    }).join('')
+    if (B.ptab === 'timeline') h += '<ol class="br-tl">' + b.timeline.slice().sort(function (x, y) { return (x.at ? new Date(x.at) : 0) - (y.at ? new Date(y.at) : 0) }).map(function (t) {
+      return '<li><time>' + esc(t.at ? fmtDate(t.at) : 'Time unknown') + '</time><div>' + esc(t.text) + '</div>' + (t.source && SRC[t.source] ? '<small>' + esc(SRC[t.source]) + '</small>' : '') + '</li>'
+    }).join('') + '</ol>'
+    if (B.ptab === 'risks') h += '<ul class="br-rules">' + b.risks.map(function (r) { return '<li>' + esc(r) + '</li>' }).join('') + '</ul>'
     if (B.ptab === 'photos') h += '<div class="br-gal">' + b.photos.map(function (p) { return '<figure><img src="' + esc(p.url) + '" alt="" data-zoom="' + esc(p.url) + '"/>' + (p.caption ? '<figcaption>' + esc(p.caption) + '</figcaption>' : '') + '</figure>' }).join('') + '</div>'
     $('br-panel').innerHTML = h + '</div>'
   }
@@ -626,7 +668,9 @@
       '<div class="br-i-line br-i-kicker" data-l="1">Intelligence briefing</div>' +
       '<div class="br-i-band" data-l="2">' + esc(c.n) + (b.caveat ? ' // ' + esc(b.caveat) : '') + '</div>' +
       '<div class="br-i-op" data-l="3"><span>Operation</span><b data-t="' + esc(b.title) + '">' + esc(b.title) + '</b></div>' +
-      '<div class="br-i-line" data-l="4">' + esc([b.op_at ? fmtDate(b.op_at) : '', b.location].filter(Boolean).join('  ·  ')) + '</div></div><small class="br-i-skip">Click to skip</small>'
+      '<div class="br-i-line" data-l="4">' + esc([b.op_at ? fmtDate(b.op_at) : '', b.location].filter(Boolean).join('  ·  ')) + '</div>' +
+      '<div class="br-i-thr" data-l="5" style="--t:' + (THREAT[b.threat] || THREAT.medium).c + '">Threat level: <b>' + (THREAT[b.threat] || THREAT.medium).n + '</b></div>' +
+      ((b.units || []).length ? '<div class="br-i-line" data-l="6">Briefed units: ' + b.units.map(esc).join(' · ') + '</div>' : '') + '</div><small class="br-i-skip">Click to skip</small>'
     el.classList.remove('os-hidden', 'out')
     var lines = el.querySelectorAll('[data-l]')
     Array.prototype.forEach.call(lines, function (l, i) { setTimeout(function () { if (run === B.run) l.classList.add('in') }, 250 + i * 650) })
@@ -646,7 +690,7 @@
     stopNarration()
     B.cur = i
     var st = step(), run = B.run
-    $('br-sub-h').innerHTML = '<span>' + (st.kind === 'phase' ? 'Phase ' + (st.pi + 1) + ' / ' + (B.brief.phases.length) : st.kind === 'overview' ? 'Briefing' : 'Final') + '</span>' + esc(st.title)
+    $('br-sub-h').innerHTML = '<span>' + (st.kind === 'phase' ? 'Intel ' + (st.pi + 1) + ' / ' + (B.brief.phases.length) : st.kind === 'overview' ? 'Briefing' : 'Final') + '</span>' + esc(st.title)
     restart($('br-sub-h'))
     paintPlay()
     camFor(st)
@@ -728,7 +772,7 @@
     var m = B.info && markById(B.info), e = m && B.els[m.id]
     if (!m || !e || !e.on || e.el.style.display === 'none' || B.mode !== 'view') { box.classList.add('os-hidden'); return }
     var ph = m.phase ? phaseIdx(m.phase) : -1
-    var h = '<div class="br-info-k" style="--c:' + colorOf(m) + '"><i>' + iconOf(m) + '</i>' + esc(typeOf(m).n) + '</div><b>' + esc(nameOf(m)) + '</b>' + (m.note ? '<p>' + esc(m.note) + '</p>' : '') + (ph >= 0 ? '<small>Phase ' + (ph + 1) + '</small>' : '')
+    var h = '<div class="br-info-k" style="--c:' + colorOf(m) + '"><i>' + iconOf(m) + '</i>' + esc(typeOf(m).n) + '</div><b>' + esc(nameOf(m)) + '</b>' + confHtml(m, true) + (m.note ? '<p>' + esc(m.note) + '</p>' : '') + (ph >= 0 ? '<small>Intel point ' + (ph + 1) + '</small>' : '')
     if (box.getAttribute('data-for') !== m.id || box.innerHTML !== h) { box.innerHTML = h; box.setAttribute('data-for', m.id) }
     box.classList.remove('os-hidden')
     var r = e.el.getBoundingClientRect(), wr = $('os-map-wrap').getBoundingClientRect()

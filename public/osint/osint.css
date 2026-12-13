@@ -729,3 +729,37 @@ body.os-brief .os-credit{left:auto;right:12px;bottom:4px;transform:none;z-index:
   body.os-brief .os-credit{top:52px;bottom:auto;left:6px;right:auto;font-size:9px}
 }
 @media (max-width:760px){body.br-ui .os-mode{top:84px}}
+.br-k-pin.br-unconf i{border-style:dashed;opacity:.8}
+.br-shape.br-unconf .br-line{stroke-opacity:.65}
+.br-shape.br-unconf .br-fill{fill-opacity:.07}
+.br-conf{margin:4px 0;font:500 9.5px "Roboto Mono",monospace;letter-spacing:1px;color:var(--dim);text-transform:uppercase}
+.br-conf b{color:var(--k);font-weight:600;padding:1px 5px;border:1px solid var(--k);margin-right:2px}
+.br-d-line{font-size:12px;color:#C8CDD8;margin-top:2px}
+.br-d-line span{display:inline-block;min-width:68px;font:500 8.5px "Roboto Mono",monospace;letter-spacing:1.5px;color:var(--dim);text-transform:uppercase}
+.br-dossier.associate{border-left:3px solid #C98BDB}.br-dossier.witness{border-left:3px solid #3FB97F}
+.br-veh{border-left:3px solid #8FA3BF}
+.br-d-car{width:96px;height:66px}
+.br-plate{display:inline-block;margin-bottom:3px;padding:1px 8px;border:2px solid #E6E3DA;border-radius:3px;background:#F2EFE6;color:#0B1A4A;font:700 13px "Roboto Mono",monospace;letter-spacing:2px}
+.br-face-car{height:74px}
+.br-tl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--line)}
+.br-tl li{position:relative;padding:0 0 14px 12px}
+.br-tl li::before{content:"";position:absolute;left:-21px;top:3px;width:10px;height:10px;border:2px solid var(--cls);background:#03060C;transform:rotate(45deg)}
+.br-tl time{display:block;font:500 10px "Roboto Mono",monospace;letter-spacing:1px;color:var(--cls)}
+.br-tl div{color:#E6E3DA}
+.br-tl small{color:var(--dim)}
+.br-tl-ed{padding:10px 10px 4px}
+.br-cmd{margin-top:14px;padding:8px 10px;border:1px dashed var(--line);font:400 11px Roboto,sans-serif;color:var(--dim);font-style:italic}
+.br-thr-t{color:var(--t)!important;text-transform:uppercase;letter-spacing:2px}
+.br-bandrow{display:flex;gap:6px;align-items:center}
+.br-thr{padding:1px 8px;border:1px solid var(--t);color:var(--t);font:600 9.5px "Roboto Mono",monospace;letter-spacing:2px;text-transform:uppercase}
+.br-i-thr{margin:16px 0 6px;font:500 13px "Roboto Mono",monospace;letter-spacing:4px;color:#C8CDD8;text-transform:uppercase}
+.br-i-thr b{color:var(--t);text-shadow:0 0 12px var(--t)}
+@media (max-width:760px){.br-thr{font-size:8px;letter-spacing:1px;padding:1px 4px}}
+.br-p-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.br-p-tabs::-webkit-scrollbar{display:none}
+.br-p-tabs button{flex:none;padding:9px 9px}
+.br-p-tabs .br-p-hide{margin-left:auto;position:sticky;right:0;background:rgba(3,6,12,.95)}
+.br-tabs button{white-space:nowrap;letter-spacing:.5px;padding:10px 2px}
+.br-p-tabs{display:grid;grid-template-columns:repeat(4,1fr);overflow:visible}
+.br-p-tabs button{padding:9px 2px;text-align:center}
+.br-p-tabs .br-p-hide{position:static;margin:0;width:auto;background:none}

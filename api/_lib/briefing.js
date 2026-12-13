@@ -28,11 +28,22 @@ const MAX_TRIES = 8
 const LOCK_MIN = 10
 
 const CLASSES = ['unclassified', 'restricted', 'confidential', 'secret', 'top_secret']
-const PIN_TYPES = ['target', 'entry', 'staging', 'overwatch', 'roadblock', 'hostile', 'hostage', 'medical', 'exit', 'intel', 'vehicle', 'rally', 'place']
-const AREA_TYPES = ['operation', 'nogo', 'search', 'cordon', 'hostile', 'other']
-const ROUTE_TYPES = ['approach', 'escape', 'patrol', 'other']
-const RING_TYPES = ['perimeter', 'overwatch', 'danger', 'other']
-const PERSON_ROLES = ['suspect', 'hostage', 'vip', 'informant', 'officer', 'other']
+const PIN_TYPES = ['target', 'lastseen', 'sighting', 'hideout', 'associate', 'vehicle', 'cctv', 'threat', 'hostage', 'poi', 'place']
+const AREA_TYPES = ['interest', 'territory', 'hostile', 'search']
+const ROUTE_TYPES = ['movement', 'escape']
+const RING_TYPES = ['possible', 'danger']
+const PERSON_ROLES = ['suspect', 'associate', 'hostage', 'witness', 'vip', 'other']
+const THREATS = ['low', 'medium', 'high', 'extreme']
+const CONF = ['confirmed', 'likely', 'unconfirmed']
+const SOURCES = ['cctv', 'informant', 'witness', 'patrol', 'surveillance', 'records', 'other']
+// Briefings made before v21 used planning words; they are read as the nearest intel word
+const OLD_TYPES = {
+  pin: { entry: 'poi', staging: 'poi', overwatch: 'poi', roadblock: 'poi', hostile: 'threat', medical: 'poi', exit: 'poi', intel: 'poi', rally: 'poi' },
+  area: { operation: 'interest', nogo: 'hostile', cordon: 'interest', other: 'interest' },
+  route: { approach: 'movement', patrol: 'movement', other: 'movement' },
+  ring: { perimeter: 'possible', overwatch: 'possible', other: 'possible' }
+}
+const OLD_ROLES = { officer: 'other', informant: 'other' }
 const PLACE_ICONS = ['pin', 'eye', 'skull', 'gang', 'restaurant', 'gas', 'store', 'clothing', 'bar', 'hospital', 'police', 'mechanic', 'bank', 'house', 'car', 'weapon', 'drug', 'star']
 
 function fail (msg) { throw new InputError(msg) }
@@ -97,15 +108,19 @@ function cleanMark (m, phaseIds) {
   if (pts.length < need) fail('A map marking is missing its points on the map.')
   const types = { pin: PIN_TYPES, area: AREA_TYPES, route: ROUTE_TYPES, ring: RING_TYPES }[kind]
   const phase = line(m.phase, 20)
+  const type = OLD_TYPES[kind][m.type] || m.type
   return {
     id: line(m.id, 20) || makeId('m'),
     kind,
-    type: pick(m.type, types, types[0]),
+    type: pick(type, types, types[0]),
+    conf: pick(m.conf, CONF, ''),
+    source: pick(m.source, SOURCES, ''),
+    as_of: isoOrNull(m.as_of),
     label: line(m.label, 80),
     note: para(m.note, 400),
     color: color(m.color, ''),
-    icon: kind === 'pin' && m.type === 'place' ? pick(m.icon, PLACE_ICONS, 'pin') : undefined,
-    place_id: kind === 'pin' && m.type === 'place' && m.place_id != null ? line(m.place_id, 40) : undefined,
+    icon: kind === 'pin' && type === 'place' ? pick(m.icon, PLACE_ICONS, 'pin') : undefined,
+    place_id: kind === 'pin' && type === 'place' && m.place_id != null ? line(m.place_id, 40) : undefined,
     pts: kind === 'pin' ? pts.slice(0, 1) : kind === 'ring' ? pts.slice(0, 2) : pts,
     phase: phase && phaseIds.includes(phase) ? phase : ''
   }
@@ -139,21 +154,31 @@ export function cleanBrief (b) {
       situation: para(b.situation, 4000),
       radio: line(b.radio, 60),
       objectives: (Array.isArray(b.objectives) ? b.objectives : []).slice(0, 20).map((o) => ({ text: line(o && o.text, 200), main: !!(o && o.main) })).filter((o) => o.text),
-      rules: (Array.isArray(b.rules) ? b.rules : []).slice(0, 20).map((r) => line(r, 200)).filter(Boolean),
+      threat: pick(b.threat, THREATS, 'medium'),
+      units: (Array.isArray(b.units) ? b.units : Array.isArray(b.teams) ? b.teams.map((t) => t && t.name) : []).slice(0, 12).map((u) => line(u, 60)).filter(Boolean),
+      risks: (Array.isArray(b.risks) ? b.risks : Array.isArray(b.rules) ? b.rules : []).slice(0, 20).map((r) => line(r, 200)).filter(Boolean),
+      timeline: (Array.isArray(b.timeline) ? b.timeline : []).slice(0, 30).map((t) => ({ at: isoOrNull(t && t.at), text: line(t && t.text, 300), source: pick(t && t.source, SOURCES, '') })).filter((t) => t.text),
+      vehicles: (Array.isArray(b.vehicles) ? b.vehicles : []).slice(0, 20).map((v) => ({
+        model: line(v && v.model, 80), colour: line(v && v.colour, 40), plate: line(v && v.plate, 20).toUpperCase(), owner: line(v && v.owner, 80),
+        last_seen: line(v && v.last_seen, 160), note: para(v && v.note, 400), photo: photoUrl(v && v.photo),
+        conf: pick(v && v.conf, CONF, ''), source: pick(v && v.source, SOURCES, '')
+      })).filter((v) => v.model || v.plate),
       photos: (Array.isArray(b.photos) ? b.photos : []).slice(0, 12).map((p) => ({ url: photoUrl(p && p.url), caption: line(p && p.caption, 120) })).filter((p) => p.url),
       people: (Array.isArray(b.people) ? b.people : []).slice(0, 20).map((p) => ({
-        name: line(p && p.name, 80), alias: line(p && p.alias, 80), role: pick(p && p.role, PERSON_ROLES, 'suspect'),
-        photo: photoUrl(p && p.photo), note: para(p && p.note, 600), armed: !!(p && p.armed)
+        name: line(p && p.name, 80), alias: line(p && p.alias, 80), role: pick(OLD_ROLES[p && p.role] || (p && p.role), PERSON_ROLES, 'suspect'),
+        photo: photoUrl(p && p.photo), note: para(p && p.note, 600), armed: !!(p && p.armed),
+        weapons: line(p && p.weapons, 160), vehicle: line(p && p.vehicle, 120), last_seen: line(p && p.last_seen, 160),
+        conf: pick(p && p.conf, CONF, ''), source: pick(p && p.source, SOURCES, '')
       })).filter((p) => p.name),
-      teams: (Array.isArray(b.teams) ? b.teams : []).slice(0, 12).map((t) => ({
-        name: line(t && t.name, 40), role: line(t && t.role, 100), members: line(t && t.members, 240), color: color(t && t.color, '#4FA3D9')
-      })).filter((t) => t.name),
       phases,
       marks: (Array.isArray(b.marks) ? b.marks : []).slice(0, 150).map((m) => cleanMark(m, phaseIds))
     }
   }
 }
 
+function upgrade (row) {
+  try { return cleanBrief({ title: row.title, ...(row.data || {}) }).data } catch (_) { return row.data || {} }
+}
 function status (row) {
   if (row.closed) return 'closed'
   if (row.expires_at && new Date(row.expires_at).getTime() < Date.now()) return 'expired'
@@ -224,7 +249,7 @@ export async function handleBriefing (action, req, res, { supabase, session }) {
       await supabase.from(T_BRIEF).update({ open_count: (row.open_count || 0) + (b.password ? 1 : 0) }).eq('id', row.id)
     }
     return res.status(200).json({
-      brief: { code: row.code, title: row.title, ...row.data, updated_at: row.updated_at, created_by: row.created_by },
+      brief: { code: row.code, title: row.title, ...upgrade(row), updated_at: row.updated_at, created_by: row.created_by },
       pass, owner, status: st,
       map: await mapSettings(supabase)
     })
@@ -245,7 +270,7 @@ export async function handleBriefing (action, req, res, { supabase, session }) {
     const row = await findBrief(supabase, 'id', req.query.id)
     if (!row) return res.status(404).json({ error: 'This briefing does not exist.' })
     if (!canModify(session, SECTION, row.created_by)) return res.status(403).json({ error: OWN_ONLY_MSG })
-    return res.status(200).json({ brief: { ...metaOut(row, session), ...row.data, has_password: !!row.pass_hash } })
+    return res.status(200).json({ brief: { ...metaOut(row, session), ...upgrade(row), has_password: !!row.pass_hash } })
   }
 
   if (req.method === 'POST' && action === 'brief-save') {
