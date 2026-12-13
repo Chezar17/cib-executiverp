@@ -50,7 +50,8 @@ const SECTION = 'osint'
 const SECTION_RESTRICTED = 'osint_restricted'
 const PHOTO_BUCKET = 'osint-photos'
 const PHOTO_MAX_BYTES = 2500000
-const ICONS = ['pin', 'skull', 'gang', 'restaurant', 'gas', 'store', 'clothing', 'bar', 'hospital', 'police', 'mechanic', 'bank', 'house', 'car', 'weapon', 'drug', 'star']
+const LORE_TYPES = ['sighting', 'ghost', 'legend', 'ufo', 'cryptid', 'other']
+const ICONS = ['pin', 'eye', 'skull', 'gang', 'restaurant', 'gas', 'store', 'clothing', 'bar', 'hospital', 'police', 'mechanic', 'bank', 'house', 'car', 'weapon', 'drug', 'star']
 const THREATS = ['critical', 'high', 'medium', 'low']
 
 export class OsintError extends Error {}
@@ -82,6 +83,17 @@ async function isPublic (supabase) {
 async function saveSetting (supabase, key, value, badge) {
   const { error } = await supabase.from(T_SETTINGS).upsert([{ key, value, updated_at: new Date().toISOString(), updated_by: badge }], { onConflict: 'key' })
   if (error) throw error
+}
+// The 3D map and the satellite map lined up: 3+ matching points → numbers that convert one into the other
+function cleanFlat (f) {
+  if (f === null) return null
+  if (!f || !Array.isArray(f.pairs) || f.pairs.length < 3 || f.pairs.length > 12) fail('Line up the maps with at least 3 points.')
+  const pairs = f.pairs.map((q) => {
+    if (!q || !Array.isArray(q.p) || q.p.length !== 3 || !Array.isArray(q.q) || q.q.length !== 2) fail('Invalid line-up point.')
+    return { p: q.p.map(num), q: q.q.map(num) }
+  })
+  if (!Array.isArray(f.m) || f.m.length !== 6) fail('Invalid line-up.')
+  return { pairs, m: f.m.map(num), z: num(f.z || 0) }
 }
 function cleanZones (z) {
   if (!Array.isArray(z)) fail('Invalid sound zones.')
@@ -143,7 +155,8 @@ function placeOut (p, cats) {
     description: p.description || '', details: p.details || [], tags: p.tags || [], photos: p.photos || [],
     pos: p.pos || null, eye: p.eye || null, pin_icon: p.pin_icon || '', report_id: p.report_id || null, visibility: p.visibility || 'public', verified_at: p.verified_at || null,
     created_by: p.created_by || null, created_by_name: p.created_by_name || null, created_at: p.created_at,
-    updated_by_name: p.updated_by_name || null, updated_at: p.updated_at, is_gang: !!(c && c.is_gang), is_incident: !!(c && c.is_incident)
+    updated_by_name: p.updated_by_name || null, updated_at: p.updated_at, is_gang: !!(c && c.is_gang), is_incident: !!(c && c.is_incident), is_lore: !!(c && c.is_lore),
+    lore_type: p.lore_type || '', lore_seen_at: p.lore_seen_at || null
   }
 }
 
@@ -302,7 +315,8 @@ export async function handleOsint (req, res, deps = {}) {
         view: (await readSetting(supabase, 'osint_view')) || null,
         water: (await readSetting(supabase, 'osint_water')) || null,
         zones: (await readSetting(supabase, 'osint_zones')) || [],
-        views: (await readSetting(supabase, 'osint_views')) || null
+        views: (await readSetting(supabase, 'osint_views')) || null,
+        flat: (await readSetting(supabase, 'osint_flat')) || null
       })
     }
 
@@ -342,7 +356,7 @@ export async function handleOsint (req, res, deps = {}) {
       }
       const pinned = new Set(out.map((p) => String(p.gang_id || '')))
       return res.status(200).json({
-        categories: (cats || []).map((c) => ({ id: c.id, name: c.name, icon: c.icon, color: c.color, is_gang: !!c.is_gang, is_incident: !!c.is_incident, restricted: !!c.restricted, template: c.template || [], sort: c.sort })),
+        categories: (cats || []).map((c) => ({ id: c.id, name: c.name, icon: c.icon, color: c.color, is_gang: !!c.is_gang, is_incident: !!c.is_incident, is_lore: !!c.is_lore, restricted: !!c.restricted, template: c.template || [], sort: c.sort })),
         places: out,
         areas,
         seesReports: reportsLevel(session) >= 1,
@@ -360,6 +374,7 @@ export async function handleOsint (req, res, deps = {}) {
       const out = {}
       if (Object.prototype.hasOwnProperty.call(b, 'public')) { out.public = b.public === true; await saveSetting(supabase, 'osint_public', out.public, session.badge) }
       if (Object.prototype.hasOwnProperty.call(b, 'view')) { out.view = cleanView(b.view); await saveSetting(supabase, 'osint_view', out.view, session.badge) }
+      if (Object.prototype.hasOwnProperty.call(b, 'flat')) { out.flat = cleanFlat(b.flat); await saveSetting(supabase, 'osint_flat', out.flat, session.badge) }
       if (Object.prototype.hasOwnProperty.call(b, 'zones')) { out.zones = cleanZones(b.zones); await saveSetting(supabase, 'osint_zones', out.zones, session.badge) }
       if (Object.prototype.hasOwnProperty.call(b, 'water')) { out.water = b.water ? cleanColor(b.water) : null; await saveSetting(supabase, 'osint_water', out.water, session.badge) }
       return res.status(200).json(out)
@@ -543,6 +558,12 @@ export async function handleOsint (req, res, deps = {}) {
         row.report_id = rep.id
         row.name = rep.case_title || 'Homicide incident'
       } else row.report_id = null
+      // Lore & sightings: a type and when it was last seen
+      if (cat.is_lore) {
+        row.lore_type = LORE_TYPES.includes(b.lore_type) ? b.lore_type : 'other'
+        const seen = b.lore_seen_at ? new Date(String(b.lore_seen_at)) : null
+        row.lore_seen_at = seen && !isNaN(seen) ? seen.toISOString() : null
+      } else { row.lore_type = null; row.lore_seen_at = null }
       // Gang places keep their gang profile in the "gangs" table
       if (cat.is_gang) {
         const gangId = b.gang_id || (before && before.gang_id) || null

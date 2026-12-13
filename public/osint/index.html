@@ -59,6 +59,7 @@
 <main id="os-map-wrap">
   <iframe id="os-map" title="Map GTA5" frameborder="0" allowfullscreen mozallowfullscreen="true" webkitallowfullscreen="true"
     allow="autoplay; fullscreen; xr-spatial-tracking" xr-spatial-tracking execution-while-out-of-viewport execution-while-not-rendered web-share></iframe>
+  <div id="os-flat" aria-label="Satellite map"><div id="os-flat-world"><img class="os-flat-base" src="/osint/sat/base.jpg" alt="" draggable="false"/></div></div>
   <div id="os-hud" aria-hidden="true">
     <div class="os-hud-scan"></div><div class="os-hud-grain"></div><div class="os-hud-vig"></div><div class="os-hud-grid"></div>
     <i class="os-hud-c tl"></i><i class="os-hud-c tr"></i><i class="os-hud-c bl"></i><i class="os-hud-c br"></i>
@@ -84,16 +85,32 @@
     </div>
   </div>
   <div id="os-map-msg" class="os-map-msg os-hidden"></div>
+  <div id="os-mode" class="os-mode" role="group" aria-label="Map view">
+    <button type="button" data-mode="3d" class="on">3D</button><button type="button" data-mode="2d">Satellite</button>
+  </div>
+  <div id="os-cal" class="os-cal os-hidden">
+    <div id="os-cal-text"></div>
+    <div class="os-cal-btns"><button type="button" class="os-btn" id="os-cal-undo">Undo</button><button type="button" class="os-btn" id="os-cal-cancel">Cancel</button><button type="button" class="os-btn os-btn-gold" id="os-cal-save" disabled>Save</button></div>
+  </div>
+  <div class="os-toggles">
+  <button type="button" id="os-lore-btn" class="os-inc-btn os-lore-btn os-hidden" aria-pressed="false" title="Show or hide lore and sightings">
+    <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>
+    <span>Lore</span><b id="os-lore-n">0</b>
+  </button>
   <button type="button" id="os-inc-btn" class="os-inc-btn os-hidden" aria-pressed="false" title="Show or hide homicide incidents">
     <svg viewBox="0 0 24 24"><path d="M12 3a7 7 0 0 0-7 7c0 2.4 1.2 4.1 2.5 5.2V18a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-2.8c1.3-1.1 2.5-2.8 2.5-5.2a7 7 0 0 0-7-7z M9.5 12.5a1 1 0 1 0 0-.01 M14.5 12.5a1 1 0 1 0 0-.01"/></svg>
     <span>Incident</span><b id="os-inc-n">0</b>
   </button>
+  </div>
   <div id="os-views" class="os-views os-hidden" aria-label="Views"></div>
   <p class="os-credit">
     <span class="os-erp" title="Executive RP"><img src="/images/executive-rp-logo.png" alt=""/><span>Executive RP</span></span><i class="os-cdot"></i>
+    <span class="os-credit-2d">Map by <a href="https://www.youtube.com/@chezarmaronie" target="_blank" rel="noopener">@chezarmaronie</a></span>
+    <span class="os-credit-3d">
     <a href="https://sketchfab.com/3d-models/map-gta5-61cc46fc244245dfa288d17643712949?utm_medium=embed&utm_campaign=share-popup&utm_content=61cc46fc244245dfa288d17643712949" target="_blank" rel="nofollow noopener">Map GTA5</a>
     by <a href="https://sketchfab.com/byboragamer?utm_medium=embed&utm_campaign=share-popup&utm_content=61cc46fc244245dfa288d17643712949" target="_blank" rel="nofollow noopener">byboragamer</a>
     on <a href="https://sketchfab.com?utm_medium=embed&utm_campaign=share-popup&utm_content=61cc46fc244245dfa288d17643712949" target="_blank" rel="nofollow noopener">Sketchfab</a>
+    </span>
   </p>
   <div id="os-pick-frame" aria-hidden="true"></div>
   <div id="os-draw" class="os-pick os-draw os-hidden">
@@ -146,6 +163,9 @@
   <div class="os-row" style="gap:6px"><button type="button" class="os-btn os-btn-gold" id="os-view-save">Save this view</button><button type="button" class="os-btn" id="os-view-flip" title="Look at the map from the other side">Flip side</button><button type="button" class="os-btn" id="os-view-reset">Reset</button></div>
   <div class="os-sec">Water colour (around the map)</div>
   <div class="os-row" style="gap:6px;align-items:center"><input type="color" id="os-water" style="height:34px;padding:2px;border:1px solid var(--line);border-radius:7px;background:#060B17;flex:none;width:60px"/><button type="button" class="os-btn" id="os-water-save">Save colour</button><button type="button" class="os-btn" id="os-water-reset">Reset</button></div>
+  <div class="os-sec">Satellite map</div>
+  <p class="os-help" style="margin:0 0 8px">Match three or more landmarks on the 3D map and the satellite picture once, so pins and zones show in the same spots on both.</p>
+  <div class="os-row" style="gap:6px"><button type="button" class="os-btn os-btn-gold os-hidden" id="os-cal-start">Line up maps</button></div>
   <div class="os-sec">Satellite look</div>
   <label class="os-check"><input type="checkbox" id="os-hud-box"/> Show the satellite screen over the map (only on this computer)</label>
   <div class="os-sec">Pin check</div>

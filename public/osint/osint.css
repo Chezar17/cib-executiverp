@@ -420,3 +420,42 @@ body.os-picking .os-inc-btn,body.os-drawing .os-inc-btn,body.os-pickmode .os-inc
 .os-person-pic.redacted{position:relative;display:flex;align-items:center;justify-content:center;cursor:default;background:repeating-linear-gradient(-45deg,#0B0F1A 0 4px,#121826 4px 8px);border-color:rgba(181,68,58,.45)}
 .os-person-pic.redacted i{font:700 7.5px "Roboto Mono",monospace;font-style:normal;letter-spacing:.5px;color:#F2EFE6;background:#B5443A;padding:2px 3px;transform:rotate(-12deg);box-shadow:0 1px 3px rgba(0,0,0,.6)}
 .os-person-pic.none svg{width:18px;height:18px;color:var(--dim2)}
+
+#os-flat{position:absolute;inset:0;overflow:hidden;background:#0FA8D2;display:none;cursor:grab;touch-action:none;user-select:none}
+#os-flat.grab{cursor:grabbing}
+body.os-picking #os-flat,body.os-drawing #os-flat,body.os-calibrating.os-2d #os-flat{cursor:crosshair}
+#os-flat-world{position:absolute;left:0;top:0;width:8192px;height:8192px;transform-origin:0 0;will-change:transform}
+.os-flat-base{position:absolute;left:0;top:0;width:8192px;height:8192px;image-rendering:auto;pointer-events:none}
+.os-tile{position:absolute;opacity:0;transition:opacity .2s;pointer-events:none}
+.os-tile.in{opacity:1}
+body.os-2d #os-flat{display:block}
+body.os-2d #os-map{visibility:hidden}
+body.os-2d #os-hud .os-hud-bl,body.os-2d #os-guide-cover{display:none}
+.os-mode{position:absolute;top:12px;left:324px;z-index:5;display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:rgba(5,9,19,.92);box-shadow:0 6px 18px rgba(0,0,0,.4);transition:left .25s}
+.os-mode button{padding:7px 12px;border:0;background:none;color:var(--dim);font:500 10.5px "Roboto Mono",monospace;letter-spacing:2px;text-transform:uppercase;cursor:pointer}
+.os-mode button+button{border-left:1px solid var(--line)}
+.os-mode button.on{background:#C9A84C;color:#0B1122}
+.os-mode.no2d button[data-mode="2d"]{opacity:.45}
+body.os-side-hidden .os-mode{left:40px}
+@media (max-width:760px){.os-mode{left:12px;top:auto;bottom:118px}}
+.os-credit-2d{display:none}
+body.os-2d .os-credit-2d{display:inline}
+body.os-2d .os-credit-3d{display:none}
+.os-cal{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:14px;padding:10px 14px;border:1px solid rgba(201,168,76,.5);border-radius:10px;background:rgba(5,9,19,.95);color:#E6E3DA;font:400 12.5px Roboto,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.5);max-width:calc(100% - 24px)}
+.os-cal b{color:#E8C97A;font-weight:500}
+.os-cal-btns{display:flex;gap:6px;flex:none}
+body.os-calibrating #os-pins,body.os-calibrating #os-zones,body.os-calibrating .os-toggles,body.os-calibrating #os-views,body.os-calibrating .os-mode{display:none}
+body.os-calibrating #os-map,body.os-calibrating #os-flat{cursor:crosshair}
+.os-toggles{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);z-index:4;display:flex;gap:8px}
+.os-toggles .os-inc-btn{position:static;transform:none}
+@media (max-width:760px){.os-toggles{bottom:72px}}
+body.os-picking .os-toggles,body.os-drawing .os-toggles,body.os-pickmode .os-toggles{display:none}
+.os-lore-btn{border-color:rgba(155,107,255,.55);color:#C3A8FF}
+.os-lore-btn b{background:rgba(155,107,255,.3);color:#E7DDFF}
+.os-lore-btn:hover{border-color:#9B6BFF}
+.os-lore-btn.on{background:#6E44D6;color:#fff;border-color:#9B6BFF}
+.os-mpin.lore{border-color:#B48CFF;color:#D8C4FF;background:#150D2A;box-shadow:0 0 12px 3px rgba(155,107,255,.65),0 3px 10px rgba(0,0,0,.55);animation:osLore 2.6s ease-in-out infinite}
+.os-mpin.lore::after{background:#B48CFF}
+@keyframes osLore{0%,100%{box-shadow:0 0 10px 2px rgba(155,107,255,.55),0 3px 10px rgba(0,0,0,.55)}50%{box-shadow:0 0 18px 6px rgba(155,107,255,.8),0 3px 10px rgba(0,0,0,.55)}}
+.os-lore{margin:10px 0;padding:10px 12px;border:1px solid rgba(155,107,255,.4);border-radius:8px;background:rgba(110,68,214,.1)}
+.os-lore-type{padding:2px 8px;border-radius:10px;background:#6E44D6;color:#fff;font:500 10px "Roboto Mono",monospace;letter-spacing:1.5px;text-transform:uppercase}

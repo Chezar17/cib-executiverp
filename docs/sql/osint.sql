@@ -139,3 +139,15 @@ create table if not exists osint_areas (
   updated_at      timestamptz not null default now()
 );
 alter table osint_areas enable row level security;
+
+
+-- ============================================================
+--  v19 additions: Lore & Sightings pins
+-- ============================================================
+alter table osint_categories add column if not exists is_lore boolean not null default false;
+alter table osint_places     add column if not exists lore_type text;          -- sighting | ghost | legend | ufo | cryptid | other
+alter table osint_places     add column if not exists lore_seen_at timestamptz; -- last sighted
+
+insert into osint_categories (name, icon, color, is_gang, is_incident, is_lore, restricted, template, sort)
+select 'Lore & Sightings', 'eye', '#9B6BFF', false, false, true, false, '[]'::jsonb, 16
+where not exists (select 1 from osint_categories where is_lore = true);
