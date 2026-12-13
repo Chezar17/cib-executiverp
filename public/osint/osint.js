@@ -35,7 +35,11 @@
     showIncidents: false, showLore: false, zones: [], zoneSel: null, zoneEdit: null, drawing: null, showZones: (function () { try { return localStorage.getItem('os_show_zones') !== '0' } catch (e) { return true } })(),
     homicides: null, seesReports: false, pickMode: new URLSearchParams(location.search).get('pick') === 'incident',
     pins: [], lb: { list: [], i: 0 },
-    briefCode: (function () { var m = /^\/brief\/([A-Za-z0-9]{6,20})\/?$/.exec(location.pathname); return m ? m[1].toUpperCase() : '' })()
+    briefCode: (function () {
+      var m = /^\/brief\/([A-Za-z0-9]{6,20})\/?$/.exec(location.pathname), q = new URLSearchParams(location.search).get('brief') || ''
+      if (m) return m[1].toUpperCase()
+      return /^[A-Za-z0-9]{6,20}$/.test(q) ? q.toUpperCase() : ''
+    })()
   }
   var HOOK = { draw: null, click: null }
 

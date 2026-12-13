@@ -65,7 +65,7 @@
   }
   function localDT (iso) { if (!iso) return ''; var d = new Date(iso); if (isNaN(d)) return ''; d = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16) }
   function fromLocalDT (v) { if (!v) return null; var d = new Date(v); return isNaN(d) ? null : d.toISOString() }
-  function link (code) { return location.origin + '/brief/' + code }
+  function link (code) { return location.origin + '/osint?brief=' + code }
   function copyText (t) {
     var done = function () { A.toast('Link copied.') }
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () { prompt('Copy this link:', t) })
@@ -209,7 +209,7 @@
     var k = b.getAttribute('data-bl')
     if (k === 'close') return closeList()
     if (k === 'new') { closeList(); return openEditor(null) }
-    if (k === 'watch') return window.open('/brief/' + b.getAttribute('data-code'), '_blank')
+    if (k === 'watch') return window.open('/osint?brief=' + b.getAttribute('data-code'), '_blank')
     if (k === 'copy') return copyText(link(b.getAttribute('data-code')))
     if (k === 'edit') {
       return A.busy(b, A.api('GET', 'brief-get', { query: '&id=' + encodeURIComponent(b.getAttribute('data-id')) }))
@@ -436,7 +436,7 @@
     if (k === 'close') return closeEditor()
     if (k === 'tab') { endTool(); B.tab = b.getAttribute('data-t'); return paintEditor() }
     if (k === 'save') return save(b)
-    if (k === 'watch') return window.open('/brief/' + br.code, '_blank')
+    if (k === 'watch') return window.open('/osint?brief=' + br.code, '_blank')
     if (k === 'copy') return copyText(link(br.code))
     if (k === 'pwshow') { var pw = $('br-pw'); pw.type = pw.type === 'password' ? 'text' : 'password'; b.textContent = pw.type === 'password' ? 'Show' : 'Hide'; return }
     if (k === 'add') {
