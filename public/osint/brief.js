@@ -233,6 +233,7 @@
     var b = blank()
     if (data) Object.keys(b).forEach(function (k) { if (data[k] !== undefined) b[k] = JSON.parse(JSON.stringify(data[k])) })
     b.password = ''
+    b.phases.forEach(function (p) { if (!Array.isArray(p.photos)) p.photos = [] })
     B.brief = b; B.mode = 'edit'; B.tab = 'overview'; B.sel = null; B.dirty = false; B.tool = null
     document.body.classList.add('os-bedit')
     $('br-edit').classList.remove('os-hidden')
@@ -384,6 +385,9 @@
         fld('What the narrator says', ta('phases.' + i + '.text', p.text, 'rows="4" maxlength="1500" placeholder="Mike Ross was last seen leaving the Grove Street store at 21:40, heading north in a black Buffalo."')) +
         '<div class="br-cam"><span class="' + (p.focus ? 'ok' : 'no') + '">' + (p.focus ? '✓ Map view set' : 'Map view: shows its markings') + '</span>' +
         '<button type="button" class="os-btn" data-be="cam" data-i="' + i + '">Use this map view</button>' + (p.focus ? '<button type="button" class="os-btn" data-be="camgo" data-i="' + i + '">Go there</button><button type="button" class="br-mini" data-be="camdel" data-i="' + i + '" title="Clear">×</button>' : '') + '</div>' +
+        '<div class="os-lab" style="margin-top:8px">Pictures for this point</div><div class="br-photos">' + (p.photos || []).map(function (ph, j) {
+          return '<div class="br-ph"><img src="' + esc(ph.url) + '" alt="" onerror="this.classList.add(\'bad\')"/><input data-f="phases.' + i + '.photos.' + j + '.caption" value="' + esc(ph.caption) + '" maxlength="120" placeholder="Caption"/><button type="button" class="br-del" data-be="del" data-list="phases.' + i + '.photos" data-i="' + j + '" aria-label="Remove">×</button></div>'
+        }).join('') + '</div>' + ((p.photos || []).length < 6 ? upRow('phases.' + i + '.photos') : '<div class="os-help">Up to 6 pictures.</div>') +
         '<div class="br-ph-foot"><small>' + n + ' marking' + (n === 1 ? '' : 's') + ' appear with this point</small><button type="button" class="os-linkbtn br-red" data-be="del" data-list="phases" data-i="' + i + '">Delete</button></div></div>'
     })
     h += '<button type="button" class="os-btn os-btn-gold" data-be="add" data-list="phases">+ Add intel point</button>'
@@ -419,12 +423,15 @@
     }
   }
   function addPhoto (target, url) {
-    if (target === 'photos') B.brief.photos.push({ url: url, caption: '' })
+    var arr = getPath(target)
+    if (Array.isArray(arr)) { if (arr.length < (target === 'photos' ? 12 : 6)) arr.push({ url: url, caption: '' }) }
     else setPath(target, url)
     dirty(); paintEditor()
   }
   function upload (files, target, lab) {
-    var list = Array.from(files || []).slice(0, target === 'photos' ? 12 : 1)
+    var cur = getPath(target), room = Array.isArray(cur) ? (target === 'photos' ? 12 : 6) - cur.length : 1
+    var list = Array.from(files || []).slice(0, Math.max(0, room))
+    if (!list.length && Array.isArray(cur)) return A.toast('No room for more pictures here.', true)
     if (!list.length) return
     A.toast('Uploading…')
     A.busy(lab, list.reduce(function (pr, file) {
@@ -444,14 +451,14 @@
       var list = b.getAttribute('data-list')
       var item = { objectives: { text: '', main: false }, risks: '', units: '', timeline: { at: null, text: '', source: '' },
         people: { name: '', alias: '', role: 'suspect', photo: '', note: '', armed: false, weapons: '', vehicle: '', last_seen: '', conf: '', source: '' },
-        vehicles: { model: '', colour: '', plate: '', owner: '', last_seen: '', note: '', photo: '', conf: '', source: '' }, phases: { id: uid('p'), title: '', text: '', focus: null } }[list]
+        vehicles: { model: '', colour: '', plate: '', owner: '', last_seen: '', note: '', photo: '', conf: '', source: '' }, phases: { id: uid('p'), title: '', text: '', focus: null, photos: [] } }[list]
       br[list].push(item); dirty(); return paintEditor()
     }
     if (k === 'del') {
-      var ln = b.getAttribute('data-list'), gone = br[ln][i]
+      var ln = b.getAttribute('data-list'), arr = getPath(ln), gone = arr[i]
       if (ln === 'phases') br.marks.forEach(function (m) { if (m.phase === gone.id) m.phase = '' })
       if (ln === 'marks' && B.sel === gone.id) B.sel = null
-      br[ln].splice(i, 1); dirty(); paintEditor(); return A.redraw()
+      arr.splice(i, 1); dirty(); paintEditor(); return A.redraw()
     }
     if (k === 'up' || k === 'down') {
       var j = k === 'up' ? i - 1 : i + 1, ps = br.phases; if (j < 0 || j >= ps.length) return
@@ -463,7 +470,8 @@
     if (k === 'link') {
       var target = b.getAttribute('data-target'), inp = document.querySelector('[data-link-in="' + target + '"]'), url = inp && inp.value.trim()
       if (!/^https:\/\//i.test(url || '')) return A.toast('Paste a full picture link starting with https://', true)
-      return A.busy(b, A.copyLink(url)).then(function (u) { addPhoto(target, u) }).catch(function (e) { A.toast(e.message, true) })
+      A.toast('Saving a copy of the picture…')
+      return A.busy(b, A.copyLink(url)).then(function (u) { addPhoto(target, u); A.toast('Picture added. Remember to save.') }).catch(function (e) { A.toast(e.message, true) })
     }
     if (k === 'tool') return startTool(b.getAttribute('data-k'), $('br-new-' + b.getAttribute('data-k')).value)
     if (k === 'place') {
@@ -572,7 +580,7 @@
   function buildSteps () {
     var b = B.brief, st = []
     st.push({ kind: 'overview', pi: -1, title: 'Situation', text: b.situation || 'No situation summary was given.' })
-    ;(b.phases || []).forEach(function (p, i) { st.push({ kind: 'phase', id: p.id, pi: i, title: p.title || 'Intel point ' + (i + 1), text: p.text || '', focus: p.focus }) })
+    ;(b.phases || []).forEach(function (p, i) { st.push({ kind: 'phase', id: p.id, pi: i, title: p.title || 'Intel point ' + (i + 1), text: p.text || '', focus: p.focus, photos: p.photos || [] }) })
     var main = (b.objectives || []).filter(function (o) { return o.main }), obj = main.length ? main : (b.objectives || [])
     st.push({ kind: 'summary', pi: 999, title: 'Objectives', text: (obj.length ? obj.map(function (o, i) { return (i + 1) + '. ' + o.text }).join('  ') + '  ' : '') + CMD })
     B.steps = st
@@ -716,6 +724,7 @@
     restart($('br-sub-h'))
     paintPlay()
     camFor(st)
+    paintShots(st)
     A.redraw()
     var waits = 2, after = function () { if (--waits === 0 && run === B.run && B.playing) nextT = setTimeout(function () { if (run === B.run && B.playing) { if (B.cur < B.steps.length - 1) go(B.cur + 1); else { B.playing = false; paintPlay() } } }, 1400) }
     typeOut(st.text, run, function () {
@@ -723,6 +732,16 @@
       after()
     })
     if (B.voice) speak(st.text, run, after)
+  }
+  function paintShots (st) {
+    var box = $('br-shots'); if (!box) return
+    var ph = (st && st.photos) || []
+    if (!ph.length) { box.classList.remove('on'); box.innerHTML = ''; return }
+    box.innerHTML = '<div class="br-shots-h">Intel pictures · ' + ph.length + '</div>' + ph.map(function (p, i) {
+      return '<figure style="--d:' + (0.35 + i * 0.3) + 's;--r:' + (i % 2 ? 1.6 : -1.8) + 'deg"><div class="br-shot-img"><img src="' + esc(p.url) + '" alt="" data-zoom="' + esc(p.url) + '" data-cap="' + esc(p.caption) + '" onerror="this.parentNode.classList.add(\'gone\')"/><span>Picture unavailable</span></div>' +
+        (p.caption ? '<figcaption>' + esc(p.caption) + '</figcaption>' : '') + '</figure>'
+    }).join('')
+    box.classList.remove('on'); void box.offsetWidth; box.classList.add('on')
   }
   function typeOut (text, run, done) {
     var el = $('br-sub-t'), i = 0, full = String(text || '')
@@ -757,7 +776,10 @@
   function chosenVoice () {
     var list = englishVoices(), want = ''
     try { want = localStorage.getItem('argus_brief_voicename') || '' } catch (e) {}
-    return list.find(function (v) { return v.name === want }) || list[0] || null
+    return list.find(function (v) { return v.name === want }) ||
+      list.find(function (v) { return /uk english female/i.test(v.name) }) ||
+      list.find(function (v) { return /en[-_]GB/i.test(v.lang) && /sonia|libby|maisie|hazel|kate|serena|female/i.test(v.name) }) ||
+      list.find(function (v) { return /en[-_]GB/i.test(v.lang) }) || list[0] || null
   }
   function voiceLabel (v) {
     var l = String(v.lang || '').replace('_', '-'), acc = LANGS[l] || l
@@ -823,7 +845,7 @@
     var t = ev.target.closest('[data-pt]')
     if (t) { if (t.getAttribute('data-pt') === 'hide') document.body.classList.add('br-panel-off'); else paintPanel(t.getAttribute('data-pt')); return }
     var z = ev.target.closest('[data-zoom]')
-    if (z) { $('br-zoom-img').src = z.getAttribute('data-zoom'); $('br-zoom').classList.remove('os-hidden') }
+    if (z) { $('br-zoom-img').src = z.getAttribute('data-zoom'); $('br-zoom-cap').textContent = ''; $('br-zoom').classList.remove('os-hidden') }
   }
 
   function markById (id) { return ((B.brief && B.brief.marks) || []).find(function (m) { return m.id === id }) || null }
@@ -882,6 +904,11 @@
     })
     $('br-panel').addEventListener('click', onPanel)
     $('br-zoom').addEventListener('click', function () { $('br-zoom').classList.add('os-hidden') })
+    $('br-shots').addEventListener('click', function (ev) {
+      var z = ev.target.closest('[data-zoom]'); if (!z) return
+      $('br-zoom-img').src = z.getAttribute('data-zoom'); $('br-zoom-cap').textContent = z.getAttribute('data-cap') || ''
+      $('br-zoom').classList.remove('os-hidden')
+    })
     document.addEventListener('click', function (ev) { if (B.info && !ev.target.closest('#br-info') && !ev.target.closest('[data-m]')) { B.info = null; placeInfo() } })
     document.addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape' && B.tool) { ev.stopPropagation(); endTool(); return }

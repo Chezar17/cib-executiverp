@@ -141,7 +141,8 @@ export function cleanBrief (b) {
     id: line(p && p.id, 20) || makeId('p'),
     title: line(p && p.title, 80),
     text: para(p && p.text, 1500),
-    focus: cleanFocus(p && p.focus)
+    focus: cleanFocus(p && p.focus),
+    photos: (Array.isArray(p && p.photos) ? p.photos : []).slice(0, 6).map((x) => ({ url: photoUrl(x && x.url), caption: line(x && x.caption, 120) })).filter((x) => x.url)
   }))
   const phaseIds = phases.map((p) => p.id)
   return {
